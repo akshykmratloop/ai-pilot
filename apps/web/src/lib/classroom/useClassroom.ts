@@ -1,0 +1,162 @@
+"use client";
+
+import { AskQuestionRequestSchema, CreateLessonRequestSchema, type Level } from "@aipilot/protocol";
+import { useCallback, useEffect, useReducer, useRef, type MutableRefObject } from "react";
+import { errorCodeFor, userMessageFor } from "../api/errors";
+import { streamLessonEvents, type LessonEvent } from "../sse/stream";
+import type { ClassroomAction } from "./reducer.actions";
+import { actions, classroomReducer, initialClassroomState } from "./reducer";
+import type { ClassroomState, UseClassroom } from "./types";
+
+type StreamRef = MutableRefObject<AbortController | null>;
+
+const INVALID_TOPIC_MESSAGE = "That doesn't look like a topic I can teach. Try different words.";
+const INVALID_QUESTION_MESSAGE = "I couldn't read that question. Try asking it another way.";
+
+function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction | null {
+  switch (event.type) {
+    case "plan":
+      return isLessonStream ? actions.plan(event.plan) : null;
+    case "step_visual":
+      return actions.stepVisual(event.visual.stepIndex, { state: "ready", visual: event.visual });
+    case "step_visual_failed":
+      return actions.stepVisual(event.stepIndex, { state: "failed" });
+    case "answer":
+      return actions.answer(event.narration, event.caption, event.insertAfterStep, event.hasVisual);
+    case "done":
+      return actions.done();
+    case "error":
+      return actions.error(event.code, event.message);
+    default:
+      return null;
+  }
+}
+
+export const useClassroom: UseClassroom = () => {
+  const [state, dispatch] = useReducer(classroomReducer, initialClassroomState());
+  const stateRef = useRef<ClassroomState>(state);
+  const lessonStreamRef: StreamRef = useRef(null);
+  const answerStreamRef: StreamRef = useRef(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  useEffect(() => {
+    return () => {
+      lessonStreamRef.current?.abort();
+      answerStreamRef.current?.abort();
+    };
+  }, []);
+
+  const run = useCallback(
+    async (
+      ref: StreamRef,
+      path: string,
+      body: Record<string, unknown>,
+      isLessonStream: boolean,
+    ) => {
+      ref.current?.abort();
+      const controller = new AbortController();
+      ref.current = controller;
+      dispatch(actions.streamStarted());
+      try {
+        for await (const event of streamLessonEvents({ path, body, signal: controller.signal })) {
+          if (controller.signal.aborted) return;
+          const action = toAction(event, isLessonStream);
+          if (action) dispatch(action);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        dispatch(
+          actions.requestFailed(
+            error instanceof Error ? error : new Error(String(error)),
+            userMessageFor(error),
+            errorCodeFor(error),
+          ),
+        );
+      } finally {
+        // A newer request owns the flag now; only the current stream may clear it.
+        if (ref.current === controller) {
+          ref.current = null;
+          dispatch(actions.streamEnded());
+        }
+      }
+    },
+    [],
+  );
+
+  const startLesson = useCallback(
+    async (topic: string, level: Level): Promise<void> => {
+      answerStreamRef.current?.abort();
+      answerStreamRef.current = null;
+      dispatch(actions.reset());
+      const request = CreateLessonRequestSchema.safeParse({ topic, level });
+      if (!request.success) {
+        dispatch(
+          actions.requestFailed(
+            new Error("Invalid lesson request"),
+            INVALID_TOPIC_MESSAGE,
+            "invalid_request",
+          ),
+        );
+        return;
+      }
+      await run(lessonStreamRef, "/v1/lessons", request.data, true);
+    },
+    [run],
+  );
+
+  const askQuestion = useCallback(
+    async (question: string, options?: { deeper?: boolean }): Promise<void> => {
+      const { lesson, currentStep } = stateRef.current;
+      if (!lesson) return;
+      const request = AskQuestionRequestSchema.safeParse({
+        question,
+        currentStepIndex: currentStep,
+        deeper: options?.deeper ?? false,
+      });
+      if (!request.success) {
+        dispatch(
+          actions.requestFailed(
+            new Error("Invalid question"),
+            INVALID_QUESTION_MESSAGE,
+            "invalid_request",
+          ),
+        );
+        return;
+      }
+      dispatch(actions.studentAsked(request.data.question));
+      await run(answerStreamRef, `/v1/lessons/${lesson.lessonId}/questions`, request.data, false);
+    },
+    [run],
+  );
+
+  const reset = useCallback((): void => {
+    lessonStreamRef.current?.abort();
+    answerStreamRef.current?.abort();
+    lessonStreamRef.current = null;
+    answerStreamRef.current = null;
+    dispatch(actions.reset());
+  }, []);
+
+  const goToStep = useCallback((index: number) => dispatch(actions.goto(index)), []);
+  const next = useCallback(() => dispatch(actions.next()), []);
+  const previous = useCallback(() => dispatch(actions.previous()), []);
+  const pause = useCallback(() => dispatch(actions.pause()), []);
+  const resume = useCallback(() => dispatch(actions.resume()), []);
+  const finishAnswer = useCallback(() => dispatch(actions.answerFinished()), []);
+
+  return {
+    state,
+    startLesson,
+    askQuestion,
+    goToStep,
+    next,
+    previous,
+    pause,
+    resume,
+    finishAnswer,
+    reset,
+  };
+};
