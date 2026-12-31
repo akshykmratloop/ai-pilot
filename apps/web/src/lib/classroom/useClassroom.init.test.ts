@@ -59,7 +59,7 @@ describe("useClassroom - initialization", () => {
     const { result } = renderHook(() => useClassroom());
 
     await act(async () => {
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await waitFor(() => {
@@ -82,7 +82,7 @@ describe("useClassroom - initialization", () => {
     const { result } = renderHook(() => useClassroom());
 
     await act(async () => {
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await waitFor(() => {
@@ -96,7 +96,7 @@ describe("useClassroom - initialization", () => {
     const { result } = renderHook(() => useClassroom());
 
     await act(async () => {
-      await result.current.startLesson("", "primary"); // Invalid empty topic
+      await result.current.startLesson({ topic: "", level: "primary" }); // Invalid empty topic
     });
 
     await waitFor(() => {

@@ -1,13 +1,13 @@
 "use client";
 
-import { AskQuestionRequestSchema, CreateLessonRequestSchema, type Level } from "@aipilot/protocol";
+import { AskQuestionRequestSchema, CreateLessonRequestSchema } from "@aipilot/protocol";
 import { useCallback, useEffect, useReducer, useRef, type MutableRefObject } from "react";
 import { errorCodeFor, userMessageFor } from "../api/errors";
 import { LESSON_SCOPE, beginRun, mark } from "../perf/marks";
 import { streamLessonEvents, type LessonEvent } from "../sse/stream";
 import type { ClassroomAction } from "./reducer.actions";
 import { actions, classroomReducer, initialClassroomState } from "./reducer";
-import type { ClassroomState, UseClassroom } from "./types";
+import type { AskOptions, ClassroomState, StartLessonOptions, UseClassroom } from "./types";
 import { useVisualRepair } from "./useVisualRepair";
 
 type StreamRef = MutableRefObject<AbortController | null>;
@@ -118,14 +118,14 @@ export const useClassroom: UseClassroom = () => {
   );
 
   const startLesson = useCallback(
-    async (topic: string, level: Level): Promise<void> => {
+    async (options: StartLessonOptions): Promise<void> => {
       answerStreamRef.current?.abort();
       answerStreamRef.current = null;
       dispatch(actions.reset());
       // Re-bases the timing epoch and clears the marks it re-bases, so a retry cannot
       // pair a fresh board against the abandoned attempt's text and report a negative.
       beginRun();
-      const request = CreateLessonRequestSchema.safeParse({ topic, level });
+      const request = CreateLessonRequestSchema.safeParse(options);
       if (!request.success) {
         dispatch(
           actions.requestFailed(
@@ -142,7 +142,7 @@ export const useClassroom: UseClassroom = () => {
   );
 
   const askQuestion = useCallback(
-    async (question: string, options?: { deeper?: boolean }): Promise<void> => {
+    async (question: string, options?: AskOptions): Promise<void> => {
       // A partial lesson carries no plan, so the id comes from the state the server minted it into.
       const { lesson, lessonId, currentStep } = stateRef.current;
       if (!lesson || !lessonId) return;

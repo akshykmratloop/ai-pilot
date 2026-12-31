@@ -60,11 +60,11 @@ describe("useClassroom - lifecycle", () => {
     const { result } = renderHook(() => useClassroom());
 
     act(() => {
-      void result.current.startLesson("Photosynthesis", "primary");
+      void result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
     await act(async () => {
       result.current.reset();
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await waitFor(() => {
@@ -90,10 +90,10 @@ describe("useClassroom - lifecycle", () => {
 
     const { result } = renderHook(() => useClassroom());
     act(() => {
-      void result.current.startLesson("Photosynthesis", "primary");
+      void result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
     act(() => {
-      void result.current.startLesson("Photosynthesis", "primary");
+      void result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await act(async () => {
@@ -112,7 +112,7 @@ describe("useClassroom - lifecycle", () => {
 
     const { result } = renderHook(() => useClassroom());
     await act(async () => {
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     expect(result.current.state.phase).toBe("error");

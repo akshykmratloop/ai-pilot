@@ -66,7 +66,7 @@ describe("useClassroom - visual repair", () => {
       events([{ type: "board_item", item: fixed }, { type: "done" }]),
     );
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     await waitFor(() => expect(result.current.state.visuals[0]?.state).toBe("ready"));
 
     await act(() => result.current.repairVisual(STEP_ITEM.visualId, "ReferenceError: x"));
@@ -93,7 +93,7 @@ describe("useClassroom - visual repair", () => {
       events([{ type: "board_item", item: redraw("<svg id='v2'></svg>") }, { type: "done" }]),
     );
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     await waitFor(() => expect(result.current.state.visuals[0]?.state).toBe("ready"));
 
     await act(() => result.current.repairVisual(STEP_ITEM.visualId, "boom"));
@@ -121,7 +121,7 @@ describe("useClassroom - visual repair", () => {
       ]),
     );
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     await waitFor(() => expect(result.current.state.visuals[0]?.state).toBe("ready"));
 
     await act(() => result.current.repairVisual(STEP_ITEM.visualId, "boom"));
@@ -135,7 +135,7 @@ describe("useClassroom - visual repair", () => {
   it("marks the picture failed when the repair request errors out", async () => {
     mockApi(lessonWith(true), () => rejectingStream(new Error("offline")));
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     await waitFor(() => expect(result.current.state.visuals[0]?.state).toBe("ready"));
 
     await act(() => result.current.repairVisual(STEP_ITEM.visualId, "boom"));
@@ -149,7 +149,7 @@ describe("useClassroom - visual repair", () => {
   it("sends one request when the same picture reports several errors at once", async () => {
     const spy = mockApi(lessonWith(true), () => events([{ type: "done" }]));
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     await waitFor(() => expect(result.current.state.visuals[0]?.state).toBe("ready"));
     const before = spy.mock.calls.length;
 
@@ -167,7 +167,7 @@ describe("useClassroom - visual repair", () => {
   it("ignores a repair for a picture that is not ready", async () => {
     const spy = mockApi(lessonWith(false), () => events([{ type: "done" }]));
     const { result } = renderHook(() => useClassroom());
-    await act(() => result.current.startLesson("Photosynthesis", "primary"));
+    await act(() => result.current.startLesson({ topic: "Photosynthesis", level: "primary" }));
     const before = spy.mock.calls.length;
 
     await act(() => result.current.repairVisual(null, "boom"));

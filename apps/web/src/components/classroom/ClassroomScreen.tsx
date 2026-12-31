@@ -34,7 +34,12 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
 
   useEffect(() => {
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
-    const timer = setTimeout(() => void startLesson(topic, level), 0);
+    //
+    // The options object is built INSIDE the effect and the deps stay primitives. Hoisting it to
+    // a `const` in the body would make it a fresh identity on every render, and a fresh identity
+    // in this array fires a PAID lesson request per render — the one way this refactor could cost
+    // real money.
+    const timer = setTimeout(() => void startLesson({ topic, level }), 0);
     return () => {
       clearTimeout(timer);
       reset();
@@ -77,7 +82,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
         </div>
 
         {phase === "error" ? (
-          <ErrorState error={error} onRetry={() => void startLesson(topic, level)} />
+          <ErrorState error={error} onRetry={() => void startLesson({ topic, level })} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">

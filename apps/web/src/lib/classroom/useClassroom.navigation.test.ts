@@ -24,7 +24,7 @@ describe("useClassroom - step navigation", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(twoStepPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     act(() => {
@@ -44,7 +44,7 @@ describe("useClassroom - step navigation", () => {
           yield { type: "done" };
         },
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     act(() => {
@@ -66,7 +66,7 @@ describe("useClassroom - step navigation", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(twoStepPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     act(() => {
@@ -86,7 +86,7 @@ describe("useClassroom - step navigation", () => {
           yield { type: "done" };
         },
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     // Move to last step first
@@ -109,7 +109,7 @@ describe("useClassroom - step navigation", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(twoStepPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
       result.current.next();
     });
 

@@ -1,0 +1,62 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
+import { useStt, useTts } from "@/lib/voice";
+import { ClassroomScreen } from "./ClassroomScreen";
+import { LESSON, makeStt, makeTts } from "./usePlayer.testkit";
+
+vi.mock("@/lib/sse/stream", () => ({ streamLessonEvents: vi.fn() }));
+vi.mock("@/lib/voice", () => ({ useTts: vi.fn(), useStt: vi.fn() }));
+vi.mock("boneyard-js/react", () => ({
+  Skeleton: ({ name, fixture }: { name: string; fixture: React.ReactNode }) => (
+    <div data-bone={name}>{fixture}</div>
+  ),
+  configureBoneyard: () => undefined,
+}));
+vi.mock("./BlackboardStage", () => ({ BlackboardStage: () => <div>Board</div> }));
+
+beforeEach(() => {
+  vi.mocked(useTts).mockReturnValue(makeTts({ supported: false }));
+  vi.mocked(useStt).mockReturnValue(makeStt({ supported: false }));
+  vi.mocked(streamLessonEvents).mockImplementation(async function* (): AsyncGenerator<LessonEvent> {
+    yield { type: "plan", plan: LESSON };
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+/**
+ * `startLesson` takes an options object, and the object is built INSIDE the start effect.
+ *
+ * This is the one way this refactor could cost real money. `ClassroomScreen`'s effect lists
+ * primitives in its dependency array; hoisting `{ topic, level }` to a `const` in the component
+ * body and depending on it instead would give it a fresh identity every render, and each render
+ * would then fire a fresh PAID lesson request. The assertion is on the request count, because
+ * that is the thing that is billed.
+ */
+describe("ClassroomScreen start effect", () => {
+  it("requests the lesson once, however many times the screen re-renders", async () => {
+    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+
+    // Same props: a re-render must not look like a new lesson.
+    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+
+    expect(streamLessonEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it("requests a new lesson when the topic really changes", async () => {
+    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+
+    view.rerender(<ClassroomScreen topic="Volcanoes" level="primary" />);
+
+    // Two, not one: the guard above must not be a blanket "never start again".
+    expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+    expect(streamLessonEvents).toHaveBeenCalledTimes(2);
+  });
+});

@@ -1,4 +1,22 @@
+import { CreateLessonRequestSchema } from "@aipilot/protocol";
 import type { BoardItem, ErrorCode, LessonStep, Level } from "@aipilot/protocol";
+import type { z } from "zod";
+
+/**
+ * What `startLesson` is given, derived from the protocol schema rather than restated.
+ *
+ * `z.input`, not `z.infer`: `topic` is a `boundedText` whose pipe ends in `.transform(cleanText)`
+ * and `level` carries `.default("primary")`, so the parsed OUTPUT is not what a caller hands in.
+ * Deriving it means task 1.6's `lang` and 1.7's `style` are added to the schema ONCE and every
+ * call site is type-checked against them — where a hand-written twin would have to be edited in
+ * step, and a drift would surface as a runtime "Invalid lesson request" instead of a build error.
+ */
+export type StartLessonOptions = z.input<typeof CreateLessonRequestSchema>;
+
+/** Named so `askQuestion`'s second argument has one definition instead of two inline copies. */
+export interface AskOptions {
+  deeper?: boolean;
+}
 
 /**
  * `repaired` marks a picture that was already regenerated once after a runtime crash; it is
@@ -84,9 +102,9 @@ export interface ClassroomState {
 }
 
 export interface ClassroomActions {
-  startLesson(topic: string, level: Level): Promise<void>;
+  startLesson(options: StartLessonOptions): Promise<void>;
   /** Aborts any in-flight answer, sends the question, and moves to phase "answering". */
-  askQuestion(question: string, options?: { deeper?: boolean }): Promise<void>;
+  askQuestion(question: string, options?: AskOptions): Promise<void>;
   goToStep(index: number): void;
   next(): void;
   previous(): void;

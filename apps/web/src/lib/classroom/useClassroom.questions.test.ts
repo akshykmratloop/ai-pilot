@@ -23,7 +23,7 @@ describe("useClassroom - questions and interactions", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(mockPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await act(async () => {
@@ -56,7 +56,7 @@ describe("useClassroom - questions and interactions", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(mockPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await act(async () => {
@@ -79,7 +79,7 @@ describe("useClassroom - questions and interactions", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(mockPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     act(() => {
@@ -100,7 +100,7 @@ describe("useClassroom - questions and interactions", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(mockPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     await act(async () => {
@@ -138,7 +138,7 @@ describe("useClassroom - questions and interactions", () => {
       vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
         mockStreamLessonEvents(mockPlan),
       );
-      await result.current.startLesson("Photosynthesis", "primary");
+      await result.current.startLesson({ topic: "Photosynthesis", level: "primary" });
     });
 
     expect(result.current.state.phase).toBe("teaching");
