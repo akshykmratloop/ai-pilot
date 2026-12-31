@@ -34,8 +34,17 @@ describe("loadConfig", () => {
     ["QUESTION_RATE_LIMIT_PER_MIN", "-1"],
     ["REPAIR_RATE_LIMIT_PER_MIN", "nope"],
     ["VISUAL_CONCURRENCY", "9"],
+    // An enum, so the truthy spellings a boolean flag would have accepted are rejected
+    // outright rather than quietly meaning "on".
+    ["EVENTS_LEGACY", "1"],
+    ["EVENTS_LEGACY", "true"],
   ])("rejects invalid %s=%s", (key, value) => {
     expect(() => loadConfig({ [key]: value })).toThrow();
+  });
+
+  it("keeps the retired events off unless they are asked for by name", () => {
+    expect(loadConfig({}).EVENTS_LEGACY).toBe("off");
+    expect(loadConfig({ EVENTS_LEGACY: "on" }).EVENTS_LEGACY).toBe("on");
   });
 });
 
