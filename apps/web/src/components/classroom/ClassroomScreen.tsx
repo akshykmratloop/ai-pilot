@@ -1,0 +1,132 @@
+"use client";
+
+import type { Level } from "@aipilot/protocol";
+import { useEffect } from "react";
+import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
+import { useClassroom } from "@/lib/classroom/useClassroom";
+import { BlackboardStage } from "./BlackboardStage";
+import { ChatDock } from "./ChatDock";
+import { ErrorState, FinishedBanner } from "./ClassroomStates";
+import { ControlBar } from "./ControlBar";
+import { StepRail } from "./StepRail";
+import { TeacherPanel } from "./TeacherPanel";
+import { usePlayer } from "./usePlayer";
+
+export interface ClassroomScreenProps {
+  topic: string;
+  level: Level;
+}
+
+export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
+  const classroom = useClassroom();
+  const player = usePlayer(classroom);
+  const { state, startLesson, reset, goToStep, next, previous } = classroom;
+  const { phase, lesson, currentStep, visuals, answer, chat, error } = state;
+
+  useEffect(() => {
+    // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
+    const timer = setTimeout(() => void startLesson(topic, level), 0);
+    return () => {
+      clearTimeout(timer);
+      reset();
+    };
+  }, [topic, level, startLesson, reset]);
+
+  const step = lesson?.steps[currentStep] ?? null;
+  const stageSlot = answer?.visual ?? (lesson ? (visuals[currentStep] ?? null) : null);
+  const stageCaption = answer?.caption ?? step?.caption ?? null;
+  const lastStep = lesson ? lesson.steps.length - 1 : 0;
+
+  return (
+    <>
+      <AppHeader
+        actions={
+          <>
+            <ButtonLink href="/" variant="secondary" size="sm">
+              New topic
+            </ButtonLink>
+            <ThemeToggle />
+          </>
+        }
+      />
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 py-3 sm:px-6">
+          <h1 className="truncate font-display text-lg font-bold text-text">
+            {lesson?.title ?? topic}
+          </h1>
+          <span className="shrink-0 text-sm font-medium capitalize text-text-dim">{level}</span>
+        </div>
+
+        {phase === "error" ? (
+          <ErrorState error={error} onRetry={() => void startLesson(topic, level)} />
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
+            <div className="grid gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
+              <section className="flex flex-col gap-3 lg:min-h-0">
+                <div className="aspect-video lg:aspect-auto lg:min-h-0 lg:flex-1">
+                  <BlackboardStage
+                    slot={stageSlot}
+                    caption={stageCaption}
+                    paused={phase === "paused" || player.isListening}
+                  />
+                </div>
+                <ControlBar
+                  phase={phase}
+                  isPlaying={player.isPlaying}
+                  canPrevious={currentStep > 0}
+                  canNext={lesson !== null && currentStep < lastStep}
+                  isMuted={player.isMuted}
+                  isListening={player.isListening}
+                  canListen={player.canListen}
+                  canSpeak={player.canSpeak}
+                  disabled={lesson === null}
+                  onPrevious={previous}
+                  onNext={next}
+                  onTogglePlay={player.togglePlay}
+                  onToggleMute={player.toggleMute}
+                  onRaiseHand={player.raiseHand}
+                  onExplainDeeper={player.explainDeeper}
+                  className="rounded-lg border"
+                />
+                {phase === "finished" && <FinishedBanner onReplay={() => goToStep(0)} />}
+              </section>
+
+              <aside className="flex flex-col gap-3 lg:min-h-0">
+                <TeacherPanel
+                  mood={player.mood}
+                  speech={player.speech}
+                  stepTitle={step?.title ?? null}
+                  isPlanning={phase === "planning" || phase === "idle"}
+                  className="shrink-0"
+                />
+                {lesson && (
+                  <StepRail
+                    steps={lesson.steps}
+                    visuals={visuals}
+                    currentStep={currentStep}
+                    onSelect={goToStep}
+                    className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-48"
+                  />
+                )}
+                <div className="h-72 overflow-hidden rounded-lg border border-border lg:h-auto lg:min-h-0 lg:flex-1">
+                  <ChatDock
+                    messages={chat}
+                    disabled={lesson === null}
+                    isBusy={phase === "answering" && answer === null}
+                    interim={player.interim}
+                    onSend={player.sendQuestion}
+                  />
+                </div>
+                {player.micError && (
+                  <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+                    {player.micError}
+                  </p>
+                )}
+              </aside>
+            </div>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}

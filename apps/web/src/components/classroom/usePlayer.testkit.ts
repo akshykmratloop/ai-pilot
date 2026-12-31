@@ -1,0 +1,80 @@
+import type { LessonPlan } from "@aipilot/protocol";
+import { vi } from "vitest";
+import { initialClassroomState } from "@/lib/classroom/reducer";
+import type { ClassroomState, VisualSlot } from "@/lib/classroom/types";
+import type { UseSttResult, UseTtsResult } from "@/lib/voice";
+import type { PlayerClassroom } from "./usePlayer";
+
+export const LESSON: LessonPlan = {
+  lessonId: "550e8400-e29b-41d4-a716-446655440000",
+  topic: "Photosynthesis",
+  title: "How Plants Make Food",
+  summary: "Plants turn light into food.",
+  steps: [0, 1].map((index) => ({
+    index,
+    title: `Step ${index + 1}`,
+    narration: `Narration for step ${index + 1} goes here.`,
+    caption: `Caption ${index + 1}`,
+    visualBrief: "A picture",
+    visualKind: "svg" as const,
+  })),
+};
+
+export const RESOLVED: VisualSlot = { state: "failed" };
+export const PENDING: VisualSlot = { state: "pending" };
+
+export function makeClassroom(overrides: Partial<ClassroomState> = {}): PlayerClassroom {
+  return {
+    state: { ...initialClassroomState(), ...overrides },
+    startLesson: vi.fn(),
+    askQuestion: vi.fn(),
+    goToStep: vi.fn(),
+    next: vi.fn(),
+    previous: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    finishAnswer: vi.fn(),
+    reset: vi.fn(),
+  };
+}
+
+/** Same action fns (stable, like the real hook), new state. */
+export function withState(
+  classroom: PlayerClassroom,
+  overrides: Partial<ClassroomState>,
+): PlayerClassroom {
+  return { ...classroom, state: { ...classroom.state, ...overrides } };
+}
+
+export function teachingState(visuals: Record<number, VisualSlot> = { 0: RESOLVED }) {
+  return { phase: "teaching" as const, lesson: LESSON, visuals };
+}
+
+export function makeTts(overrides: Partial<UseTtsResult> = {}): UseTtsResult {
+  return {
+    supported: true,
+    speaking: false,
+    speak: vi.fn(() => ({
+      cancel: vi.fn(),
+      pause: vi.fn(),
+      resume: vi.fn(),
+      finished: Promise.resolve(),
+    })),
+    cancel: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    ...overrides,
+  };
+}
+
+export function makeStt(overrides: Partial<UseSttResult> = {}): UseSttResult {
+  return {
+    supported: true,
+    listening: false,
+    interim: "",
+    error: null,
+    start: vi.fn(),
+    stop: vi.fn(),
+    ...overrides,
+  };
+}

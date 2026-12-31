@@ -109,6 +109,50 @@
   --shadow-lift: 0 2px 4px rgb(29 41 37 / 0.08), 0 16px 40px -16px rgb(29 41 37 / 0.28);
 }
 
+/* Aria avatar motion (reduced-motion is neutralised by the base-layer rule below). */
+@keyframes aria-talk {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1.2);
+  }
+}
+
+@keyframes aria-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes aria-bob {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes aria-listen {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @layer base {
   /* Fixed app shell: the document itself never scrolls or rubber-bands. */
   html,
