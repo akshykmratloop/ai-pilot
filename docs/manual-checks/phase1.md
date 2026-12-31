@@ -124,5 +124,12 @@ rather than discovering it later:
   D1 and D4 are the two that would cost most to reverse later, so they are the ones worth a decision
   now rather than at 1.8a.
 
+- **Task 1.0 wrote none of the four hook stubs its row lists** (`useTalkMode`, `useStageZoom`,
+  `useDrawing`, `useUploads`) and gave `StageFrame` no overlay slot (D1, D2 in `TASKS.md`). Each hook
+  and each overlay arrives with the task that first calls it — 2.3, 2.6, 3.3, 3.2 + 3.4 — because a
+  hook nobody calls pre-commits a signature before its caller exists. The screen is decomposed and
+  both halves are tested; what is absent is the empty scaffolding. The owner may want the stubs
+  anyway, as a visible map of what is coming.
+
 - Two English and two Hindi lessons on Chrome and Edge, the 35-style contact sheet, the language
   switch in both directions.

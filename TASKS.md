@@ -36,7 +36,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | Status  | Task                                                                                                                                                                                              | Reqs               | Commit  |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------- |
 | 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                               | B2, B3, K2         | —       |
-| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)                                                                                                                     | J5, I5             | —       |
+| ✅ DONE | 1.0 ClassroomScreen decomposition: typed `StartLessonOptions`/`AskOptions`, `useLessonControls`, `StageFrame` + `ClassroomAside`. Hook stubs **not** written — see D1 below                       | J5, I5             | c1e341a |
 | 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate, Playwright, **axe contrast run + Devanagari tofu/clip fixture (from 1.0c)** pending                                        | J4, J5, K10        | b891eca |
 | ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3). | I1, I4, C3         | a5fa8aa |
 | ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                        | B2, B3, K2         | 8a674cd |
@@ -99,6 +99,66 @@ approved 1.3b row and fixing it is a real refactor of the error-reporting path, 
 **K10** (tasks 1.0b/1.13) rather than being smuggled into a reviewed commit. react-doctor exits 0;
 the two warnings are unchanged from before this task.
 
+### Task 1.0 — the two deviations, and what 4.8 now has to delete
+
+plan-review 84 → **96 PASS**; owner-proxy **APPROVE at 92**. Commits `643d8ed` `1434ce6` `c1e341a`,
+each independently green with react-doctor before its push. Tests 860 → **881**
+(protocol 72 · api 362 · web 447). `c1e341a`'s commit message says "457 web / 891" — that figure is
+wrong and the commit is pushed, so it is corrected here rather than amended away.
+
+| #   | Deviation from the approved 1.0 row                                                                                                                                                                                                        | Why                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | **`useTalkMode`/`useStageZoom`/`useDrawing`/`useUploads` stubs not written.** Each hook arrives with the task that first calls it: `useTalkMode` → **2.3**, `useStageZoom` → **2.6**, `useDrawing` → **3.3**, `useUploads` → **3.2 + 3.4** | A hook nobody calls is dead code that still costs a file, a test and a review, and it pre-commits a signature before its caller exists — 1.4c deleted `planLesson` for exactly this, and 1.3b's D1 deferred `scene.ts` on the same ground. Writing four of them to satisfy a file list would be the same mistake four times. The decomposition the row is actually for — the screen under 150 lines with its halves tested — is delivered. |
+| D2  | **No `children` / overlay slot on `StageFrame`.** Talk, zoom, draw and upload overlays are added by the tasks that build them                                                                                                              | Same argument as D1, applied to shape instead of code: an unfilled slot is untested JSX whose only consumer is a future task, and nothing today can prove the overlay stacks correctly over the board. `StageFrame`'s root is the grid cell itself, so an overlay task adds a positioned child, not a wrapper — the shell chain stays intact either way.                                                                                   |
+
+**`StageFrame`'s and `ClassroomAside`'s roots ARE the grid cells.** No wrapper element, so the grid at
+`ClassroomScreen.tsx` keeps exactly two direct children. The fixed-shell chain is `lg:min-h-0` on each
+cell and `lg:min-h-0 lg:flex-1` on the box that shrinks inside it (board box, chat box); all four
+classes are asserted in `StageFrame.test.tsx` and `ClassroomAside.test.tsx`. **Those assertions are on
+classes, not behaviour** — jsdom performs no layout, so **task 4.7's Playwright
+`scrollHeight === innerHeight` check is the real gate** and both test files say so in a comment.
+
+**A 4.8 input, because the approved 4.8 delete list predates these files:** 4.8 removes
+`components/classroom/{ClassroomScreen,ControlBar,TeacherPanel,ChatDock,FinishedBanner}.tsx`. It must
+now also remove **`StageFrame.tsx`, `StageFrame.test.tsx`, `ClassroomAside.tsx`,
+`ClassroomAside.test.tsx`, `useLessonControls.ts`, `useLessonControls.test.ts`,
+`ClassroomScreen.effect.test.tsx`** and the `makePlayer` helper in `usePlayer.testkit.ts` — or migrate
+them to the Phase-4 components, which is the better reading: `deriveLessonControls` is pure and its
+nine tests pin lesson rules (the `!planComplete` clause, 1.3b's D6 mark scope, answer-over-step
+precedence) that Phase 4 re-skins rather than repeals. The grep gate in 4.8 must cover the new paths.
+
+**react-doctor, measured.** Before 1.0: score **89**, 2 warnings (`ClassroomScreen` complexity +
+`Blackboard.tsx:85`). After commit 2 (`1434ce6`): score **93**, 1 warning. After commit 3 (`c1e341a`):
+score **93**, 1 warning — `no-pass-data-to-parent` at `visual-runtime/Blackboard.tsx:85`, unchanged
+and still K10's (1.0b/1.13). The complexity warning cleared at **commit 2**, before `StageFrame`
+existed: extracting the derivation was the whole fix, and commit 3's justification is therefore the
+≤ 95-line target and the 4.3b split, not the warning. **Honest limit:** react-doctor at this version
+reports the rule hit, not a per-function cyclomatic/cognitive/nesting table — `--verbose` writes only
+the same single diagnostic. The measurable figures are the score, the warning count and the line
+counts: `ClassroomScreen.tsx` 156 → **90**, `StageFrame.tsx` **85**, `ClassroomAside.tsx` **81**,
+`useLessonControls.ts` **75**, all inside the 150-line component rule.
+
+**Found during execution, not in the plan:** the reviewer caught that a hand-written
+`StartLessonOptions` would be typed on the wrong side — `boundedText` ends in `.transform(cleanText)`
+and `level` carries `.default("primary")` — so it is `z.input<typeof CreateLessonRequestSchema>`, and
+task 1.6's `lang` and 1.7's `style` now type-check every call site for free. The owner-proxy caught a
+money risk nobody had named: with an options object, a fresh `{ topic, level }` literal in the start
+effect's dependency array fires a **paid** lesson request per render, so the object is built inside the
+effect, the deps stay primitives, and `ClassroomScreen.effect.test.tsx` asserts the request count
+across re-renders. `useLessonControls` lives in `components/classroom/`, not `lib/`, because `lib/`
+imports nothing from `components/` anywhere in the tree and this would have been the first such edge.
+`ClassroomAside.test.tsx` matches the mic alert by role **and** content: the notebook's composer is a
+`TextField` whose error slot renders an empty `role="alert"` at all times (`TextField.tsx:79`), so a
+role-only query finds that one and passes whether or not the microphone ever spoke.
+
+**A 1.0b input (CI, measured here):** `ClassroomScreen.test.tsx`'s repair case timed out **once in
+seven** full runs — the first `pnpm -r test` after this task, where the api and web suites run
+concurrently. Its 15 s deadline and `vitest.config.ts` already document the cause (a fresh jsdom per
+file, now **50** files; `pool: "vmThreads"` breaks 11 SSE tests, `isolate: false` risks mock bleed).
+The deadline was **not** nudged again — the file forbids it, and the assertion is duplicated by two
+fast deterministic tests (`useClassroom.repair.test.ts:81-85` for the request body,
+`StageFrame.test.tsx` for board-crash → `onRepair`). The test-pool fix belongs to **1.0b**.
+
 ### Later phases (expanded when the phase starts)
 
 | Status  | Phase                                                                   | Reqs       |
@@ -122,8 +182,8 @@ the two warnings are unchanged from before this task.
 
 ### Carried over from v1
 
-| Status  | Task                                                                             | Commit     |
-| ------- | -------------------------------------------------------------------------------- | ---------- |
-| ⬜ TODO | react-doctor warnings: ClassroomScreen complexity, tts provider loop, Blackboard | → 1.0/1.13 |
-| ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates | → 1.1–1.4  |
-| ✅ DONE | GitHub remote: public at `akshykmratloop/ai-pilot`, CI green on the runner       | b891eca    |
+| Status  | Task                                                                                            | Commit    |
+| ------- | ----------------------------------------------------------------------------------------------- | --------- |
+| 🔄 WIP  | react-doctor warnings: ClassroomScreen complexity cleared (`1434ce6`); `Blackboard.tsx:85` open | → 1.13    |
+| ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates                | → 1.1–1.4 |
+| ✅ DONE | GitHub remote: public at `akshykmratloop/ai-pilot`, CI green on the runner                      | b891eca   |
