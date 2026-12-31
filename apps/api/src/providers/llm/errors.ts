@@ -1,4 +1,5 @@
-export type LlmErrorCode = "provider_unavailable" | "upstream_error" | "invalid_model_output";
+export type LlmErrorCode =
+  "provider_unavailable" | "upstream_error" | "invalid_model_output" | "budget_exceeded";
 
 export class LlmError extends Error {
   constructor(
