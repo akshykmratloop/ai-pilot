@@ -52,11 +52,18 @@ function useIsClient(): boolean {
   );
 }
 
-export function Blackboard({ visual, paused = false, onRuntimeError, className }: BlackboardProps) {
+export function Blackboard({
+  visual,
+  paused = false,
+  onRuntimeError,
+  onReady,
+  className,
+}: BlackboardProps) {
   const isClient = useIsClient();
   const bridgeRef = useRef<Bridge | null>(null);
   const pausedRef = useRef(paused);
   const onErrorRef = useRef(onRuntimeError);
+  const onReadyRef = useRef(onReady);
 
   const prepared = useMemo<PreparedVisual | null>(
     () => (isClient && visual ? prepareVisual(visual, window.location.origin) : null),
@@ -65,7 +72,8 @@ export function Blackboard({ visual, paused = false, onRuntimeError, className }
 
   useEffect(() => {
     onErrorRef.current = onRuntimeError;
-  }, [onRuntimeError]);
+    onReadyRef.current = onReady;
+  }, [onRuntimeError, onReady]);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -81,6 +89,10 @@ export function Blackboard({ visual, paused = false, onRuntimeError, className }
   const attachFrame = useCallback((iframe: HTMLIFrameElement | null) => {
     if (!iframe) return undefined;
     const bridge = createBridge(iframe, {
+      // The sandbox's own "I have drawn" signal. It was implemented in bridge.ts and
+      // discarded here, which is why anything measuring board readiness from the SSE
+      // event was measuring the wire instead of the picture.
+      onReady: () => onReadyRef.current?.(),
       onError: (message) => onErrorRef.current?.(message),
     });
     if (pausedRef.current) bridge.send({ type: "pause" });

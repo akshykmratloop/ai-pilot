@@ -1,7 +1,9 @@
 "use client";
 
+import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
 import { useCallback, useEffect, useState } from "react";
 import type { UseClassroom } from "@/lib/classroom/types";
+import { mark, stepScope } from "@/lib/perf/marks";
 import { useStt } from "@/lib/voice";
 import { micMessageFor } from "./micMessage";
 import type { TeacherMood } from "./types";
@@ -45,11 +47,15 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   // silence per step for a picture that may never have been coming.
   useEffect(() => {
     if (phase !== "teaching" || stepNarration === null) return;
+    mark("step-text-shown", stepScope(currentStep));
     return narrate(stepNarration, next);
   }, [phase, currentStep, stepNarration, narrate, next]);
 
   useEffect(() => {
     if (phase !== "answering" || answerNarration === null) return;
+    // Marked here too, or scope step:20 (an answer's visual) is a permanent half-pair:
+    // `visual-ready` is recorded for it but nothing ever opens the pair.
+    mark("step-text-shown", stepScope(ANSWER_VISUAL_INDEX));
     return narrate(answerNarration, finishAnswer);
   }, [phase, answerNarration, narrate, finishAnswer]);
 

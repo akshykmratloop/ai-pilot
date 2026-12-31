@@ -1,7 +1,9 @@
 "use client";
 
+import { useLayoutEffect } from "react";
 import { Skeleton } from "boneyard-js/react";
 import { Blackboard } from "@/visual-runtime";
+import { LESSON_SCOPE, mark } from "@/lib/perf/marks";
 import { OpeningCard } from "./OpeningCard";
 import type { BlackboardStageProps } from "./types";
 
@@ -42,11 +44,20 @@ export function BlackboardStage({
   caption,
   paused,
   onRuntimeError,
+  onVisualReady,
   className,
 }: BlackboardStageProps) {
   const isLoading = slot === null || slot.state === "pending";
   const isFailed = slot?.state === "failed";
   const isReady = slot?.state === "ready";
+
+  /* Marked where the opening card actually paints, not on an SSE event: `plan_started`
+     changes no pixel on this board, because the card is built from the topic the URL
+     already carried. A mark there would measure time-to-first-SSE-event. */
+  const hasOpening = opening !== null;
+  useLayoutEffect(() => {
+    if (hasOpening) mark("board-content", LESSON_SCOPE);
+  }, [hasOpening]);
 
   return (
     <div
@@ -91,6 +102,7 @@ export function BlackboardStage({
           visual={slot.visual}
           paused={paused}
           onRuntimeError={onRuntimeError}
+          onReady={onVisualReady}
           className="flex-1"
         />
       )}

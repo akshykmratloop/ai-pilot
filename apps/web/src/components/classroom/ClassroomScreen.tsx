@@ -4,6 +4,7 @@ import { ANSWER_VISUAL_INDEX, type Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useClassroom } from "@/lib/classroom/useClassroom";
+import { mark, stepScope } from "@/lib/perf/marks";
 import { BlackboardStage } from "./BlackboardStage";
 import { ChatDock } from "./ChatDock";
 import { ErrorState, FinishedBanner } from "./ClassroomStates";
@@ -81,6 +82,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                     caption={stageCaption}
                     paused={phase === "paused" || player.isListening}
                     onRuntimeError={(message) => void repairVisual(stageIndex, message)}
+                    onVisualReady={() => void mark("visual-ready", stepScope(stageIndex))}
                   />
                 </div>
                 <ControlBar

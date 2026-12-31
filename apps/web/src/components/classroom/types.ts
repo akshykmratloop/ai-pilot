@@ -20,6 +20,8 @@ export interface BlackboardStageProps {
   paused: boolean;
   /** Reported at most once per visual (forwarded from the sandbox). */
   onRuntimeError?: (message: string) => void;
+  /** Fired when the sandbox reports it has drawn — the real board-readiness signal. */
+  onVisualReady?: () => void;
   className?: string;
 }
 

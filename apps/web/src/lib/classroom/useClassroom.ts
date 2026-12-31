@@ -3,6 +3,7 @@
 import { AskQuestionRequestSchema, CreateLessonRequestSchema, type Level } from "@aipilot/protocol";
 import { useCallback, useEffect, useReducer, useRef, type MutableRefObject } from "react";
 import { errorCodeFor, userMessageFor } from "../api/errors";
+import { LESSON_SCOPE, beginRun, mark } from "../perf/marks";
 import { streamLessonEvents, type LessonEvent } from "../sse/stream";
 import type { ClassroomAction } from "./reducer.actions";
 import { actions, classroomReducer, initialClassroomState } from "./reducer";
@@ -19,7 +20,9 @@ function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction 
     case "plan_started":
       return isLessonStream ? actions.planStarted(event.lessonId, event.topic, event.level) : null;
     case "plan":
-      return isLessonStream ? actions.plan(event.plan) : null;
+      if (!isLessonStream) return null;
+      mark("plan-received", LESSON_SCOPE);
+      return actions.plan(event.plan);
     case "step_visual":
       return actions.stepVisual(event.visual.stepIndex, { state: "ready", visual: event.visual });
     case "step_visual_failed":
@@ -96,6 +99,9 @@ export const useClassroom: UseClassroom = () => {
       answerStreamRef.current?.abort();
       answerStreamRef.current = null;
       dispatch(actions.reset());
+      // Re-bases the timing epoch and clears the marks it re-bases, so a retry cannot
+      // pair a fresh board against the abandoned attempt's text and report a negative.
+      beginRun();
       const request = CreateLessonRequestSchema.safeParse({ topic, level });
       if (!request.success) {
         dispatch(
