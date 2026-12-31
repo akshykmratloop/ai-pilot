@@ -22,6 +22,11 @@ export const AskQuestionRequestSchema = z.object({
 });
 export type AskQuestionRequest = z.infer<typeof AskQuestionRequestSchema>;
 
+export const RepairVisualRequestSchema = z.object({
+  errorMessage: boundedText(1, 500),
+});
+export type RepairVisualRequest = z.infer<typeof RepairVisualRequestSchema>;
+
 export const LessonStepSchema = z.object({
   index: z.number().int().min(0).max(20),
   title: boundedText(1, 80),

@@ -46,3 +46,23 @@ export function repairPrompt(original: string, html: string, problems: string[])
     "Return the corrected complete HTML fragment only.",
   ].join("\n\n");
 }
+
+export function runtimeErrorPrompt(
+  topic: string,
+  level: Level,
+  step: LessonStep,
+  runtimeError: string,
+): string {
+  const error = runtimeError.slice(0, 500);
+  return [
+    `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
+    fence("topic", topic),
+    `Step ${step.index + 1}: ${step.title}`,
+    `Spoken narration that will play over this picture (for context only): ${step.narration}`,
+    `Board caption: ${step.caption}`,
+    fence("brief", step.visualBrief),
+    `Technique (${step.visualKind}): ${KIND_RULES[step.visualKind]}`,
+    `A previous version of this picture crashed in the browser with: "${error}". Rewrite it completely to avoid whatever caused the error. Keep the code simpler and more robust.`,
+    "Write the HTML fragment now.",
+  ].join("\n\n");
+}

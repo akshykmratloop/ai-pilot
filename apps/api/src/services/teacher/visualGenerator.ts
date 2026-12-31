@@ -1,6 +1,6 @@
 import type { Level, LessonStep, StepVisual } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
-import { VISUAL_SYSTEM, repairPrompt, visualPrompt } from "./prompts/visual";
+import { VISUAL_SYSTEM, repairPrompt, runtimeErrorPrompt, visualPrompt } from "./prompts/visual";
 import { extractHtml, lintVisual } from "./visualLint";
 
 const VISUAL_MAX_TOKENS = 8000;
@@ -31,8 +31,11 @@ export async function generateVisual(
   step: LessonStep,
   stepIndex: number,
   signal?: AbortSignal,
+  runtimeError?: string,
 ): Promise<StepVisual> {
-  const prompt = visualPrompt(topic, level, step);
+  const prompt = runtimeError
+    ? runtimeErrorPrompt(topic, level, step, runtimeError)
+    : visualPrompt(topic, level, step);
   let html = await generate(llm, prompt, signal);
   let problems = lintVisual(html);
   if (problems.length > 0) {
