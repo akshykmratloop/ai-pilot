@@ -23,6 +23,8 @@ function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction 
       return isLessonStream ? actions.planStep(event.step) : null;
     case "plan":
       if (!isLessonStream) return null;
+      // Since the planner streams, this means "the plan is COMPLETE" — not "the first
+      // content arrived", which it used to mean and which is now `first-step-received`.
       mark("plan-received", LESSON_SCOPE);
       return actions.plan(event.plan);
     case "step_visual":
@@ -70,9 +72,17 @@ export const useClassroom: UseClassroom = () => {
       const controller = new AbortController();
       ref.current = controller;
       dispatch(actions.streamStarted());
+      // Marked here rather than in `toAction`, which sees one event at a time and so cannot
+      // tell the FIRST `plan_step` from the fourth. This is the mark that means "the child
+      // has been taught something"; `plan-received` now means "the plan is complete".
+      let firstStepMarked = false;
       try {
         for await (const event of streamLessonEvents({ path, body, signal: controller.signal })) {
           if (controller.signal.aborted) return;
+          if (isLessonStream && event.type === "plan_step" && !firstStepMarked) {
+            firstStepMarked = true;
+            mark("first-step-received", LESSON_SCOPE);
+          }
           const action = toAction(event, isLessonStream);
           if (action) dispatch(action);
         }

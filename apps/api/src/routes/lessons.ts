@@ -66,6 +66,7 @@ export function registerLessonRoutes(
         ...deps,
         llm: recorder.instrument(deps.llm),
         onRepair: (stepIndex) => recorder.onRepair(stepIndex),
+        onPlannerLines: (result) => recorder.onPlannerLines(result),
       };
       const events = createLessonEvents(measured, req.body, stream.signal);
       await pipeEvents(deps, stream, recorder.observe(events, stream.signal), req.id);

@@ -98,21 +98,35 @@ describe("POST /v1/lessons stream", () => {
   });
 
   it("reports a mid-stream failure as an error event with no raw details", async () => {
+    // The OPENER, because the planner no longer ends a lesson: step 0 is the one call this
+    // class cannot be taught without, so its failure is what reaches the student as an error.
     const deps = makeDeps({
-      lesson_plan: () => {
+      lesson_opener: () => {
         throw new Error("secret internal detail");
       },
     });
     app = await startApp(deps);
     const res = await create(app, { topic: "Photosynthesis" });
     const events = parseSse(res.body).filter((event) => event.type !== "plan_started");
-    // Step 0 came from the opener, which succeeded, so the student still got the opening
-    // beat before the planner died. The lesson ends on the error either way — the reduced
-    // plan that would let it continue lands with the streaming planner.
-    expect(events.map((event) => event.type)).toEqual(["plan_step", "error"]);
+    expect(events.map((event) => event.type)).toEqual(["error"]);
     expect(events.at(-1)).toMatchObject({ type: "error", code: "internal_error" });
     expect(res.body).not.toContain("secret internal detail");
     expect(deps.warnings).toContain("lesson generation failed");
+  });
+
+  /** G5/K1: a dead planner is a shorter class, not a dead lesson. */
+  it("finishes the class with a reduced plan when the planner stream dies", async () => {
+    const deps = makeDeps({}, undefined, undefined, () => {
+      throw new Error("planner down");
+    });
+    app = await startApp(deps);
+    const res = await create(app, { topic: "Photosynthesis" });
+
+    const events = parseSse(res.body);
+    expect(events.map((event) => event.type).at(-1)).toBe("done");
+    const plan = events.find((event) => event.type === "plan");
+    expect(plan).toMatchObject({ plan: { reduced: true } });
+    expect(deps.warnings).toContain("planner stream failed");
   });
 
   // The topic keeps its brackets through validation; what this proves is that they are
@@ -121,9 +135,8 @@ describe("POST /v1/lessons stream", () => {
     const deps = makeDeps();
     app = await startApp(deps);
     await create(app, { topic: "Photosynthesis <script>alert('xss')</script>" });
-    const planCall = deps.llm.calls.find(
-      (call) => "schemaName" in call && call.schemaName === "lesson_plan",
-    );
+    // Found by tier: the planner is a streamed call now and carries no schema name.
+    const planCall = deps.llm.calls.find((call) => call.tier === "planner");
     expect(planCall?.prompt).toContain("Photosynthesis");
     expect(planCall?.prompt).not.toContain("<script>");
     expect(planCall?.prompt).toContain("(script)alert('xss')(/script)");

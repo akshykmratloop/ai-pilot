@@ -38,6 +38,14 @@ export type ScriptKey =
   | typeof TEXT_KEY
   | "moderation_verdict"
   | "lesson_opener"
+  | "lesson_step_retry"
+  | "lesson_reduced_plan"
+  /**
+   * No longer a schema the lesson path asks for — the planner streams NDJSON under
+   * `STREAM_KEYS.planner` — but kept as a key because several provider tests use it as a
+   * plausible structured call with their own stubs. Removing it would churn those files
+   * without testing anything new.
+   */
   | "lesson_plan"
   | "teacher_answer"
   | (typeof STREAM_KEYS)[keyof typeof STREAM_KEYS];
@@ -204,6 +212,8 @@ export class ScriptedLlmProvider implements LlmProvider {
       TEXT_KEY,
       "moderation_verdict",
       "lesson_opener",
+      "lesson_step_retry",
+      "lesson_reduced_plan",
       "lesson_plan",
       "teacher_answer",
     ];

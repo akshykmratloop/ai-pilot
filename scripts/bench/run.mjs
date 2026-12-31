@@ -9,8 +9,9 @@ import { startApi } from "./server.mjs";
  * Runs N lessons serially against an API this script starts itself, and records the
  * server's own per-lesson timing line beside the client's SSE arrival times.
  *
- * Serial on purpose: the per-step `msSincePlan` figure is only drawing cost while nothing
- * queued, and two lessons at once would make every number a queue measurement instead.
+ * Serial on purpose: the per-step `msSinceStepText` figure is only drawing cost while
+ * nothing queued, and two lessons at once would make every number a queue measurement
+ * instead.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -30,13 +31,20 @@ const median = (values) => {
 /** `--lessons N` cycles the topic list, and the mapping is recorded so runs are comparable. */
 const topicFor = (topics, index) => topics[index % topics.length];
 
+/**
+ * `step(ms)` is the first `plan_step` and is the column to read: it is when the student is
+ * first taught anything. `plan(ms)` is now when the plan is COMPLETE, which the streaming
+ * planner moved to the END of the class's first half — it is kept so a run can be compared
+ * with an older baseline, not because it is the headline any more.
+ */
 function table(rows) {
-  const header = "  #  outcome   plan(ms)  picture(ms)  done(ms)  pics  failed";
+  const header = "  #  outcome   step(ms)  plan(ms)  picture(ms)  done(ms)  pics  failed";
   const lines = rows.map((row, index) => {
     const value = (ms) => String(ms ?? "-").padStart(8);
     return [
       `  ${String(index + 1).padStart(2)}`,
       row.outcome.padEnd(9),
+      value(row.marks.msToFirstStep),
       value(row.marks.msToPlan),
       value(row.marks.msToFirstPicture).padStart(11),
       value(row.marks.msToDone),
@@ -104,6 +112,10 @@ async function main() {
     haltReason: halted,
     topicCycle: topics.length,
     client: {
+      // The headline. `msToPlanMedian` is kept beside it and now means "plan complete".
+      msToFirstStepMedian: median(
+        done.map((row) => row.marks.msToFirstStep).filter((ms) => ms !== null),
+      ),
       msToPlanMedian: median(done.map((row) => row.marks.msToPlan).filter((ms) => ms !== null)),
       msToFirstPictureMedian: median(
         done.map((row) => row.marks.msToFirstPicture).filter((ms) => ms !== null),

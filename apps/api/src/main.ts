@@ -24,7 +24,14 @@ async function main(): Promise<void> {
   }
 
   const store = new LessonStore(config.LESSON_TTL_MINUTES * 60_000, config.MAX_LESSONS);
-  const deps = { llm, store, log: logger, visualConcurrency: config.VISUAL_CONCURRENCY };
+  const deps = {
+    llm,
+    store,
+    log: logger,
+    visualConcurrency: config.VISUAL_CONCURRENCY,
+    plannerLineMaxBytes: config.PLANNER_LINE_MAX_BYTES,
+    step0HedgeMs: config.STEP0_HEDGE_MS,
+  };
   const app = await buildServer(deps, config, logger);
 
   const sweeper = setInterval(() => store.sweep(), SWEEP_INTERVAL_MS);

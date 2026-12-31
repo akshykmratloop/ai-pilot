@@ -26,8 +26,11 @@ export default tseslint.config(
     files: ["scripts/**/*.mjs"],
     languageOptions: {
       globals: {
+        ReadableStream: "readonly",
         TextDecoder: "readonly",
+        TextEncoder: "readonly",
         fetch: "readonly",
+        globalThis: "readonly",
         performance: "readonly",
         process: "readonly",
         setTimeout: "readonly",

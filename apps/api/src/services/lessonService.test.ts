@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ProviderUnavailableError } from "../providers/llm/errors";
 import { GOOD_SVG, collect, makeDeps, makeScriptedDeps, noAbort } from "../test/fixtures";
-import { gate } from "../test/scriptedProvider";
+import { STREAM_KEYS, gate } from "../test/scriptedProvider";
 import { createLessonEvents } from "./lessonService";
 import { createLimiter } from "./visualEvents";
 
@@ -49,7 +49,7 @@ describe("createLessonEvents", () => {
    */
   it("sends step 0's picture before the plan when the planner is slower", async () => {
     const slowPlanner = gate();
-    const deps = makeScriptedDeps({ lesson_plan: [{ until: slowPlanner.promise }] });
+    const deps = makeScriptedDeps({ [STREAM_KEYS.planner]: [{ until: slowPlanner.promise }] });
 
     const events: string[] = [];
     const iterator = createLessonEvents(deps, request, noAbort());

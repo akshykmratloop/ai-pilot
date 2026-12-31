@@ -1,14 +1,14 @@
 import { LessonPlanSchema } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
-import { PLAN_OUTPUT } from "../test/fixtures";
+import { PLAN_HEADER, PLAN_STEPS } from "../test/fixtures";
 import { LessonNotFoundError, LessonStore } from "./lessonStore";
 
 const plan = (id: string) =>
   LessonPlanSchema.parse({
-    ...PLAN_OUTPUT,
+    ...PLAN_HEADER,
     lessonId: id,
     topic: "Photosynthesis",
-    steps: PLAN_OUTPUT.steps.map((s, index) => ({ ...s, index })),
+    steps: PLAN_STEPS.map((s, index) => ({ ...s, index })),
   });
 
 const ID = (n: number) => `6f1c1a52-8d34-4c53-9d1c-0f6f0d2a9b${String(n).padStart(2, "0")}`;

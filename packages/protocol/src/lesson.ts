@@ -43,12 +43,32 @@ export const LessonPlanSchema = z.object({
   title: boundedText(1, 120),
   summary: boundedText(1, 400),
   steps: z.array(LessonStepSchema).min(2).max(8),
+  /**
+   * A shorter class, built from the opening beat because the planner could not be reached.
+   * The lesson still finishes; it is smaller, and the student is not told a lie about why.
+   *
+   * `.optional()` rather than `.default(false)` deliberately: a default makes the field
+   * REQUIRED on the inferred output type, and thirteen files build a plan-shaped literal.
+   * Read it as `=== true`.
+   */
+  reduced: z.boolean().optional(),
 });
 export type LessonPlan = z.infer<typeof LessonPlanSchema>;
 
 /** What the planner model returns; the server adds `lessonId` and `topic`. */
 export const PlannerOutputSchema = LessonPlanSchema.omit({ lessonId: true, topic: true });
 export type PlannerOutput = z.infer<typeof PlannerOutputSchema>;
+
+/**
+ * The streaming planner's first line: what a plan carries that is not a step.
+ *
+ * A plan streamed as one step per line has nowhere else to put its title and summary, and
+ * both are required by `LessonPlanSchema`. Keeping them in a header line means a lesson is
+ * still assemblable from a stream that stopped early — the header arrives first, so even a
+ * two-line plan has a real title rather than a fabricated one.
+ */
+export const PlanHeaderSchema = LessonPlanSchema.pick({ title: true, summary: true });
+export type PlanHeader = z.infer<typeof PlanHeaderSchema>;
 
 export const MAX_VISUAL_HTML_CHARS = 120_000;
 

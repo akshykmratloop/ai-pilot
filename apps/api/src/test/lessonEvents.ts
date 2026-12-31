@@ -30,6 +30,11 @@ export const planEvent: LessonEvent = {
   },
 };
 
+export const planStepEvent = (index: number): LessonEvent => ({
+  type: "plan_step",
+  step: eventStep(index),
+});
+
 export const visualEvent = (stepIndex: number): LessonEvent => ({
   type: "step_visual",
   visual: { stepIndex, kind: "svg", html: "<svg viewBox='0 0 2 2'></svg>" },

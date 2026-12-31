@@ -44,8 +44,8 @@ export function drawStep(
 
 /**
  * Starts every step's picture at once (up to the concurrency cap) and yields them as they
- * finish. `jobs` is a closed set: the interleaved form, where steps keep arriving while
- * earlier pictures are still drawing, lands with the streaming planner.
+ * finish. For a CLOSED set of steps — a stored lesson being redrawn, or any caller that
+ * already holds the whole plan.
  */
 export function streamVisuals(
   deps: LessonDeps,
@@ -58,4 +58,93 @@ export function streamVisuals(
   return inCompletionOrder(
     steps.map((step) => limit(drawStep(deps, topic, request, step, signal))),
   );
+}
+
+/** What the interleaved drawing loop reports, in the order it happens. */
+export type DrawingItem =
+  | { kind: "step"; step: LessonStep }
+  | { kind: "visual"; event: LessonEvent }
+  /** The step source ended. `error` is null when it ended of its own accord. */
+  | { kind: "steps_ended"; error: unknown };
+
+type Arrival =
+  | { tag: "source"; result: IteratorResult<LessonStep>; error: unknown }
+  | { tag: "visual"; key: number; event: LessonEvent };
+
+const DONE: IteratorResult<LessonStep> = { done: true, value: undefined };
+
+/**
+ * Merges two async sources: steps arriving from the streaming planner, and pictures
+ * finishing. Step k's picture starts the moment its line closes, so later pictures are drawn
+ * during the earlier steps' narration instead of in a second wave after the plan.
+ *
+ * A failure of the step source is REPORTED, not thrown: pictures already in flight for the
+ * steps that did arrive keep going and still reach the student. Throwing here would have
+ * discarded them, which is the dead-lesson shape this work exists to remove.
+ *
+ * `seed` is step 0's picture, already started by the hedge before this loop begins. It is
+ * raced here rather than awaited by the caller: awaiting it first would make a finished
+ * picture sit unsent behind whatever the planner is still writing.
+ */
+export async function* drawAsStepsArrive(
+  deps: LessonDeps,
+  topic: string,
+  request: CreateLessonRequest,
+  steps: AsyncIterable<LessonStep>,
+  signal: AbortSignal,
+  seed?: Promise<LessonEvent>,
+): AsyncGenerator<DrawingItem> {
+  const limit = createLimiter(deps.visualConcurrency);
+  const iterator = steps[Symbol.asyncIterator]();
+  const drawing = new Map<number, Promise<Arrival>>();
+  let nextKey = 0;
+  if (seed !== undefined) {
+    drawing.set(
+      0,
+      seed.then((event) => ({ tag: "visual", key: 0, event })),
+    );
+  }
+
+  const pull = (): Promise<Arrival> =>
+    iterator.next().then(
+      (result) => ({ tag: "source", result, error: null }),
+      (error: unknown) => ({ tag: "source", result: DONE, error }),
+    );
+
+  const start = (step: LessonStep): void => {
+    const key = (nextKey += 1);
+    drawing.set(
+      key,
+      limit(drawStep(deps, topic, request, step, signal)).then((event) => ({
+        tag: "visual",
+        key,
+        event,
+      })),
+    );
+  };
+
+  let source: Promise<Arrival> | null = pull();
+  try {
+    while (source !== null || drawing.size > 0) {
+      const racing = source === null ? [...drawing.values()] : [source, ...drawing.values()];
+      const arrival = await Promise.race(racing);
+      if (arrival.tag === "visual") {
+        drawing.delete(arrival.key);
+        yield { kind: "visual", event: arrival.event };
+      } else if (arrival.result.done === true) {
+        source = null;
+        yield { kind: "steps_ended", error: arrival.error };
+      } else {
+        // Started BEFORE the yield, so the picture is already drawing while the consumer
+        // is still handling the step's text.
+        start(arrival.result.value);
+        source = pull();
+        yield { kind: "step", step: arrival.result.value };
+      }
+    }
+  } finally {
+    // Closed early (an abort, or a consumer that stopped pulling): tell the planner stream
+    // to stop so its model call is cancelled rather than left running.
+    await iterator.return?.();
+  }
 }

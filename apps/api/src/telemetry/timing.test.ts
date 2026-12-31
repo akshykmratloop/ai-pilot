@@ -11,38 +11,8 @@ import {
   visualFailedEvent,
 } from "../test/lessonEvents";
 import { FakeLlmProvider } from "../providers/llm/fake/provider";
-import {
-  LessonTimingSchema,
-  TIMING_LOG_MESSAGE,
-  startLessonTiming,
-  type LessonTiming,
-  type TimingLogger,
-} from "./timing";
-
-function logger(): TimingLogger & { lines: Array<{ context: LessonTiming; message: string }> } {
-  const lines: Array<{ context: LessonTiming; message: string }> = [];
-  return {
-    lines,
-    info: (context, message) => void lines.push({ context: context as LessonTiming, message }),
-  };
-}
-
-/** Advances a fixed amount per reading, so every ms field is assertable. */
-function clock(stepMs: number): () => number {
-  let now = 0;
-  return () => {
-    const value = now;
-    now += stepMs;
-    return value;
-  };
-}
-
-const recorder = (log: TimingLogger, now = clock(10), visualConcurrency = 8) =>
-  startLessonTiming(log, {
-    visualConcurrency,
-    now,
-    wallClock: () => new Date("2026-12-31T12:00:00.000Z"),
-  });
+import { LessonTimingSchema, TIMING_LOG_MESSAGE } from "./timing";
+import { clock, logger, recorder } from "./timing.testkit";
 
 describe("startLessonTiming", () => {
   it("passes every event through untouched", async () => {

@@ -15,8 +15,18 @@ const Millis = z.number().int().min(0).nullable();
 
 export const StepTimingSchema = z.object({
   stepIndex: StepIndex,
-  /** Measured from the `plan` event. Drawing cost IFF `visualConcurrency >= plannedSteps`. */
-  msSincePlan: z.number().int().min(0),
+  /**
+   * From this step's OWN `plan_step` event to its picture — the wait the student actually
+   * feels at that step, and V3's "felt wait 0" is `<= 0` on this number.
+   *
+   * It replaces `msSincePlan`, which measured from the `plan` event. That definition died
+   * with the streaming planner: `plan` is now emitted after every `plan_step` and after
+   * some pictures, so "since plan" would be negative for the early steps and would make the
+   * headline figure get worse on paper exactly as the student starts seeing content sooner.
+   * The rename is deliberate — a field still called `msSincePlan` would have quietly meant
+   * something else in every baseline taken after this commit.
+   */
+  msSinceStepText: z.number().int().min(0),
   repaired: z.boolean(),
   failed: z.boolean(),
 });
@@ -38,6 +48,13 @@ export const LessonTimingSchema = z.object({
   outcome: z.enum(["done", "error", "aborted"]),
   errorCode: ErrorCodeSchema.nullable(),
   msToPlanStarted: Millis,
+  /**
+   * The first `plan_step` — the first teaching content of the class, which is what §2.3's
+   * speed story is actually about. `msToPlan` now means "the plan is COMPLETE", because the
+   * planner streams; this is the field a baseline from before this commit has no equivalent
+   * of, and the one to read in its place.
+   */
+  msToFirstStep: Millis,
   msToPlan: Millis,
   msToFirstVisual: Millis,
   msToDone: Millis,
@@ -54,7 +71,11 @@ export const LessonTimingSchema = z.object({
    */
   modelCalls: ModelCallCountsSchema,
   repairs: z.number().int().min(0),
-  /** Lets a reader check the `msSincePlan` condition instead of taking it on trust. */
+  /** Planner lines the parser could not use. A rising number here is a prompt problem. */
+  plannerLinesSkipped: z.number().int().min(0),
+  /** §3.3's `step0_divergence`: planner lines numbered 0, which the opener already owns. */
+  step0Divergence: z.number().int().min(0),
+  /** Lets a reader see how much of a step's wait was queueing rather than drawing. */
   visualConcurrency: z.number().int().min(1).max(MAX_STEPS),
 });
 export type LessonTiming = z.infer<typeof LessonTimingSchema>;
@@ -70,10 +91,17 @@ export interface LessonTimingOptions {
   wallClock?: () => Date;
 }
 
+/** What the planner's line parser reports; no event carries it. */
+export interface PlannerLineCounts {
+  skipped: number;
+  divergence: number;
+}
+
 export interface LessonTimingRecorder {
   /** Wraps the provider so the record can say how many calls the lesson asked for. */
   instrument(llm: LlmProvider): LlmProvider;
   onRepair(stepIndex: number): void;
+  onPlannerLines(counts: PlannerLineCounts): void;
   observe(events: AsyncIterable<LessonEvent>, signal?: AbortSignal): AsyncGenerator<LessonEvent>;
   snapshot(): LessonTiming;
 }
@@ -109,18 +137,24 @@ export function startLessonTiming(
   let outcome: LessonTiming["outcome"] = "error";
   let errorCode: ErrorCode | null = null;
   let msToPlanStarted: number | null = null;
+  let msToFirstStep: number | null = null;
   let msToPlan: number | null = null;
   let msToFirstVisual: number | null = null;
   let msToDone: number | null = null;
   let plannedSteps = 0;
+  let plannerLines: PlannerLineCounts = { skipped: 0, divergence: 0 };
   const repaired = new Set<number>();
+  /** When each step's TEXT reached the student, which is what its picture is measured from. */
+  const textAt = new Map<number, number>();
   const steps: StepTiming[] = [];
 
   const stepAt = (stepIndex: number, at: number, failed: boolean): void => {
     if (steps.length >= MAX_STEPS) return;
     steps.push({
       stepIndex,
-      msSincePlan: Math.max(0, at - (msToPlan ?? 0)),
+      // Falls back to t0 only for a picture whose step text was never seen, which cannot
+      // happen on the lesson path and would be a bug worth seeing as a large number.
+      msSinceStepText: Math.max(0, at - (textAt.get(stepIndex) ?? 0)),
       repaired: repaired.has(stepIndex),
       failed,
     });
@@ -133,6 +167,9 @@ export function startLessonTiming(
       msToPlanStarted = at;
       lessonId = event.lessonId;
       level = event.level;
+    } else if (event.type === "plan_step") {
+      msToFirstStep ??= at;
+      textAt.set(event.step.index, at);
     } else if (event.type === "plan") {
       msToPlan = at;
       plannedSteps = event.plan.steps.length;
@@ -159,6 +196,7 @@ export function startLessonTiming(
       outcome,
       errorCode,
       msToPlanStarted,
+      msToFirstStep,
       msToPlan,
       msToFirstVisual,
       msToDone,
@@ -170,6 +208,8 @@ export function startLessonTiming(
       fallbackRate: plannedSteps === 0 ? 0 : failedSteps / plannedSteps,
       modelCalls: counting?.counts() ?? ZERO_COUNTS,
       repairs: steps.filter((step) => step.repaired).length,
+      plannerLinesSkipped: plannerLines.skipped,
+      step0Divergence: plannerLines.divergence,
       visualConcurrency: options.visualConcurrency,
     };
   };
@@ -181,6 +221,9 @@ export function startLessonTiming(
     },
     onRepair(stepIndex) {
       repaired.add(stepIndex);
+    },
+    onPlannerLines(counts) {
+      plannerLines = counts;
     },
     async *observe(events, signal) {
       try {

@@ -17,16 +17,22 @@ export const step = (n: number) => ({
   visualKind: "svg" as const,
 });
 
+export const PLAN_HEADER = {
+  title: "How plants make food",
+  summary: "Plants turn light into sugar.",
+};
+
 /**
  * TWO steps, because the opener now supplies step 0: opener + 2 = the 3 steps every
  * existing count assertion was written against. The indices stay deliberately non-zero —
  * they are what proves the server renumbers and never trusts the model's numbering.
  */
-export const PLAN_OUTPUT = {
-  title: "How plants make food",
-  summary: "Plants turn light into sugar.",
-  steps: [step(1), step(2)],
-};
+export const PLAN_STEPS = [step(1), step(2)];
+
+/** The planner's wire format: header line first, then one JSON step per line. */
+export const PLAN_NDJSON = [PLAN_HEADER, ...PLAN_STEPS]
+  .map((line) => JSON.stringify(line))
+  .join("\n");
 
 /** The opener's step: no index, because the server owns it. */
 export const OPENER_OUTPUT = {
@@ -48,7 +54,8 @@ export function structuredByName(overrides: Overrides = {}): StructuredResponder
   const defaults: Overrides = {
     moderation_verdict: () => ({ allowed: true, reason: "Fine for class." }),
     lesson_opener: () => OPENER_OUTPUT,
-    lesson_plan: () => PLAN_OUTPUT,
+    lesson_step_retry: () => OPENER_OUTPUT,
+    lesson_reduced_plan: () => ({ ...PLAN_HEADER, steps: [OPENER_OUTPUT] }),
     teacher_answer: () => ({ narration: "Good question!", caption: "Nice", newVisual: null }),
   };
   return (request) => {
@@ -56,6 +63,18 @@ export function structuredByName(overrides: Overrides = {}): StructuredResponder
     if (!responder) throw new Error(`No fake responder for ${request.schemaName}`);
     return responder(request);
   };
+}
+
+/**
+ * The planner tier answers NDJSON, everything else draws a picture.
+ *
+ * Applied OVER whatever text responder a test supplies, because almost every one of them is
+ * written for the picture path (`request.prompt.includes("Draw thing 2")`) and would
+ * otherwise hand the planner an SVG — sending every lesson down the reduced-plan path while
+ * the test still passed. A test that wants to control the planner passes `plannerText`.
+ */
+function byTier(text: TextResponder, plannerText: TextResponder): TextResponder {
+  return (request) => (request.tier === "planner" ? plannerText(request) : text(request));
 }
 
 /**
@@ -69,13 +88,14 @@ export function makeScriptedDeps(
   overrides: Overrides = {},
   text: TextResponder = () => GOOD_SVG,
   visualConcurrency = 4,
+  plannerText: TextResponder = () => PLAN_NDJSON,
 ): LessonDeps & { llm: ScriptedLlmProvider; warnings: string[]; infos: LogLine[] } {
-  const base = makeDeps(overrides, text, visualConcurrency);
+  const base = makeDeps(overrides, text, visualConcurrency, plannerText);
   return {
     ...base,
     llm: new ScriptedLlmProvider({
       script,
-      inner: new FakeLlmProvider(structuredByName(overrides), text),
+      inner: new FakeLlmProvider(structuredByName(overrides), byTier(text, plannerText)),
     }),
   };
 }
@@ -84,17 +104,21 @@ export function makeDeps(
   overrides: Overrides = {},
   text: TextResponder = () => GOOD_SVG,
   visualConcurrency = 4,
+  plannerText: TextResponder = () => PLAN_NDJSON,
 ): LessonDeps & { llm: FakeLlmProvider; warnings: string[]; infos: LogLine[] } {
   const warnings: string[] = [];
   const infos: LogLine[] = [];
   return {
-    llm: new FakeLlmProvider(structuredByName(overrides), text),
+    llm: new FakeLlmProvider(structuredByName(overrides), byTier(text, plannerText)),
     store: new LessonStore(60_000),
     log: {
       warn: (_context, message) => void warnings.push(message),
       info: (context, message) => void infos.push({ context, message }),
     },
     visualConcurrency,
+    plannerLineMaxBytes: 8_000,
+    // Long enough that no test hedges by accident, and tests about the hedge set it low.
+    step0HedgeMs: 60_000,
     warnings,
     // Kept whole, not just the message: the lesson timing record is an info line and the
     // tests assert its fields.

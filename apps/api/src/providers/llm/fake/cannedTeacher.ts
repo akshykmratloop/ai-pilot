@@ -1,4 +1,4 @@
-import type { StructuredRequest } from "../base";
+import type { StructuredRequest, TextRequest } from "../base";
 
 /**
  * Canned, schema-valid answers so `LLM_PROVIDER=fake` can actually serve a lesson.
@@ -15,10 +15,14 @@ import type { StructuredRequest } from "../base";
 
 const NOTE = "This is placeholder text from the fake provider, not a real lesson.";
 
-// `index` is carried even though `planLesson` renumbers the steps it receives: the schema
-// the fake is validated against is the planner's own output schema, which requires it.
-const step = (index: number, title: string, caption: string) => ({
-  index,
+/**
+ * `index` is carried because the planner's NDJSON lines carry one; the server renumbers
+ * whatever arrives. Starting at index 1, not 0: step 0 belongs to the opener, and the
+ * planner is prompted to write only what follows it. Starting at 0 would make the fake rely
+ * on the server's suppression rule to clean up after it, which is not what a
+ * correctly-prompted planner does.
+ */
+const beat = (title: string, caption: string) => ({
   title,
   narration: `${title}. ${NOTE}`,
   caption,
@@ -26,33 +30,39 @@ const step = (index: number, title: string, caption: string) => ({
   visualKind: "svg" as const,
 });
 
+const step = (index: number, title: string, caption: string) => ({
+  index,
+  ...beat(title, caption),
+});
+
+const PLAN_HEADER = { title: "A placeholder class", summary: NOTE };
+
+const PLAN_STEPS = [
+  step(1, "Then we look at one part", "One part"),
+  step(2, "Then we put it back together", "Back together"),
+];
+
 /**
- * Starts at index 1, not 0: step 0 belongs to the opener, and the planner is prompted to
- * write only what follows it. Starting at 0 would make the fake rely on the server's
- * suppression rule to clean up after it, which is not what a correctly-prompted planner does.
+ * The planner's wire format: one JSON object per line, header first.
+ *
+ * Built from the same objects the structured answers use, so the fake cannot say one thing
+ * through a stream and another through a call.
  */
-const LESSON_PLAN = {
-  title: "A placeholder class",
-  summary: NOTE,
-  steps: [
-    step(1, "Then we look at one part", "One part"),
-    step(2, "Then we put it back together", "Back together"),
-  ],
-};
+export const CANNED_PLAN_NDJSON = [PLAN_HEADER, ...PLAN_STEPS]
+  .map((line) => JSON.stringify(line))
+  .join("\n");
 
 /** The opener's own answer: one step, with no index — the server owns that. */
-const LESSON_OPENER = {
-  title: "First we look at the whole thing",
-  narration: `First we look at the whole thing. ${NOTE}`,
-  caption: "The whole thing",
-  visualBrief: 'A simple labelled diagram for "the whole thing".',
-  visualKind: "svg" as const,
-};
+const LESSON_OPENER = beat("First we look at the whole thing", "The whole thing");
+
+/** Without an index, exactly as `StepRetryOutputSchema` and the reduced plan ask for it. */
+const RETRIED_STEP = beat("Then we look again", "Look again");
 
 const RESPONSES: Readonly<Record<string, unknown>> = {
   moderation_verdict: { allowed: true, reason: "Fine for class." },
   lesson_opener: LESSON_OPENER,
-  lesson_plan: LESSON_PLAN,
+  lesson_step_retry: RETRIED_STEP,
+  lesson_reduced_plan: { ...PLAN_HEADER, steps: [RETRIED_STEP] },
   teacher_answer: { narration: NOTE, caption: "Placeholder", newVisual: null },
 };
 
@@ -77,7 +87,12 @@ export function cannedStructured(request: StructuredRequest<unknown>): unknown {
   return response;
 }
 
-/** Takes no request on purpose: the picture is fixed, and never varies by prompt or tier. */
-export function cannedText(): string {
-  return CANNED_SVG;
+/**
+ * TIER-AWARE, and it has to be: the planner is a streamed NDJSON call and every other text
+ * call draws a picture. A single fixed answer would have made every fake lesson fall to the
+ * reduced plan — and the bench would then have measured that instead of the real path,
+ * quietly, while reporting a number.
+ */
+export function cannedText(request: TextRequest): string {
+  return request.tier === "planner" ? CANNED_PLAN_NDJSON : CANNED_SVG;
 }

@@ -21,6 +21,13 @@ const AppEnvSchema = z.object({
   // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no
   // second wave. A lower number makes the last steps wait for the first ones to finish.
   VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(8),
+  // A planner line is one JSON step. 8000 leaves room for a long Devanagari narration while
+  // still bounding a model that emits no newline at all, which would otherwise grow the
+  // read buffer until the process died.
+  PLANNER_LINE_MAX_BYTES: z.coerce.number().int().min(1_000).max(65_536).default(8_000),
+  // How long after `plan_started` step 0's picture may take before a second call races it
+  // (§3.3). 0 disables the hedge; it is the whole of the extra spend this feature can cause.
+  STEP0_HEDGE_MS: z.coerce.number().int().min(0).max(60_000).default(6_000),
   // Off makes the registry build no metering decorator at all, so a run with metering
   // disabled is not a run with a silent sink.
   MODEL_METRICS: z.enum(["off", "log"]).default("log"),

@@ -5,7 +5,7 @@ import type { LessonPlan, LessonStep } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { moderationPrompt } from "./moderation";
 import { openerPrompt } from "./opener";
-import { plannerPrompt } from "./planner";
+import { plannerLengthRetryPrompt, plannerPrompt, plannerReducedPrompt } from "./planner";
 import { tutorPrompt } from "./tutor";
 import { repairPrompt, runtimeErrorPrompt, visualPrompt } from "./visual";
 
@@ -58,6 +58,8 @@ const plan = (payload: string): LessonPlan => ({
 /** Every builder, with the payload in every field a model or a student can set. */
 const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = [
   ["plannerPrompt", (p) => plannerPrompt(p, "primary")],
+  ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", p, p)],
+  ["plannerLengthRetryPrompt", (p) => plannerLengthRetryPrompt(p, "middle", ["narration"])],
   ["openerPrompt", (p) => openerPrompt(p, "primary")],
   ["openerPrompt(early)", (p) => openerPrompt(p, "early")],
   ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary")],
@@ -133,6 +135,7 @@ const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   "LEVEL_GUIDE[level]": "module constant keyed by the Level enum",
   TEACHER_PERSONA: "module constant",
   SPOKEN_STYLE: "module constant",
+  'fields.join(", ")': "STEP_FIELDS, a closed union of our own schema's field names",
   "step.visualKind": "VisualKind enum",
   "KIND_RULES[step.visualKind]": "module constant keyed by the VisualKind enum",
   "step.index + 1": "number",

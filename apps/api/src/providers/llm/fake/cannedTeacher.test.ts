@@ -1,9 +1,16 @@
-import { PlannerOutputSchema } from "@aipilot/protocol";
+import { LessonStepSchema, PlanHeaderSchema } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { OpenerOutputSchema } from "../../../services/teacher/opener";
+import { StepRetryOutputSchema } from "../../../services/teacher/plannerReask";
+import { ReducedPlanOutputSchema } from "../../../services/teacher/reducedPlan";
 import { ModerationVerdictSchema, TutorAnswerSchema } from "../../../services/teacher/schemas";
-import type { StructuredRequest } from "../base";
-import { UnknownFakeSchemaError, cannedStructured, cannedText } from "./cannedTeacher";
+import type { ModelTier, StructuredRequest, TextRequest } from "../base";
+import {
+  CANNED_PLAN_NDJSON,
+  UnknownFakeSchemaError,
+  cannedStructured,
+  cannedText,
+} from "./cannedTeacher";
 import { FakeLlmProvider } from "./provider";
 
 /**
@@ -15,7 +22,8 @@ import { FakeLlmProvider } from "./provider";
 const CONTRACTS = [
   ["moderation_verdict", ModerationVerdictSchema],
   ["lesson_opener", OpenerOutputSchema],
-  ["lesson_plan", PlannerOutputSchema],
+  ["lesson_step_retry", StepRetryOutputSchema],
+  ["lesson_reduced_plan", ReducedPlanOutputSchema],
   ["teacher_answer", TutorAnswerSchema],
 ] as const;
 
@@ -30,6 +38,13 @@ const requestFor = (
   schema,
   schemaName,
   schemaDescription: "what the real call asks for",
+});
+
+const textRequest = (tier: ModelTier): TextRequest => ({
+  tier,
+  system: "s",
+  prompt: "p",
+  maxTokens: 100,
 });
 
 describe("cannedStructured", () => {
@@ -48,16 +63,40 @@ describe("cannedStructured", () => {
 
 describe("cannedText", () => {
   it("draws a picture with no network reference of any kind", () => {
-    const svg = cannedText();
+    const svg = cannedText(textRequest("visual"));
     expect(svg).toContain("<svg");
     expect(svg).not.toMatch(/https?:|\/\/|src=|href=/);
+  });
+
+  /**
+   * The failure this guards against is silent: an SVG on the planner tier makes every fake
+   * lesson fall to the reduced plan, and the bench then reports a number for a path the
+   * product does not take.
+   */
+  it("answers the planner tier with NDJSON, not a picture", () => {
+    expect(cannedText(textRequest("planner"))).toBe(CANNED_PLAN_NDJSON);
+  });
+});
+
+describe("the canned planner stream", () => {
+  const lines = CANNED_PLAN_NDJSON.split("\n");
+
+  it("writes a header line the plan schema accepts", () => {
+    expect(PlanHeaderSchema.safeParse(JSON.parse(lines[0] ?? "")).success).toBe(true);
+  });
+
+  it("writes every other line as a step the step schema accepts, numbered from 1", () => {
+    const steps = lines.slice(1).map((line) => LessonStepSchema.parse(JSON.parse(line)));
+    expect(steps.length).toBeGreaterThanOrEqual(2);
+    expect(steps.map((step) => step.index)).toEqual([1, 2]);
   });
 });
 
 describe("the fake provider the registry builds", () => {
-  it("serves a plan the planner's schema accepts", async () => {
+  it("streams the planner's lines so a fake lesson takes the real path", async () => {
     const fake = new FakeLlmProvider(cannedStructured, cannedText);
-    const plan = await fake.generateStructured(requestFor("lesson_plan", PlannerOutputSchema));
-    expect(PlannerOutputSchema.parse(plan).steps.length).toBeGreaterThanOrEqual(2);
+    let text = "";
+    for await (const delta of fake.stream(textRequest("planner"))) text += delta;
+    expect(text).toBe(CANNED_PLAN_NDJSON);
   });
 });

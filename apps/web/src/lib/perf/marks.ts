@@ -7,6 +7,15 @@ import { z } from "zod";
  */
 export const MARK_NAMES = [
   "board-content",
+  /**
+   * The first `plan_step` — the first teaching content the child receives.
+   *
+   * `plan-received` kept its name and changed its meaning in the same commit: the planner
+   * streams one step per line, so `plan` now arrives AFTER every step and after some
+   * pictures. Read `first-step-received` where a recording from before that change would
+   * have had you read `plan-received`.
+   */
+  "first-step-received",
   "plan-received",
   "step-text-shown",
   "visual-ready",

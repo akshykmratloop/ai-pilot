@@ -1,24 +1,96 @@
 import { randomUUID } from "node:crypto";
-import type { CreateLessonRequest, LessonEvent } from "@aipilot/protocol";
+import type { CreateLessonRequest, LessonEvent, LessonPlan, LessonStep } from "@aipilot/protocol";
 import type { LlmProvider } from "../providers/llm/base";
 import { errorCodeFor, errorEvent } from "./errorMapping";
-import { reconcile, startLesson } from "./lessonStart";
+import { assemblePlan, startLesson } from "./lessonStart";
 import type { LessonStore } from "./lessonStore";
-import { drawStep, streamVisuals } from "./stepVisuals";
+import { drawOpenerVisual } from "./step0Hedge";
+import { drawAsStepsArrive, streamVisuals } from "./stepVisuals";
+import type { PlannerStream, PlannerStreamResult } from "./teacher/plannerStream";
+import { buildReducedPlan } from "./teacher/reducedPlan";
 import type { Logger } from "./visualEvents";
 
 export type { Logger };
+
+export const PLANNER_FAILED_MESSAGE = "planner stream failed";
 
 export interface LessonDeps {
   llm: LlmProvider;
   store: LessonStore;
   log: Logger;
   visualConcurrency: number;
+  /** Caps an unterminated planner line, so a model that emits no newline cannot grow a buffer forever. */
+  plannerLineMaxBytes: number;
+  /** How long after `plan_started` step 0's picture may take before a second call races it. */
+  step0HedgeMs: number;
   /** Set by the timing recorder; absent when nothing is measuring this lesson. */
   onRepair?: (stepIndex: number) => void;
+  /** Skipped lines and step-0 divergence, which no event carries. Set by the recorder. */
+  onPlannerLines?: (result: PlannerStreamResult) => void;
 }
 
-/** Streams a whole class: plan first, then each step's picture as it finishes. */
+/**
+ * The plan, step by step, with each picture starting as its step arrives.
+ *
+ * `plan` is emitted when the planner's last line closes, which is now AFTER every
+ * `plan_step` and possibly after several `step_visual`s. That reordering is the deliverable:
+ * the student is taught from the first step instead of from the finished plan.
+ */
+async function* teachPlan(
+  deps: LessonDeps,
+  request: CreateLessonRequest,
+  lessonId: string,
+  step0: LessonStep,
+  picture0: Promise<LessonEvent>,
+  planner: PlannerStream,
+  signal: AbortSignal,
+): AsyncGenerator<LessonEvent> {
+  const steps: LessonStep[] = [];
+  let plan: LessonPlan | null = null;
+  const drawing = drawAsStepsArrive(deps, request.topic, request, planner.steps, signal, picture0);
+  for await (const item of drawing) {
+    if (item.kind === "step") {
+      steps.push(item.step);
+      yield { type: "plan_step", step: item.step };
+    } else if (item.kind === "visual") {
+      yield item.event;
+    } else {
+      if (item.error !== null) deps.log.warn({ err: item.error }, PLANNER_FAILED_MESSAGE);
+      deps.onPlannerLines?.(planner.result());
+      plan = await finishPlan(deps, request, lessonId, step0, steps, planner, signal);
+      deps.store.save(plan, request.level);
+      yield { type: "plan", plan };
+    }
+  }
+  // Only the reduced plan invents steps after the drawing loop has closed its source, so
+  // only it needs a second pass. The normal path drew every step as it arrived.
+  if (plan?.reduced === true) {
+    yield* streamVisuals(deps, request.topic, request, plan.steps.slice(1), signal);
+  }
+}
+
+/**
+ * One usable planner line is enough for a real class (opener + 1 = `steps.min(2)`). None at
+ * all — a stream that failed, or wrote only noise — falls back to the reduced plan so the
+ * lesson still finishes (§3.3, G5/K1).
+ */
+function finishPlan(
+  deps: LessonDeps,
+  request: CreateLessonRequest,
+  lessonId: string,
+  step0: LessonStep,
+  steps: readonly LessonStep[],
+  planner: PlannerStream,
+  signal: AbortSignal,
+): Promise<LessonPlan> {
+  if (steps.length > 0) {
+    const plan = assemblePlan(lessonId, request.topic, step0, steps, planner.result().header);
+    return Promise.resolve(plan);
+  }
+  return buildReducedPlan(deps.llm, lessonId, request.topic, request.level, step0, signal);
+}
+
+/** Streams a whole class: step 0 first, then each step and its picture as they arrive. */
 export async function* createLessonEvents(
   deps: LessonDeps,
   request: CreateLessonRequest,
@@ -28,14 +100,14 @@ export async function* createLessonEvents(
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
   try {
+    const startedAt = performance.now();
     const lessonId = randomUUID();
     // First thing on the wire, before any model call: the board writes the topic in chalk
     // instead of shimmering for as long as the plan takes.
     yield { type: "plan_started", lessonId, topic: request.topic, level: request.level };
 
-    const { verdict, opener, planned } = startLesson(
-      deps.llm,
-      lessonId,
+    const { verdict, opener, planner } = startLesson(
+      deps,
       request.topic,
       request.level,
       work.signal,
@@ -53,28 +125,13 @@ export async function* createLessonEvents(
     const step0 = await opener;
     yield { type: "plan_step", step: step0 };
 
-    // ...and its picture starts drawing immediately, racing the planner rather than queueing
-    // behind it. This race IS the win in this commit: without it the first picture could not
-    // be emitted before `plan`, however early step 0 itself arrived.
-    const picture0 = drawStep(deps, request.topic, request, step0, work.signal)();
+    // The hedge window runs from `plan_started`, per §3.3 — not from this line. The opener's
+    // own latency is part of the wait the window exists to bound.
+    const hedgeIn = Math.max(0, deps.step0HedgeMs - (performance.now() - startedAt));
+    const picture0 = drawOpenerVisual(deps, request.topic, request, step0, work.signal, hedgeIn);
     picture0.catch(() => undefined);
 
-    // Raced against the plan, not awaited after it. Emitting the picture only once the plan
-    // had landed would have thrown the win away: the planner is the slow call, so step 0's
-    // picture is usually ready first and would have sat here waiting for it.
-    const first = await Promise.race([
-      picture0.then((event) => ({ picture: event })),
-      planned.then(() => ({ picture: null })),
-    ]);
-    if (first.picture !== null) yield first.picture;
-
-    const plan = reconcile(step0, await planned);
-    deps.store.save(plan, request.level);
-    for (const step of plan.steps.slice(1)) yield { type: "plan_step", step };
-    yield { type: "plan", plan };
-
-    if (first.picture === null) yield await picture0;
-    yield* streamVisuals(deps, plan.topic, request, plan.steps.slice(1), work.signal);
+    yield* teachPlan(deps, request, lessonId, step0, picture0, planner, work.signal);
     yield { type: "done" };
   } catch (error) {
     if (signal.aborted) return;

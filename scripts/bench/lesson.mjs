@@ -34,13 +34,23 @@ export function parseSseFrames(buffer) {
   return { frames, rest };
 }
 
-/** Client-side arrival times. The server's own record is the primary source; this is the cross-check. */
+/**
+ * Client-side arrival times. The server's own record is the primary source; this is the
+ * cross-check.
+ *
+ * `msToFirstStep` is the headline figure. `msToPlan` now means "the plan is COMPLETE": the
+ * planner streams one step per line, so `plan` arrives after every step and after some
+ * pictures. A baseline taken before that change has no `msToFirstStep` column, and its
+ * `msToPlan` means something else — see `docs/benchmarks/README.md`.
+ */
 function emptyMarks() {
   return {
     msToPlanStarted: null,
+    msToFirstStep: null,
     msToPlan: null,
     msToFirstPicture: null,
     msToDone: null,
+    steps: 0,
     pictures: 0,
     picturesFailed: 0,
   };
@@ -76,6 +86,9 @@ export async function runLesson(baseUrl, topic, level, now = () => performance.n
       if (event.type === "plan_started") {
         marks.msToPlanStarted = since();
         lessonId = event.lessonId ?? null;
+      } else if (event.type === "plan_step") {
+        marks.msToFirstStep ??= since();
+        marks.steps += 1;
       } else if (event.type === "plan") {
         marks.msToPlan = since();
       } else if (FIRST_PICTURE.has(event.type)) {

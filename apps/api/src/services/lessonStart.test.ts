@@ -1,8 +1,6 @@
-import type { LessonPlan, LessonStep } from "@aipilot/protocol";
+import type { LessonStep } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
-import { FakeLlmProvider } from "../providers/llm/fake/provider";
-import { planLesson } from "./teacher/planner";
-import { reconcile } from "./lessonStart";
+import { assemblePlan } from "./lessonStart";
 
 const LESSON_ID = "11111111-2222-4333-8444-555555555555";
 
@@ -15,60 +13,58 @@ const step = (index: number, title: string): LessonStep => ({
   visualKind: "svg",
 });
 
-const plannerReturning = (steps: readonly LessonStep[]) =>
-  new FakeLlmProvider(() => ({
-    title: "A class",
-    summary: "A summary.",
-    steps,
-  }));
+const HEADER = { title: "A class", summary: "A summary." };
 
-const planWith = (steps: readonly LessonStep[]): Promise<LessonPlan> =>
-  planLesson(plannerReturning(steps), LESSON_ID, "Photosynthesis", "primary");
-
-describe("planLesson step-0 suppression", () => {
-  /**
-   * The ordering subtlety this rule exists for. Indices are renumbered positionally, so a
-   * "drop index 0" check applied AFTER that renumbering would delete the planner's first
-   * real step on every single lesson. It must read the index the model itself reported.
-   */
-  it("drops the line the model numbered 0, because step 0 belongs to the opener", async () => {
-    const plan = await planWith([
-      step(0, "My own opening"),
-      step(1, "Real one"),
-      step(2, "Real two"),
-    ]);
-
-    expect(plan.steps.map((s) => s.title)).toEqual(["Real one", "Real two"]);
-    expect(plan.steps.map((s) => s.index)).toEqual([1, 2]);
-  });
-
-  it("keeps every step when the model numbered none of them 0", async () => {
-    const plan = await planWith([
-      step(11, "Real one"),
-      step(12, "Real two"),
-      step(13, "Real three"),
-    ]);
-
-    expect(plan.steps.map((s) => s.title)).toEqual(["Real one", "Real two", "Real three"]);
-    // Renumbered from 1, leaving index 0 free for the opener.
-    expect(plan.steps.map((s) => s.index)).toEqual([1, 2, 3]);
-  });
-});
-
-describe("reconcile", () => {
-  it("puts the opener at index 0 and keeps the planner's order after it", async () => {
-    const planned = await planWith([step(5, "Second"), step(6, "Third")]);
-    const plan = reconcile(step(0, "Opening"), planned);
+describe("assemblePlan", () => {
+  it("puts the opener at index 0 and keeps the planner's order after it", () => {
+    const plan = assemblePlan(
+      LESSON_ID,
+      "Photosynthesis",
+      step(0, "Opening"),
+      [step(1, "Second"), step(2, "Third")],
+      HEADER,
+    );
 
     expect(plan.steps.map((s) => s.title)).toEqual(["Opening", "Second", "Third"]);
     expect(plan.steps.map((s) => s.index)).toEqual([0, 1, 2]);
+    expect(plan.title).toBe("A class");
   });
 
-  it("keeps the lesson id and topic the planner was given", async () => {
-    const planned = await planWith([step(1, "Second"), step(2, "Third")]);
-    const plan = reconcile(step(0, "Opening"), planned);
+  it("keeps the lesson id and topic it was given", () => {
+    const plan = assemblePlan(
+      LESSON_ID,
+      "Photosynthesis",
+      step(0, "Opening"),
+      [step(1, "Second")],
+      HEADER,
+    );
 
     expect(plan.lessonId).toBe(LESSON_ID);
     expect(plan.topic).toBe("Photosynthesis");
+  });
+
+  /**
+   * A plan needs a title and a summary, and a stream that wrote no usable header line still
+   * has to produce a parseable `LessonPlan`. The opener's own words are real text about this
+   * class; an empty string would pass the schema and tell the student nothing.
+   */
+  it("falls back to the opener's own words when the planner wrote no header", () => {
+    const plan = assemblePlan(
+      LESSON_ID,
+      "Photosynthesis",
+      step(0, "Opening"),
+      [step(1, "Second")],
+      null,
+    );
+
+    expect(plan.title).toBe("Opening");
+    expect(plan.summary).toBe("Opening");
+  });
+
+  /** opener + 1 planner step is the smallest real class `steps.min(2)` allows. */
+  it("rejects a plan with nothing but the opener", () => {
+    expect(() =>
+      assemblePlan(LESSON_ID, "Photosynthesis", step(0, "Opening"), [], HEADER),
+    ).toThrow();
   });
 });

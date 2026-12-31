@@ -1,5 +1,5 @@
 import { BenchUsageError, parseOptions } from "./options.mjs";
-import { FIRST_PICTURE, PICTURE_FAILED, parseSseFrames } from "./lesson.mjs";
+import { FIRST_PICTURE, PICTURE_FAILED, parseSseFrames, runLesson } from "./lesson.mjs";
 
 /**
  * The bench's own fixtures. `scripts/` is not a workspace package, so `pnpm -r test` never
@@ -95,10 +95,62 @@ check("a baseline row carries no secret, no key and no topic text", () => {
   }
 });
 
+/** One SSE response built from frames, so `runLesson` can be driven without a server. */
+function sseResponse(frames) {
+  const encoder = new TextEncoder();
+  return {
+    ok: true,
+    body: new ReadableStream({
+      start(controller) {
+        for (const frame of frames) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
+        }
+        controller.close();
+      },
+    }),
+  };
+}
+
+/**
+ * The redefinition this task had to make, checked rather than trusted. `plan` now arrives
+ * after every `plan_step`, so a bench that still read `msToPlan` as "the first content"
+ * would report a WORSE number exactly as the student starts seeing content sooner.
+ */
+check("the first step is timed separately from the completed plan", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () =>
+    Promise.resolve(
+      sseResponse([
+        { type: "plan_started", lessonId: "a" },
+        { type: "plan_step" },
+        { type: "step_visual" },
+        { type: "plan_step" },
+        { type: "plan" },
+        { type: "done" },
+      ]),
+    );
+  try {
+    let tick = 0;
+    const { marks } = await runLesson("http://x", "Photosynthesis", "primary", () => {
+      tick += 10;
+      return tick;
+    });
+    assert(marks.msToFirstStep !== null, "msToFirstStep must be recorded");
+    assert(marks.steps === 2, `expected 2 steps, got ${marks.steps}`);
+    assert(
+      marks.msToFirstStep < marks.msToPlan,
+      "the first step must be timed before the completed plan",
+    );
+    assert(marks.msToFirstPicture !== null, "the picture mark still works");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 let failed = 0;
 for (const { name, fn } of checks) {
   try {
-    fn();
+    await fn();
     process.stdout.write(`  ok   ${name}\n`);
   } catch (error) {
     failed += 1;
