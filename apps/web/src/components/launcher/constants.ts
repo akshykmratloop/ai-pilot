@@ -22,5 +22,11 @@ export const EXAMPLE_TOPICS: readonly string[] = [
 export const TOPIC_MIN_LENGTH = 2;
 export const TOPIC_MAX_LENGTH = 200;
 
-/** Route the launcher hands off to. A path inside this app, not an external URL. */
+/**
+ * The single route (§3.11). The launcher hands off by adding search params to it rather than
+ * navigating to another segment, so the board subtree is never torn down between screens.
+ */
+export const ROOM_PATH = "/";
+
+/** Kept only for the deep-link redirect at `app/classroom/page.tsx`. */
 export const CLASSROOM_PATH = "/classroom";

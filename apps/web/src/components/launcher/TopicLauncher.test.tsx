@@ -71,14 +71,19 @@ describe("TopicLauncher", () => {
     expect(input).toHaveFocus();
   });
 
-  it("defaults to the primary level and pushes the classroom URL on submit", () => {
+  /**
+   * The classroom is a screen of the single `/` route now (\u00A73.11), so the launcher adds search
+   * params to `/` rather than navigating to `/classroom`. Pushing `/classroom` would bounce through
+   * a server redirect back to `/?...` on every class start.
+   */
+  it("defaults to the primary level and pushes the room URL on submit", () => {
     const { input, submit } = setup();
     expect(screen.getByRole("radio", { name: /Primary/ })).toHaveAttribute("aria-checked", "true");
     submitTopic(input, submit, "  How do\u200B plants   make food?  ");
     expect(pushMock).toHaveBeenCalledTimes(1);
     const href = pushMock.mock.calls[0]?.[0] as string;
     const url = new URL(href, "http://localhost");
-    expect(url.pathname).toBe("/classroom");
+    expect(url.pathname).toBe("/");
     expect(url.searchParams.get("topic")).toBe("How do plants make food?");
     expect(url.searchParams.get("level")).toBe("primary");
     expect(submit).toHaveAttribute("aria-busy", "true");
@@ -89,7 +94,7 @@ describe("TopicLauncher", () => {
     fireEvent.click(screen.getByRole("radio", { name: /High school/ }));
     submitTopic(input, submit, "Why do we have seasons?");
     const href = pushMock.mock.calls[0]?.[0] as string;
-    expect(href).toBe("/classroom?topic=Why%20do%20we%20have%20seasons%3F&level=senior");
+    expect(href).toBe("/?topic=Why%20do%20we%20have%20seasons%3F&level=senior");
   });
 
   it("moves the level with arrow keys", () => {

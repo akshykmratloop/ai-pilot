@@ -1,27 +1,19 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { CreateLessonRequestSchema } from "@aipilot/protocol";
-import { ClassroomScreen } from "@/components/classroom";
+import { buildClassroomHref } from "@/components/launcher";
+import { parseLessonParams, type SearchParams } from "@/components/shell";
 
-export const metadata: Metadata = { title: "Classroom" };
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-function firstValue(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
+/**
+ * Deep links only. The classroom is a screen of the single `/` route now (§3.11), so this segment
+ * exists purely so shared and bookmarked `/classroom?...` URLs keep working.
+ *
+ * It re-validates rather than forwarding params blindly: an invalid request still lands on the
+ * launcher, which is what this page did before it became a redirect.
+ */
 export default async function ClassroomPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const params = await searchParams;
-  const request = CreateLessonRequestSchema.safeParse({
-    topic: firstValue(params.topic),
-    level: firstValue(params.level),
-  });
-  if (!request.success) redirect("/");
-
-  return <ClassroomScreen topic={request.data.topic} level={request.data.level} />;
+  const lesson = parseLessonParams(await searchParams);
+  redirect(lesson ? buildClassroomHref(lesson.topic, lesson.level) : "/");
 }

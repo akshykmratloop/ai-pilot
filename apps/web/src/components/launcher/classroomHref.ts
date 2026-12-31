@@ -1,7 +1,14 @@
 import type { Level } from "@aipilot/protocol";
-import { CLASSROOM_PATH } from "./constants";
+import { ROOM_PATH } from "./constants";
 
-/** `/classroom?topic=<encoded>&level=<level>` — the classroom screen reads both via `useSearchParams`. */
+/**
+ * `/?topic=<encoded>&level=<level>` — the canonical URL for a lesson.
+ *
+ * The classroom is a screen of the single `/` route (§3.11), and `app/page.tsx` reads these from the
+ * server `searchParams` prop. It is deliberately NOT `/classroom?...`: pushing that would bounce
+ * through a server redirect back to `/?...` on every class start, a wasted round trip on the hottest
+ * path in the app. `/classroom` still accepts the same params as a deep-link redirect.
+ */
 export function buildClassroomHref(topic: string, level: Level): string {
-  return `${CLASSROOM_PATH}?topic=${encodeURIComponent(topic)}&level=${encodeURIComponent(level)}`;
+  return `${ROOM_PATH}?topic=${encodeURIComponent(topic)}&level=${encodeURIComponent(level)}`;
 }

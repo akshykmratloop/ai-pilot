@@ -1,13 +1,11 @@
-import { TopicLauncher } from "@/components/launcher";
-import { AppHeader } from "@/components/ui";
+import { RoomShell } from "@/components/shell";
+import { parseLessonParams, type SearchParams } from "@/components/shell/lessonParams";
 
-export default function LauncherPage() {
-  return (
-    <>
-      <AppHeader />
-      <main id="main" className="scroll-region">
-        <TopicLauncher />
-      </main>
-    </>
-  );
+/**
+ * The single route (§3.11). Stays a SERVER component and awaits `searchParams` here rather than
+ * reading them with `useSearchParams`, which would force a Suspense boundary and stop `/` being
+ * prerendered. Awaiting here also keeps the Zod schema out of the client bundle.
+ */
+export default async function RoomPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  return <RoomShell lesson={parseLessonParams(await searchParams)} />;
 }

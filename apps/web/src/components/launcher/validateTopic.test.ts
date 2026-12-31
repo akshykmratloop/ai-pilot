@@ -48,10 +48,11 @@ describe("validateTopic", () => {
 });
 
 describe("buildClassroomHref", () => {
-  it("encodes the topic and level into the classroom route", () => {
+  /** `/`, not `/classroom`: the classroom is a screen of the single route (§3.11). */
+  it("encodes the topic and level into the room route", () => {
     expect(buildClassroomHref("How does a black hole bend light?", "middle")).toBe(
-      "/classroom?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle",
+      "/?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle",
     );
-    expect(buildClassroomHref("a&b=c", "early")).toBe("/classroom?topic=a%26b%3Dc&level=early");
+    expect(buildClassroomHref("a&b=c", "early")).toBe("/?topic=a%26b%3Dc&level=early");
   });
 });
