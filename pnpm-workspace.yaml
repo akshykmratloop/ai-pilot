@@ -1,3 +1,14 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Which dependencies may run install scripts. Unlisted packages are refused and the install
+# fails with ERR_PNPM_IGNORED_BUILDS, so every answer here is a deliberate one.
+#
+# esbuild: false — its postinstall only locates the platform binary, which pnpm already
+# installs as the optional `@esbuild/<platform>` dependency. This machine has had the script
+# skipped since the repo was created and `pnpm -r build` (which runs esbuild to vendor
+# three.js) has always passed, so the script is provably unnecessary and is denied rather
+# than trusted.
+allowBuilds:
+  esbuild: false
