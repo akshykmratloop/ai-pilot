@@ -33,28 +33,28 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 
 ### Phase 1a — infrastructure, measurement, no-engine speed wins, language, pacing, quality floor
 
-| Status  | Task                                                                                    | Reqs               | Commit  |
-| ------- | --------------------------------------------------------------------------------------- | ------------------ | ------- |
-| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens     | B2, B3, K2         | —       |
-| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)           | J5, I5             | —       |
-| ⬜ TODO | 1.0b Execution infra: git remote, CI, traceability gate, Playwright 1.66.1 spike        | J4, J5, K10        | —       |
-| ⬜ TODO | 1.0c Design tokens single source, fonts + Kalam check, `RoomShell` route, bones         | I1, I4, C3         | —       |
-| ⬜ TODO | 1.1 Measurement harness: server timing, client marks, Scripted/BudgetGuard providers    | B2, B3, K2         | —       |
-| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                          | G5, K1, K3, K6     | 26b6463 |
-| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix           | K7                 | 562637d |
-| ⬜ TODO | 1.2c Model swap (Haiku 5.5 / Fable 5.2), planner effort, concurrency, per-route limiter | B2                 | —       |
-| ⬜ TODO | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)        | B1, B6             | —       |
-| ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                | B6, G5, K5, K8     | —       |
-| ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                           | B2, B3, B4, G5, K1 | —       |
-| ⬜ TODO | 1.5 Sanitizer: INVIS class, fixpoint tag strip, keep ZWJ/ZWNJ                           | C2, C3, G1         | —       |
-| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary    | C1–C5, A6, G4      | —       |
-| ⬜ TODO | 1.7 Style catalog (owner's 35 in 7 groups) + picker + Auto                              | E1–E3, E5          | —       |
-| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                            | E1, I5             | —       |
-| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                | K4, B2, C3         | —       |
-| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock          | D1–D6, B6          | —       |
-| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                    | K8, B2             | —       |
-| ⬜ TODO | 1.13 Repo hygiene: README, `.env.example`, react-doctor 0 warnings, plan scores         | K9, K10, J1, J4    | —       |
-| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)              | L1, J4             | —       |
+| Status  | Task                                                                                      | Reqs               | Commit  |
+| ------- | ----------------------------------------------------------------------------------------- | ------------------ | ------- |
+| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens       | B2, B3, K2         | —       |
+| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)             | J5, I5             | —       |
+| ⬜ TODO | 1.0b Execution infra: git remote, CI, traceability gate, Playwright 1.66.1 spike          | J4, J5, K10        | —       |
+| ⬜ TODO | 1.0c Design tokens single source, fonts + Kalam check, `RoomShell` route, bones           | I1, I4, C3         | —       |
+| ⬜ TODO | 1.1 Measurement harness: server timing, client marks, Scripted/BudgetGuard providers      | B2, B3, K2         | —       |
+| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                            | G5, K1, K3, K6     | 26b6463 |
+| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix             | K7                 | 562637d |
+| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter | B2                 | 95632ca |
+| ⬜ TODO | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)          | B1, B6             | —       |
+| ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                  | B6, G5, K5, K8     | —       |
+| ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                             | B2, B3, B4, G5, K1 | —       |
+| ⬜ TODO | 1.5 Sanitizer: INVIS class, fixpoint tag strip, keep ZWJ/ZWNJ                             | C2, C3, G1         | —       |
+| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary      | C1–C5, A6, G4      | —       |
+| ⬜ TODO | 1.7 Style catalog (owner's 35 in 7 groups) + picker + Auto                                | E1–E3, E5          | —       |
+| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                              | E1, I5             | —       |
+| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                  | K4, B2, C3         | —       |
+| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock            | D1–D6, B6          | —       |
+| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                      | K8, B2             | —       |
+| ⬜ TODO | 1.13 Repo hygiene: README, `.env.example`, react-doctor 0 warnings, plan scores           | K9, K10, J1, J4    | —       |
+| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                | L1, J4             | —       |
 
 ### Later phases (expanded when the phase starts)
 
