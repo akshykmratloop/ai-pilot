@@ -1,5 +1,5 @@
 import type { Level, LessonStep, VisualKind } from "@aipilot/protocol";
-import { LEVEL_GUIDE, fence } from "./shared";
+import { LEVEL_GUIDE, fence, plain } from "./shared";
 
 const KIND_RULES: Record<VisualKind, string> = {
   svg: "Draw with one inline <svg> that has a viewBox and scales to the frame (width:100%;height:100%). Animate with CSS keyframes or SMIL; no libraries.",
@@ -27,9 +27,9 @@ export function visualPrompt(topic: string, level: Level, step: LessonStep): str
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
     fence("topic", topic),
-    `Step ${step.index + 1}: ${step.title}`,
-    `Spoken narration that will play over this picture (for context only): ${step.narration}`,
-    `Board caption: ${step.caption}`,
+    `Step ${step.index + 1}: ${plain(step.title)}`,
+    `Spoken narration that will play over this picture (for context only): ${plain(step.narration)}`,
+    `Board caption: ${plain(step.caption)}`,
     fence("brief", step.visualBrief),
     `Technique (${step.visualKind}): ${KIND_RULES[step.visualKind]}`,
     "Write the HTML fragment now.",
@@ -53,13 +53,13 @@ export function runtimeErrorPrompt(
   step: LessonStep,
   runtimeError: string,
 ): string {
-  const error = runtimeError.slice(0, 500);
+  const error = plain(runtimeError.slice(0, 500));
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
     fence("topic", topic),
-    `Step ${step.index + 1}: ${step.title}`,
-    `Spoken narration that will play over this picture (for context only): ${step.narration}`,
-    `Board caption: ${step.caption}`,
+    `Step ${step.index + 1}: ${plain(step.title)}`,
+    `Spoken narration that will play over this picture (for context only): ${plain(step.narration)}`,
+    `Board caption: ${plain(step.caption)}`,
     fence("brief", step.visualBrief),
     `Technique (${step.visualKind}): ${KIND_RULES[step.visualKind]}`,
     `A previous version of this picture crashed in the browser with: "${error}". Rewrite it completely to avoid whatever caused the error. Keep the code simpler and more robust.`,

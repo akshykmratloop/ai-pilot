@@ -9,7 +9,7 @@ describe("validateTopic", () => {
     expect(validateTopic(max, "senior")).toEqual({ ok: true, topic: max, level: "senior" });
   });
 
-  it("flags too short, too long, empty and markup-only input", () => {
+  it("flags too short, too long and empty input", () => {
     expect(validateTopic("a", "primary")).toEqual({ ok: false, message: TOPIC_MESSAGES.tooShort });
     expect(validateTopic("", "primary")).toEqual({ ok: false, message: TOPIC_MESSAGES.tooShort });
     expect(validateTopic("   ", "primary")).toEqual({
@@ -20,14 +20,29 @@ describe("validateTopic", () => {
       ok: false,
       message: TOPIC_MESSAGES.tooLong,
     });
-    expect(validateTopic("<b></b>", "primary")).toEqual({
+    expect(validateTopic("\u200B\uFEFF\u00AD", "primary")).toEqual({
       ok: false,
-      message: TOPIC_MESSAGES.onlyMarkup,
+      message: TOPIC_MESSAGES.nothingVisible,
     });
   });
 
-  it("strips tags and control characters from an otherwise valid topic", () => {
-    const result = validateTopic("What is a <i>fraction</i>?", "middle");
+  // Angle brackets are how a student writes a comparison, so a topic keeps them. They are
+  // neutralised at the prompt boundary and rendered as text by React.
+  it("keeps bracket text in an otherwise valid topic", () => {
+    expect(validateTopic("What is a <i>fraction</i>?", "middle")).toEqual({
+      ok: true,
+      topic: "What is a <i>fraction</i>?",
+      level: "middle",
+    });
+    expect(validateTopic("Why is 5 < 10 और 20 > 15?", "middle")).toEqual({
+      ok: true,
+      topic: "Why is 5 < 10 और 20 > 15?",
+      level: "middle",
+    });
+  });
+
+  it("still trims and cleans invisible characters out of a valid topic", () => {
+    const result = validateTopic("  What\u0007 is\u200B a   fraction? ", "middle");
     expect(result).toEqual({ ok: true, topic: "What is a fraction?", level: "middle" });
   });
 });

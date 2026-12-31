@@ -39,16 +39,16 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)              | J5, I5             | —       |
 | 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate + Playwright pending | J4, J5, K10        | b891eca |
 | ⬜ TODO | 1.0c Design tokens single source, fonts + Kalam check, `RoomShell` route, bones            | I1, I4, C3         | —       |
-| ⬜ TODO | 1.1 Measurement harness: server timing, client marks, Scripted/BudgetGuard providers       | B2, B3, K2         | —       |
+| 🔄 WIP  | 1.1 Measurement harness: metering seam done (`c6bd770`); timing, marks, bench pending      | B2, B3, K2         | c6bd770 |
 | ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                             | G5, K1, K3, K6     | 26b6463 |
 | ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix              | K7                 | 562637d |
 | ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter  | B2                 | 95632ca |
 | ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)           | B1, B6             | dad8717 |
 | ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                   | B6, G5, K5, K8     | —       |
 | ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                              | B2, B3, B4, G5, K1 | —       |
-| ⬜ TODO | 1.5 Sanitizer: INVIS class, fixpoint tag strip, keep ZWJ/ZWNJ                              | C2, C3, G1         | —       |
+| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)    | C2, C3, G1         | PENDING |
 | ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary       | C1–C5, A6, G4      | —       |
-| ⬜ TODO | 1.7 Style catalog (owner's 35 in 7 groups) + picker + Auto                                 | E1–E3, E5          | —       |
+| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                | E1–E3, E5          | 6673b6d |
 | ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                               | E1, I5             | —       |
 | ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                   | K4, B2, C3         | —       |
 | ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock             | D1–D6, B6          | —       |

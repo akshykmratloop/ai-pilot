@@ -1,5 +1,5 @@
 import type { Level, LessonPlan } from "@aipilot/protocol";
-import { LEVEL_GUIDE, SPOKEN_STYLE, TEACHER_PERSONA, fence } from "./shared";
+import { LEVEL_GUIDE, SPOKEN_STYLE, TEACHER_PERSONA, fence, plain } from "./shared";
 
 export interface ExchangeTurn {
   question: string;
@@ -27,15 +27,15 @@ export function tutorPrompt(
   deeper: boolean,
 ): string {
   const step = plan.steps[Math.min(stepIndex, plan.steps.length - 1)];
-  const outline = plan.steps.map((s) => `${s.index + 1}. ${s.title}`).join("\n");
+  const outline = plan.steps.map((s) => `${s.index + 1}. ${plain(s.title)}`).join("\n");
   const recent = history
     .map((turn) => `${fence("student", turn.question)}\n${fence("teacher", turn.answer)}`)
     .join("\n");
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
-    `Lesson: ${plan.title}\nOutline:\n${outline}`,
+    `Lesson: ${plain(plan.title)}\nOutline:\n${outline}`,
     step
-      ? `The class is currently on step ${step.index + 1}: ${step.title}\nTeacher just said: ${step.narration}`
+      ? `The class is currently on step ${step.index + 1}: ${plain(step.title)}\nTeacher just said: ${plain(step.narration)}`
       : "",
     recent ? `Earlier questions in this class:\n${recent}` : "",
     deeper

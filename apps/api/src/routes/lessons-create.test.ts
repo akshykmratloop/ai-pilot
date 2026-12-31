@@ -19,7 +19,9 @@ describe("POST /v1/lessons validation", () => {
   it.each([
     ["topic too short", { topic: "a", level: "primary" }, "/topic"],
     ["topic too long", { topic: "x".repeat(201), level: "primary" }, "/topic"],
-    ["markup-only topic", { topic: "<b></b>", level: "primary" }, "/topic"],
+    // Markup-shaped text is a valid topic now (it is just text); what must still fail is
+    // a topic with nothing visible left once invisibles and whitespace are removed.
+    ["topic with nothing visible in it", { topic: " \u200B\uFEFF ", level: "primary" }, "/topic"],
     ["unknown level", { topic: "Gravity", level: "phd" }, "/level"],
     ["topic not a string", { topic: 42, level: "primary" }, "/topic"],
   ])("rejects %s with a field-level problem", async (_name, payload, path) => {
@@ -106,7 +108,9 @@ describe("POST /v1/lessons stream", () => {
     expect(deps.warnings).toContain("lesson generation failed");
   });
 
-  it("strips markup from the topic before it reaches the model", async () => {
+  // The topic keeps its brackets through validation; what this proves is that they are
+  // neutralised at the prompt boundary, which is where markup could actually do harm.
+  it("neutralizes markup in the topic before it reaches the model", async () => {
     const deps = makeDeps();
     app = await startApp(deps);
     await create(app, { topic: "Photosynthesis <script>alert('xss')</script>" });
@@ -115,5 +119,6 @@ describe("POST /v1/lessons stream", () => {
     );
     expect(planCall?.prompt).toContain("Photosynthesis");
     expect(planCall?.prompt).not.toContain("<script>");
+    expect(planCall?.prompt).toContain("(script)alert('xss')(/script)");
   });
 });

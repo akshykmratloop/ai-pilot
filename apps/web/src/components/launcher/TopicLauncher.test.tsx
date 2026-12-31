@@ -38,11 +38,22 @@ describe("TopicLauncher", () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a topic that is only markup", () => {
+  // Markup is no longer stripped, so '<div>...' is a perfectly valid 27-character topic.
+  // What the field still refuses is text with no visible character in it at all.
+  it("rejects a topic with nothing visible in it", () => {
     const { input, submit } = setup();
-    submitTopic(input, submit, "<div><br/><img src=x></div>");
-    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.onlyMarkup);
+    submitTopic(input, submit, "\u200B\uFEFF\u00AD");
+    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.nothingVisible);
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("accepts a topic containing angle brackets and keeps them", () => {
+    const { input, submit } = setup();
+    submitTopic(input, submit, "Why is 5 < 10?");
+    expect(screen.getByRole("alert")).toHaveTextContent("");
+    expect(pushMock).toHaveBeenCalledTimes(1);
+    const url = new URL(pushMock.mock.calls[0]?.[0] as string, "http://localhost");
+    expect(url.searchParams.get("topic")).toBe("Why is 5 < 10?");
   });
 
   it("clears the error live once the topic becomes valid", () => {
@@ -63,7 +74,7 @@ describe("TopicLauncher", () => {
   it("defaults to the primary level and pushes the classroom URL on submit", () => {
     const { input, submit } = setup();
     expect(screen.getByRole("radio", { name: /Primary/ })).toHaveAttribute("aria-checked", "true");
-    submitTopic(input, submit, "  How do <b>plants</b> make food?  ");
+    submitTopic(input, submit, "  How do\u200B plants   make food?  ");
     expect(pushMock).toHaveBeenCalledTimes(1);
     const href = pushMock.mock.calls[0]?.[0] as string;
     const url = new URL(href, "http://localhost");

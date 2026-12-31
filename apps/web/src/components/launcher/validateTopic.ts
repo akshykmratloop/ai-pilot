@@ -7,7 +7,10 @@ export type TopicValidation =
 export const TOPIC_MESSAGES = {
   tooShort: `Tell Aria a bit more — at least ${TOPIC_MIN_LENGTH} letters.`,
   tooLong: `That's a long one! Keep it under ${TOPIC_MAX_LENGTH} characters.`,
-  onlyMarkup: "Letters and numbers only, please — no code or tags.",
+  // Reached when the box is not empty but nothing in it is visible — invisible
+  // formatting characters, a pasted bidi mark, whitespace. Tags are NOT this case: a
+  // topic may contain '<' and '>', because they are how a student writes '5 < 10'.
+  nothingVisible: "Aria can't see any letters there — try typing your topic in words.",
   invalid: "Please check your topic and try again.",
 } as const;
 
@@ -23,10 +26,10 @@ export function validateTopic(rawTopic: string, level: Level): TopicValidation {
   const code = result.error.issues[0]?.code;
   if (code === "too_big") return { ok: false, message: TOPIC_MESSAGES.tooLong };
   if (code === "too_small") {
-    const hadVisibleInput = rawTopic.trim().length > 0 && cleanText(rawTopic).length === 0;
+    const typedSomethingInvisible = rawTopic.trim().length > 0 && cleanText(rawTopic).length === 0;
     return {
       ok: false,
-      message: hadVisibleInput ? TOPIC_MESSAGES.onlyMarkup : TOPIC_MESSAGES.tooShort,
+      message: typedSomethingInvisible ? TOPIC_MESSAGES.nothingVisible : TOPIC_MESSAGES.tooShort,
     };
   }
   return { ok: false, message: TOPIC_MESSAGES.invalid };
