@@ -10,14 +10,14 @@
 
 ### 1. MVP bootstrap — AI teacher platform — `main`
 
-| Field           | Value                                  |
-| --------------- | -------------------------------------- |
-| **Session ID**  | `8e25dfbe-809d-4fcc-b7f6-bcc7f01399ce` |
-| **Branch**      | `main`                                 |
+| Field           | Value                                             |
+| --------------- | ------------------------------------------------- |
+| **Session ID**  | `8e25dfbe-809d-4fcc-b7f6-bcc7f01399ce`            |
+| **Branch**      | `main`                                            |
 | **Worktree**    | `C:\Users\akshy\OneDrive\Desktop\Akshay\ai pilot` |
-| **Base commit** | `(initial)`                            |
-| **Started**     | `2026-12-31`                           |
-| **Status**      | 🔄 In Progress                          |
+| **Base commit** | `(initial)`                                       |
+| **Started**     | `2026-12-31`                                      |
+| **Status**      | 🔄 In Progress                                    |
 
 **Goal:** Build the MVP of an AI teacher that explains any topic with live 2D/3D visuals (Next.js web + Fastify API + shared Zod protocol).
 
@@ -36,10 +36,10 @@ packages/**
 
 # Path Ownership Map
 
-| Path | Owner | Free to claim? |
-| ---- | ----- | -------------- |
-| `apps/` | session 1 | ❌ No |
-| `packages/` | session 1 | ❌ No |
+| Path        | Owner     | Free to claim? |
+| ----------- | --------- | -------------- |
+| `apps/`     | session 1 | ❌ No          |
+| `packages/` | session 1 | ❌ No          |
 
 ---
 
