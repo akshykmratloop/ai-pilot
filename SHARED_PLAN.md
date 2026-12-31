@@ -19,7 +19,7 @@
 | **Started**     | `2026-12-31`                                      |
 | **Status**      | 🔄 In Progress                                    |
 
-**Goal:** Build the MVP of an AI teacher that explains any topic with live 2D/3D visuals (Next.js web + Fastify API + shared Zod protocol).
+**Goal:** Aria v2 — talk mode, Hindi/English, 35 visual styles, interactive 3D and semantic zoom, hand-drawing and file input, accuracy layers, and a new immersive UI. Delivered in four phases against `REQUIREMENTS.md`. The v1 MVP (plan → visual → narrate → ask) is done and shipped on `main`.
 
 **CLAIMED PATHS:**
 
@@ -28,9 +28,13 @@ apps/**
 packages/**
 .claude/rules/**
 .husky/**
+.github/**
+scripts/**
+docs/**
+eval/**
 ```
 
-**Things another session should know:** greenfield repo; pnpm workspaces; LLM and TTS vendors live behind provider seams.
+**Things another session should know:** greenfield repo; pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
 
 ---
 

@@ -22,6 +22,52 @@
 | ✅ DONE | M4b Web: redraw a crashed picture once, then fall back to narration              | 1cbb31a |
 | ✅ DONE | Style: chat dock room in the classroom layout                                    | c32a6fb |
 | ✅ DONE | M4c Hardening: prod build green, react-doctor 88/100 (0 errors), home a11y/perf  | 92e3dad |
-| ⬜ TODO | react-doctor warnings: ClassroomScreen complexity, tts provider loop, Blackboard | —       |
-| ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates | —       |
-| ⬜ TODO | GitHub remote (none yet; nothing pushed) + react-doctor gate before first push   | —       |
+
+---
+
+## Aria v2 — `REQUIREMENTS.md` is the contract
+
+Plan approved 2026-12-31 (requirement book + Fable plan scored 92.5% by four adversarial
+scorers and a completeness critic, residual gaps closed in Part 4 of the plan file).
+Legend: **F** a fast model implements from the spec · **A** architect designs/reviews.
+
+### Phase 1a — infrastructure, measurement, no-engine speed wins, language, pacing, quality floor
+
+| Status  | Task                                                                                 | Reqs                   | Commit |
+| ------- | ------------------------------------------------------------------------------------ | ---------------------- | ------ |
+| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens  | B2, B3, K2             | —      |
+| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)        | J5, I5                 | —      |
+| ⬜ TODO | 1.0b Execution infra: git remote, CI, traceability gate, Playwright 1.66.1 spike     | J4, J5, K10            | —      |
+| ⬜ TODO | 1.0c Design tokens single source, fonts + Kalam check, `RoomShell` route, bones      | I1, I4, C3             | —      |
+| ⬜ TODO | 1.1 Measurement harness: server timing, client marks, Scripted/BudgetGuard providers | B2, B3, K2             | —      |
+| ⬜ TODO | 1.2 Config wins + retry + limiter + SSE heartbeat + lint fix + empty-key fix         | B2, G5, K1, K3, K6, K7 | —      |
+| ⬜ TODO | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)     | B1, B6                 | —      |
+| ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)             | B6, G5, K5, K8         | —      |
+| ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                        | B2, B3, B4, G5, K1     | —      |
+| ⬜ TODO | 1.5 Sanitizer: INVIS class, fixpoint tag strip, keep ZWJ/ZWNJ                        | C2, C3, G1             | —      |
+| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary | C1–C5, A6, G4          | —      |
+| ⬜ TODO | 1.7 Style catalog (owner's 35 in 7 groups) + picker + Auto                           | E1–E3, E5              | —      |
+| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                         | E1, I5                 | —      |
+| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                             | K4, B2, C3             | —      |
+| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock       | D1–D6, B6              | —      |
+| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                 | K8, B2                 | —      |
+| ⬜ TODO | 1.13 Repo hygiene: README, `.env.example`, react-doctor 0 warnings, plan scores      | K9, K10, J1, J4        | —      |
+| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)           | L1, J4                 | —      |
+
+### Later phases (expanded when the phase starts)
+
+| Status  | Phase                                                                   | Reqs       |
+| ------- | ----------------------------------------------------------------------- | ---------- |
+| ⬜ TODO | 1b SceneScript engine (gated) + layout families + accuracy layers L1–L4 | B3, E4, G1 |
+| ⬜ TODO | 2a Talk mode: voice seam, talk route, duplex ladder, barge-in, vendors  | A1–A8      |
+| ⬜ TODO | 2b Interaction: Board Kit 3D, command protocol, zoom ladder, golden set | F1–F6, B5  |
+| ⬜ TODO | 3 Draw + file upload (vision seam, sketch route, uploads, safety)       | H1–H7, G2  |
+| ⬜ TODO | 4 New UI "Slate & Spark" + retire the replaced UI                       | I1–I6      |
+
+### Carried over from v1
+
+| Status  | Task                                                                             | Commit     |
+| ------- | -------------------------------------------------------------------------------- | ---------- |
+| ⬜ TODO | react-doctor warnings: ClassroomScreen complexity, tts provider loop, Blackboard | → 1.0/1.13 |
+| ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates | → 1.1–1.4  |
+| ⬜ TODO | GitHub remote (none yet; nothing pushed) + react-doctor gate before first push   | → 1.0b     |
