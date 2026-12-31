@@ -1,0 +1,68 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import type { ZodTypeProvider } from "@fastify/type-provider-zod";
+import {
+  AskQuestionRequestSchema,
+  CreateLessonRequestSchema,
+  type LessonEvent,
+} from "@aipilot/protocol";
+import { sendProblem } from "../http/problem";
+import { openSseStream, type SseStream } from "../http/sse";
+import { errorCodeFor, errorEvent } from "../services/errorMapping";
+import { createLessonEvents, type LessonDeps } from "../services/lessonService";
+import { LessonNotFoundError } from "../services/lessonStore";
+import { answerQuestionEvents } from "../services/questionService";
+
+const UNAVAILABLE = "The teacher is not available right now.";
+const LessonParamsSchema = z.object({ id: z.uuid() });
+
+async function pipeEvents(
+  deps: LessonDeps,
+  stream: SseStream,
+  events: AsyncIterable<LessonEvent>,
+  requestId: string,
+): Promise<void> {
+  try {
+    for await (const event of events) {
+      if (stream.signal.aborted) break;
+      stream.send(event);
+    }
+  } catch (error) {
+    if (!stream.signal.aborted) {
+      deps.log.warn({ err: error, requestId }, "lesson stream failed");
+      stream.send(errorEvent(errorCodeFor(error)));
+    }
+  } finally {
+    stream.close();
+  }
+}
+
+export function registerLessonRoutes(instance: FastifyInstance, deps: LessonDeps): void {
+  const app = instance.withTypeProvider<ZodTypeProvider>();
+
+  app.post("/v1/lessons", { schema: { body: CreateLessonRequestSchema } }, async (req, reply) => {
+    if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
+    const stream = openSseStream(reply);
+    await pipeEvents(deps, stream, createLessonEvents(deps, req.body, stream.signal), req.id);
+  });
+
+  app.post(
+    "/v1/lessons/:id/questions",
+    { schema: { params: LessonParamsSchema, body: AskQuestionRequestSchema } },
+    async (req, reply) => {
+      if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
+      const { id } = req.params;
+      try {
+        deps.store.get(id);
+      } catch (error) {
+        if (error instanceof LessonNotFoundError) {
+          return sendProblem(reply, 404, "That lesson has ended or does not exist.", req.id);
+        }
+        throw error;
+      }
+      const stream = openSseStream(reply);
+      const events = answerQuestionEvents(deps, id, req.body, stream.signal);
+      await pipeEvents(deps, stream, events, req.id);
+    },
+  );
+}

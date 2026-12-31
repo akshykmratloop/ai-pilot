@@ -14,14 +14,20 @@ export function buildTextParams(
   };
 }
 
+/** Some models reject a forced tool choice; they get "auto" plus an explicit instruction instead. */
 export function buildStructuredParams<T>(
   model: string,
   request: StructuredRequest<T>,
+  forceTool = true,
 ): Anthropic.MessageCreateParamsNonStreaming {
   const inputSchema: Record<string, unknown> = { ...z.toJSONSchema(request.schema) };
   delete inputSchema["$schema"];
+  const prompt = forceTool
+    ? request.prompt
+    : `${request.prompt}\n\nAnswer by calling the \`${request.schemaName}\` tool exactly once with the complete result.`;
   return {
     ...buildTextParams(model, request),
+    messages: [{ role: "user", content: prompt }],
     tools: [
       {
         name: request.schemaName,
@@ -29,8 +35,19 @@ export function buildStructuredParams<T>(
         input_schema: inputSchema as Anthropic.Tool.InputSchema,
       },
     ],
-    tool_choice: { type: "tool", name: request.schemaName },
+    tool_choice: forceTool ? { type: "tool", name: request.schemaName } : { type: "auto" },
   };
+}
+
+const FORCED_TOOL_REJECTION = /tool_choice.*not supported/i;
+
+export function isForcedToolRejection(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "status" in error &&
+    error.status === 400 &&
+    FORCED_TOOL_REJECTION.test(error.message)
+  );
 }
 
 export function extractText(message: Anthropic.Message): string {

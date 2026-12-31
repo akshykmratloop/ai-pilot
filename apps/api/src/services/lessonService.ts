@@ -7,6 +7,8 @@ import { planLesson } from "./teacher/planner";
 import { generateVisual } from "./teacher/visualGenerator";
 import { createLimiter, inCompletionOrder, type Logger } from "./visualEvents";
 
+export type { Logger };
+
 export interface LessonDeps {
   llm: LlmProvider;
   store: LessonStore;

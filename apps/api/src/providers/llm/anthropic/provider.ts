@@ -3,7 +3,13 @@ import type { LlmProvider, StructuredRequest, TextRequest } from "../base";
 import { InvalidModelOutputError, UpstreamError } from "../errors";
 import { UnavailableLlmProvider } from "../unavailable";
 import { loadAnthropicConfig, type AnthropicConfig } from "./config";
-import { buildStructuredParams, buildTextParams, extractText, extractToolInput } from "./mapper";
+import {
+  buildStructuredParams,
+  buildTextParams,
+  extractText,
+  extractToolInput,
+  isForcedToolRejection,
+} from "./mapper";
 
 export interface MessagesClient {
   messages: {
@@ -18,6 +24,7 @@ const NAME = "anthropic";
 
 export class AnthropicLlmProvider implements LlmProvider {
   readonly name = NAME;
+  private readonly autoToolModels = new Set<string>();
 
   constructor(
     private readonly client: MessagesClient,
@@ -37,8 +44,7 @@ export class AnthropicLlmProvider implements LlmProvider {
   }
 
   async generateStructured<T>(request: StructuredRequest<T>): Promise<T> {
-    const params = buildStructuredParams(this.models[request.tier], request);
-    const message = await this.call(params, request.signal);
+    const message = await this.callStructured(this.models[request.tier], request);
     const raw = extractToolInput(message, request.schemaName);
     const parsed = request.schema.safeParse(raw);
     if (!parsed.success) {
@@ -49,6 +55,22 @@ export class AnthropicLlmProvider implements LlmProvider {
       );
     }
     return parsed.data;
+  }
+
+  private async callStructured<T>(
+    model: string,
+    request: StructuredRequest<T>,
+  ): Promise<Anthropic.Message> {
+    const forceTool = !this.autoToolModels.has(model);
+    try {
+      return await this.call(buildStructuredParams(model, request, forceTool), request.signal);
+    } catch (error) {
+      if (!forceTool || !(error instanceof UpstreamError) || !isForcedToolRejection(error.cause)) {
+        throw error;
+      }
+      this.autoToolModels.add(model);
+      return this.call(buildStructuredParams(model, request, false), request.signal);
+    }
   }
 
   private async call(

@@ -56,6 +56,52 @@ describe("AnthropicLlmProvider", () => {
     expect(client.seen[0]?.tool_choice).toEqual({ type: "tool", name: "answer_tool" });
   });
 
+  describe("a model that rejects forced tool use", () => {
+    const rejection = () =>
+      Object.assign(
+        new Error('400 tool_choice: type "tool" and "any" are not supported for this model.'),
+        { status: 400 },
+      );
+
+    const pickyClient = () =>
+      stubClient((params) => {
+        if (params.tool_choice?.type === "tool") throw rejection();
+        return message([
+          { type: "tool_use", id: "t", name: "answer_tool", input: { answer: "hi" } },
+        ]);
+      });
+
+    it("retries once with auto tool choice and an explicit instruction", async () => {
+      const client = pickyClient();
+      const result = await new AnthropicLlmProvider(client, MODELS).generateStructured(request);
+      expect(result).toEqual({ answer: "hi" });
+      expect(client.seen.map((params) => params.tool_choice?.type)).toEqual(["tool", "auto"]);
+      expect(JSON.stringify(client.seen[1]?.messages)).toContain("answer_tool");
+    });
+
+    it("remembers the model and skips the forced attempt next time", async () => {
+      const client = pickyClient();
+      const provider = new AnthropicLlmProvider(client, MODELS);
+      await provider.generateStructured(request);
+      await provider.generateStructured(request);
+      expect(client.seen.map((params) => params.tool_choice?.type)).toEqual([
+        "tool",
+        "auto",
+        "auto",
+      ]);
+    });
+
+    it("does not retry unrelated upstream failures", async () => {
+      const client = stubClient(() => {
+        throw Object.assign(new Error("400 max_tokens too large"), { status: 400 });
+      });
+      await expect(
+        new AnthropicLlmProvider(client, MODELS).generateStructured(request),
+      ).rejects.toBeInstanceOf(UpstreamError);
+      expect(client.seen).toHaveLength(1);
+    });
+  });
+
   it("maps vendor failures to UpstreamError", async () => {
     const client = stubClient(() => {
       throw new Error("boom");
