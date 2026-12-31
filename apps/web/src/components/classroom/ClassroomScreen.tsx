@@ -107,7 +107,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                     visuals={visuals}
                     currentStep={currentStep}
                     onSelect={goToStep}
-                    className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-48"
+                    className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
                   />
                 )}
                 <div className="h-72 overflow-hidden rounded-lg border border-border lg:h-auto lg:min-h-0 lg:flex-1">

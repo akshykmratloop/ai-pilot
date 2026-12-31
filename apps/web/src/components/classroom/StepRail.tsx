@@ -6,10 +6,7 @@ import { SpinnerIcon } from "@/components/ui";
 
 export function StepRail({ steps, visuals, currentStep, onSelect, className }: StepRailProps) {
   return (
-    <nav
-      aria-label="Lesson steps"
-      className={cx("flex flex-col border-r border-border", className)}
-    >
+    <nav aria-label="Lesson steps" className={cx("flex flex-col", className)}>
       <ol className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1 p-3">
         {steps.map((step) => {
           const isCurrent = step.index === currentStep;
