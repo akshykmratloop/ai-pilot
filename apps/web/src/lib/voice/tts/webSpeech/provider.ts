@@ -98,7 +98,10 @@ export class WebSpeechTtsProvider implements TtsProvider {
 
       if (idx === chunks.length - 1) {
         utterance.onend = () => {
-          this.utterances = this.utterances.filter((u) => !utterances.includes(u));
+          // A Set, not `utterances.includes`: that was a scan per surviving utterance,
+          // and this runs at the end of every spoken sentence.
+          const mine = new Set(utterances);
+          this.utterances = this.utterances.filter((u) => !mine.has(u));
           options?.onEnd?.();
           onFinish?.();
         };
