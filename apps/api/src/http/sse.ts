@@ -9,11 +9,19 @@ export interface SseStream {
   close(): void;
 }
 
+export interface SseOptions {
+  /** Comment frames keep a long generation alive through idle proxy timeouts. */
+  heartbeatMs?: number;
+}
+
+/** A whole lesson streams for 57-130 s, which crosses the usual 60 s proxy idle timeout. */
+const DEFAULT_HEARTBEAT_MS = 15_000;
+
 /**
  * Takes over the raw response. Headers already set on the reply (CORS, rate
  * limit, security) are carried over because a hijacked reply skips onSend.
  */
-export function openSseStream(reply: FastifyReply): SseStream {
+export function openSseStream(reply: FastifyReply, options: SseOptions = {}): SseStream {
   const controller = new AbortController();
   const raw = reply.raw;
   const headers: OutgoingHttpHeaders = {};
@@ -29,7 +37,21 @@ export function openSseStream(reply: FastifyReply): SseStream {
     "X-Accel-Buffering": "no",
   });
   raw.flushHeaders();
+
+  const heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
+  const heartbeat =
+    heartbeatMs > 0
+      ? setInterval(() => {
+          if (!raw.writableEnded && !controller.signal.aborted) raw.write(": keep-alive\n\n");
+        }, heartbeatMs)
+      : undefined;
+  heartbeat?.unref();
+  const stopHeartbeat = () => {
+    if (heartbeat) clearInterval(heartbeat);
+  };
+
   raw.once("close", () => {
+    stopHeartbeat();
     if (!raw.writableFinished) controller.abort();
   });
 
@@ -39,6 +61,7 @@ export function openSseStream(reply: FastifyReply): SseStream {
       if (!raw.writableEnded && !controller.signal.aborted) raw.write(encodeSse(event));
     },
     close() {
+      stopHeartbeat();
       if (!raw.writableEnded) raw.end();
     },
   };

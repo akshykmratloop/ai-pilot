@@ -13,7 +13,6 @@ export interface SseFrame {
 
 export class SseParser {
   private buffer: string = "";
-  private frames: SseFrame[] = [];
 
   /**
    * Feed a chunk and extract complete frames.
@@ -26,16 +25,14 @@ export class SseParser {
 
   /**
    * Flush any remaining buffered data as a final frame (even without trailing blank line).
+   * Only the unterminated remainder: frames already returned by `feed` are never repeated.
    */
   flush(): SseFrame[] {
-    const frames = [...this.frames];
-    if (this.buffer.trim()) {
-      const frame = this.parseFieldsAsFrame(this.buffer);
-      if (frame) frames.push(frame);
-    }
+    const remainder = this.buffer;
     this.buffer = "";
-    this.frames = [];
-    return frames;
+    if (!remainder.trim()) return [];
+    const frame = this.parseFieldsAsFrame(remainder);
+    return frame ? [frame] : [];
   }
 
   private extractFrames(): SseFrame[] {
@@ -56,7 +53,6 @@ export class SseParser {
       this.buffer = this.buffer.substring(match.index! + match[0].length);
     }
 
-    this.frames = frames;
     return frames;
   }
 

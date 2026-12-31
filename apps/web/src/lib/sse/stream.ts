@@ -11,6 +11,32 @@ export interface StreamOptions {
   body: Record<string, unknown>;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  /** No bytes for this long means the connection is hanging; 0 disables the watchdog. */
+  idleTimeoutMs?: number;
+}
+
+/** Comfortably above the server's 15 s heartbeat, so a healthy stream never trips it. */
+const DEFAULT_IDLE_TIMEOUT_MS = 45_000;
+
+class IdleTimeoutError extends Error {
+  constructor() {
+    super("idle");
+  }
+}
+
+async function readWithIdleTimeout<T>(read: Promise<T>, idleMs: number): Promise<T> {
+  if (idleMs <= 0) return read;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new IdleTimeoutError()), idleMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
@@ -26,8 +52,12 @@ export interface StreamOptions {
  */
 export async function* streamLessonEvents(options: StreamOptions): AsyncGenerator<LessonEvent> {
   const { path, body, signal, fetchImpl = fetch } = options;
+  const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  // A stream that stops without `done` or `error` used to end this generator quietly,
+  // leaving the classroom shimmering forever with nothing to retry.
+  let sawTerminal = false;
 
   try {
     const response = await fetchImpl(apiUrl(path), {
@@ -53,16 +83,18 @@ export async function* streamLessonEvents(options: StreamOptions): AsyncGenerato
     const parser = new SseParser();
 
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readWithIdleTimeout(reader.read(), idleTimeoutMs);
 
       if (done) {
         // Flush any remaining buffered data
         const frames = parser.flush();
         for (const frame of frames) {
           const event = parseAndValidateEvent(frame.data);
+          if (event.type === "done" || event.type === "error") sawTerminal = true;
           yield event;
           if (event.type === "done") return;
         }
+        if (!sawTerminal) throw new StreamProtocolError("Stream ended without a done event");
         return;
       }
 
@@ -71,6 +103,7 @@ export async function* streamLessonEvents(options: StreamOptions): AsyncGenerato
 
       for (const frame of frames) {
         const event = parseAndValidateEvent(frame.data);
+        if (event.type === "done" || event.type === "error") sawTerminal = true;
         yield event;
 
         if (event.type === "done") {
@@ -82,6 +115,10 @@ export async function* streamLessonEvents(options: StreamOptions): AsyncGenerato
     if (error instanceof DOMException && error.name === "AbortError") {
       // Abort error: end the generator quietly
       return;
+    }
+
+    if (error instanceof IdleTimeoutError) {
+      throw new NetworkError(`The teacher stopped responding after ${idleTimeoutMs} ms`);
     }
 
     if (error instanceof ApiError || error instanceof StreamProtocolError) {
