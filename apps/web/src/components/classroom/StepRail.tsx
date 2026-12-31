@@ -1,10 +1,52 @@
 "use client";
 
+import { Skeleton } from "boneyard-js/react";
 import type { StepRailProps } from "./types";
 import { cx } from "@/components/ui";
 import { SpinnerIcon } from "@/components/ui";
 
+/** Matches the real rows: a status dot and a title line, three times over. */
+function StepRailFixture() {
+  return (
+    <div className="space-y-1 p-3">
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="flex items-center gap-3 px-3 py-2">
+          <div className="size-4 shrink-0 rounded-full bg-text-dim/25" />
+          <div className="h-4 flex-1 rounded bg-text-dim/20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function StepRail({ steps, visuals, currentStep, onSelect, className }: StepRailProps) {
+  /**
+   * The rail is empty between `plan_started` and the first `plan_step`. Since 1.4c streams the plan
+   * a step at a time that window is visible, so it gets a skeleton rather than a collapsed nav.
+   *
+   * `ClassroomScreen` renders this component unconditionally for exactly this reason — it used to
+   * gate on `lesson &&`, and `lesson` is null until the first step arrives, so the rail was *absent*
+   * during planning and this state could only ever be reached by the bone-capture page.
+   */
+  if (steps.length === 0) {
+    return (
+      <nav aria-label="Lesson steps" className={cx("flex flex-col", className)}>
+        <Skeleton
+          name="step-rail"
+          loading
+          animate="shimmer"
+          className="min-h-0 flex-1"
+          fixture={<StepRailFixture />}
+        >
+          <div className="h-full w-full" />
+        </Skeleton>
+        <div role="status" className="sr-only">
+          Aria is planning the lesson
+        </div>
+      </nav>
+    );
+  }
+
   return (
     <nav aria-label="Lesson steps" className={cx("flex flex-col", className)}>
       <ol className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1 p-3">

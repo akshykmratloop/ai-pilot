@@ -8,6 +8,18 @@ import { LESSON, makeStt, makeTts } from "./usePlayer.testkit";
 
 vi.mock("@/lib/sse/stream", () => ({ streamLessonEvents: vi.fn() }));
 vi.mock("@/lib/voice", () => ({ useTts: vi.fn(), useStt: vi.fn() }));
+/**
+ * `StepRail` renders a boneyard `Skeleton` while the plan is still arriving, and the real one needs
+ * a `ResizeObserver` that jsdom does not provide. `BlackboardStage` is mocked below, so boneyard
+ * never reached this file before the rail started using it.
+ */
+vi.mock("boneyard-js/react", () => ({
+  Skeleton: ({ name, fixture }: { name: string; fixture: React.ReactNode }) => (
+    <div data-bone={name}>{fixture}</div>
+  ),
+  // The @/components/ui barrel reaches BoneyardRegistry -> src/bones/registry.ts, which calls this.
+  configureBoneyard: () => undefined,
+}));
 vi.mock("./BlackboardStage", () => ({
   BlackboardStage: ({
     slot,

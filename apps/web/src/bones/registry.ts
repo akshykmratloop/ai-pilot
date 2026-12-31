@@ -4,6 +4,7 @@ import { registerBones } from "boneyard-js";
 import { configureBoneyard } from "boneyard-js/react";
 
 import _blackboard_stage from "./blackboard-stage.bones.json";
+import _step_rail from "./step-rail.bones.json";
 
 configureBoneyard({
   color: "rgba(244, 241, 232, 0.14)",
@@ -16,4 +17,5 @@ configureBoneyard({
 
 registerBones({
   "blackboard-stage": _blackboard_stage,
+  "step-rail": _step_rail,
 });

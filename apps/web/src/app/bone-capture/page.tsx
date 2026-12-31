@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { BlackboardStage } from "@/components/classroom/BlackboardStage";
+import { CaptureRail } from "./CaptureRail";
 
 export const metadata: Metadata = {
   title: "Skeleton capture",
   robots: { index: false, follow: false },
 };
 
-/** Build-time target for `pnpm bones`: the stage in its loading state, no lesson or API call. */
+/**
+ * Build-time target for `pnpm bones`: every skeleton state at once, with no lesson and no API call.
+ *
+ * The layout mirrors the classroom's so the captured bones match the real boxes — the stage on the
+ * left, the step rail on the right. `steps={[]}` is the rail's real planning state, which the live
+ * classroom reaches between `plan_started` and the first `plan_step`.
+ */
 export default function BoneCapturePage() {
   return (
     <main className="min-h-0 flex-1 p-3 sm:p-4">
@@ -14,6 +21,7 @@ export default function BoneCapturePage() {
         <div className="aspect-video lg:aspect-auto lg:min-h-0">
           <BlackboardStage slot={null} caption={null} paused={false} />
         </div>
+        <CaptureRail />
       </div>
     </main>
   );

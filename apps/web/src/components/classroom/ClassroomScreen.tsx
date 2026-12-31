@@ -114,15 +114,15 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                   isPlanning={phase === "planning" || phase === "idle"}
                   className="shrink-0"
                 />
-                {lesson && (
-                  <StepRail
-                    steps={lesson.steps}
-                    visuals={visuals}
-                    currentStep={currentStep}
-                    onSelect={goToStep}
-                    className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
-                  />
-                )}
+                {/* Unconditional: `lesson` is null until the first `plan_step`, so gating on it
+                    hid the rail during planning instead of showing its skeleton. */}
+                <StepRail
+                  steps={lesson?.steps ?? []}
+                  visuals={visuals}
+                  currentStep={currentStep}
+                  onSelect={goToStep}
+                  className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
+                />
                 <div className="h-72 overflow-hidden rounded-lg border border-border lg:h-auto lg:min-h-0 lg:flex-1">
                   <ChatDock
                     messages={chat}

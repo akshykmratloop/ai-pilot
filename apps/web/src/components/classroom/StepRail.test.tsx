@@ -3,6 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualSlot } from "@/lib/classroom/types";
 import { StepRail } from "./StepRail";
 
+/** Same approach as `BlackboardStage.test.tsx`: the real Skeleton needs a registered bone. */
+vi.mock("boneyard-js/react", () => ({
+  Skeleton: ({ name, fixture }: { name: string; fixture: React.ReactNode }) => (
+    <div data-bone={name}>{fixture}</div>
+  ),
+  // The @/components/ui barrel reaches BoneyardRegistry -> src/bones/registry.ts, which calls this.
+  configureBoneyard: () => undefined,
+}));
+
 afterEach(cleanup);
 
 describe("StepRail", () => {
@@ -17,6 +26,19 @@ describe("StepRail", () => {
     1: { state: "pending" },
     2: { state: "failed" },
   };
+
+  /**
+   * The window between `plan_started` and the first `plan_step`. `ClassroomScreen` renders the rail
+   * unconditionally so this state is actually reached in a live lesson, not only on the capture page.
+   */
+  it("shows the step-rail skeleton while no steps have arrived", () => {
+    render(<StepRail steps={[]} visuals={{}} currentStep={0} onSelect={vi.fn()} />);
+
+    expect(screen.getByRole("navigation", { name: "Lesson steps" })).toBeInTheDocument();
+    expect(document.querySelector('[data-bone="step-rail"]')).not.toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Aria is planning the lesson");
+    expect(screen.queryByRole("list")).toBeNull();
+  });
 
   it("renders all steps in an ordered list with proper nav", () => {
     const onSelect = vi.fn();
