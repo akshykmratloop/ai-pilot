@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ModelTier } from "../base";
 
 /** A blank key means "not configured", so the provider registers unavailable instead of crashing. */
 const OptionalApiKey = z
@@ -15,6 +16,8 @@ const AnthropicEnvSchema = z.object({
   // first parseable step in 5.60 s versus 38.52 s on 5.1, with zero thinking tokens;
   // Haiku 5.5 writes a picture at 278 tok/s versus 133, so 7.7 s versus 14.0 s.
   PLANNER_MODEL: z.string().min(3).default("claude-fable-5-2"),
+  // The opener owns step 0, so it is the fast model, never the planner's.
+  OPENER_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   VISUAL_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   TUTOR_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(120_000),
@@ -28,7 +31,8 @@ const AnthropicEnvSchema = z.object({
 
 export interface AnthropicConfig {
   apiKey: string | undefined;
-  models: { planner: string; visual: string; tutor: string };
+  /** Keyed by the tier enum, so a new tier cannot be added without a model to serve it. */
+  models: Record<ModelTier, string>;
   timeoutMs: number;
   maxRetries: number;
 }
@@ -39,6 +43,7 @@ export function loadAnthropicConfig(env: Record<string, string | undefined>): An
     apiKey: parsed.ANTHROPIC_API_KEY,
     models: {
       planner: parsed.PLANNER_MODEL,
+      opener: parsed.OPENER_MODEL,
       visual: parsed.VISUAL_MODEL,
       tutor: parsed.TUTOR_MODEL,
     },

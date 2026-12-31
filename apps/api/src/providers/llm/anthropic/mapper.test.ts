@@ -95,11 +95,17 @@ describe("loadAnthropicConfig", () => {
   it("reads tier models and treats a missing key as absent", () => {
     const config = loadAnthropicConfig({
       PLANNER_MODEL: "plan-x",
+      OPENER_MODEL: "opener-x",
       VISUAL_MODEL: "visual-x",
       TUTOR_MODEL: "tutor-x",
     });
     expect(config.apiKey).toBeUndefined();
-    expect(config.models).toEqual({ planner: "plan-x", visual: "visual-x", tutor: "tutor-x" });
+    expect(config.models).toEqual({
+      planner: "plan-x",
+      opener: "opener-x",
+      visual: "visual-x",
+      tutor: "tutor-x",
+    });
   });
 
   // Copying .env.example verbatim leaves `ANTHROPIC_API_KEY=`, which used to abort startup

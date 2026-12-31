@@ -1,4 +1,4 @@
-import type { ErrorCode, LessonPlan, Level, StepVisual } from "@aipilot/protocol";
+import type { ErrorCode, LessonStep, Level, StepVisual } from "@aipilot/protocol";
 
 /** `repaired` marks a picture that was already regenerated once after a runtime crash; it is never retried. */
 export type VisualSlot =
@@ -34,14 +34,35 @@ export interface ClassroomError {
   message: string;
 }
 
+/**
+ * The lesson as the class knows it so far. The opener sends step 0 before the planner has
+ * written a title, so the partial form is a step list with no title rather than a
+ * `LessonPlan` with an invented one. `ClassroomState.planComplete` says which form this is.
+ */
+export interface ClassroomLesson {
+  /** The plan's title; null while only the opener's steps are known (the board shows the topic). */
+  title: string | null;
+  /** Every step known so far, ordered by `index` and never sparse. */
+  steps: LessonStep[];
+}
+
 export interface ClassroomState {
   phase: ClassroomPhase;
   /** Minted by the server and announced in `plan_started`, so it exists before the plan does. */
   lessonId: string | null;
   topic: string;
   level: Level;
-  lesson: LessonPlan | null;
-  /** Keyed by step index; entries exist only for steps in the plan. */
+  /** Grows as steps arrive; null until the first `plan_step` (or the whole plan) lands. */
+  lesson: ClassroomLesson | null;
+  /** True once the whole plan has arrived; until then `lesson.steps` may still grow. */
+  planComplete: boolean;
+  /**
+   * The narration finished the last known step while the plan was still arriving. The class
+   * holds its position instead of declaring itself finished, and moves on when the next
+   * step lands.
+   */
+  pendingAdvance: boolean;
+  /** Keyed by step index; a picture may arrive before its step does, and is kept. */
   visuals: Record<number, VisualSlot>;
   currentStep: number;
   answer: AnswerState | null;

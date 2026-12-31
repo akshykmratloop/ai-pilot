@@ -8,9 +8,11 @@ import {
   LESSON,
   PENDING,
   RESOLVED,
+  TAUGHT,
   makeClassroom,
   makeStt,
   makeTts,
+  partialState,
   teachingState,
   withState,
 } from "./usePlayer.testkit";
@@ -18,6 +20,7 @@ import {
 vi.mock("@/lib/voice", () => ({ useTts: vi.fn(), useStt: vi.fn() }));
 
 const STEP_ONE = LESSON.steps[0]?.narration ?? "";
+const STEP_TWO = LESSON.steps[1]?.narration ?? "";
 
 function speakOptions(tts: ReturnType<typeof makeTts>) {
   return vi.mocked(tts.speak).mock.calls[0]?.[1];
@@ -73,6 +76,22 @@ describe("usePlayer - step narration", () => {
 
     expect(tts.speak).toHaveBeenCalledTimes(1);
     expect(tts.cancel).not.toHaveBeenCalled();
+  });
+
+  // Step 0 is taught while the planner is still writing, so step 1's words turn up mid-class.
+  // The reducer moves `currentStep`; the player must hear that and teach the new step.
+  it("teaches the next step as soon as the plan delivers it", () => {
+    const tts = makeTts();
+    vi.mocked(useTts).mockReturnValue(tts);
+    const classroom = makeClassroom(partialState());
+    const { rerender } = renderHook(({ c }) => usePlayer(c), { initialProps: { c: classroom } });
+
+    expect(tts.speak).toHaveBeenCalledTimes(1);
+    expect(tts.speak).toHaveBeenCalledWith(STEP_ONE, expect.any(Object));
+
+    rerender({ c: withState(classroom, { lesson: TAUGHT, planComplete: true, currentStep: 1 }) });
+    expect(tts.speak).toHaveBeenCalledTimes(2);
+    expect(tts.speak).toHaveBeenLastCalledWith(STEP_TWO, expect.any(Object));
   });
 
   it("shows the text for reading time when speech is unsupported", () => {

@@ -30,7 +30,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const classroom = useClassroom();
   const player = usePlayer(classroom);
   const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
-  const { phase, lesson, currentStep, visuals, answer, chat, error } = state;
+  const { phase, lesson, planComplete, currentStep, visuals, answer, chat, error } = state;
 
   useEffect(() => {
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
@@ -89,7 +89,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                   phase={phase}
                   isPlaying={player.isPlaying}
                   canPrevious={currentStep > 0}
-                  canNext={lesson !== null && currentStep < lastStep}
+                  canNext={lesson !== null && (currentStep < lastStep || !planComplete)}
                   isMuted={player.isMuted}
                   isListening={player.isListening}
                   canListen={player.canListen}

@@ -39,7 +39,8 @@ describe("classroomReducer - state management", () => {
   it("transitions to teaching on plan", () => {
     const state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
     expect(state.phase).toBe("teaching");
-    expect(state.lesson).toEqual(mockPlan);
+    expect(state.lesson).toEqual({ title: mockPlan.title, steps: mockPlan.steps });
+    expect(state.planComplete).toBe(true);
     expect(state.currentStep).toBe(0);
     expect(Object.keys(state.visuals)).toHaveLength(2);
     expect(state.visuals[0]).toEqual({ state: "pending" });

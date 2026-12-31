@@ -36,13 +36,13 @@ describe("CountingLlmProvider.stream", () => {
 describe("CountingLlmProvider", () => {
   it("counts each tier separately and starts at zero", async () => {
     const counting = new CountingLlmProvider(new FakeLlmProvider(() => ({ ok: true })));
-    expect(counting.counts()).toEqual({ planner: 0, visual: 0, tutor: 0 });
+    expect(counting.counts()).toEqual({ planner: 0, opener: 0, visual: 0, tutor: 0 });
 
     await counting.generateText(TEXT);
     await counting.generateText({ ...TEXT, tier: "tutor" });
     await counting.generateStructured(STRUCTURED);
 
-    expect(counting.counts()).toEqual({ planner: 1, visual: 1, tutor: 1 });
+    expect(counting.counts()).toEqual({ planner: 1, opener: 0, visual: 1, tutor: 1 });
   });
 
   it("counts a call that failed, because it was still asked for", async () => {

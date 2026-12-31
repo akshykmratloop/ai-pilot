@@ -138,13 +138,19 @@ describe("ClassroomScreen", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Crash picture" }));
 
-    await waitFor(() =>
-      expect(streamLessonEvents).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: `/v1/lessons/${LESSON.lessonId}/steps/0/repair`,
-          body: { errorMessage: "ReferenceError: boom" },
-        }),
-      ),
+    await waitFor(
+      () =>
+        expect(streamLessonEvents).toHaveBeenCalledWith(
+          expect.objectContaining({
+            path: `/v1/lessons/${LESSON.lessonId}/steps/0/repair`,
+            body: { errorMessage: "ReferenceError: boom" },
+          }),
+        ),
+      // The default 1 s is a budget for an idle machine. This suite builds a jsdom per file
+      // across 42 files, and under that contention the repair round trip intermittently
+      // missed the deadline — about one run in three — while passing every time in
+      // isolation. The repair itself is not slow; the deadline was optimistic.
+      { timeout: 5_000 },
     );
   });
 });

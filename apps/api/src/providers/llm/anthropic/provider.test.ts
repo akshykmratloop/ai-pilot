@@ -7,7 +7,12 @@ import { runLlmProviderContract } from "../contract";
 import { InvalidModelOutputError, UpstreamError } from "../errors";
 import { AnthropicLlmProvider, type MessagesClient } from "./provider";
 
-const MODELS = { planner: "plan-model", visual: "visual-model", tutor: "tutor-model" };
+const MODELS = {
+  planner: "plan-model",
+  opener: "opener-model",
+  visual: "visual-model",
+  tutor: "tutor-model",
+};
 
 function message(content: unknown[]): Anthropic.Message {
   return { id: "m1", type: "message", role: "assistant", content, model: "x" } as Anthropic.Message;

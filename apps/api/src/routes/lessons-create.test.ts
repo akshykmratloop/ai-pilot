@@ -74,11 +74,15 @@ describe("POST /v1/lessons stream", () => {
     const events = parseSse(res.body);
     const types = events.map((event) => event.type);
     expect(types[0]).toBe("plan_started");
-    expect(types[1]).toBe("plan");
+    // `plan` is preceded by one `plan_step` per step now, so it is found rather than indexed.
+    expect(types.indexOf("plan_step")).toBeLessThan(types.indexOf("plan"));
     expect(types.at(-1)).toBe("done");
     expect(types.filter((type) => type === "step_visual")).toHaveLength(3);
     expect(events[0]).toMatchObject({ type: "plan_started", topic: "Photosynthesis" });
-    expect(events[1]).toMatchObject({ type: "plan", plan: { topic: "Photosynthesis" } });
+    expect(events.find((event) => event.type === "plan")).toMatchObject({
+      type: "plan",
+      plan: { topic: "Photosynthesis" },
+    });
   });
 
   it("sends the moderation refusal as a stream error and nothing else", async () => {
@@ -102,8 +106,11 @@ describe("POST /v1/lessons stream", () => {
     app = await startApp(deps);
     const res = await create(app, { topic: "Photosynthesis" });
     const events = parseSse(res.body).filter((event) => event.type !== "plan_started");
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ type: "error", code: "internal_error" });
+    // Step 0 came from the opener, which succeeded, so the student still got the opening
+    // beat before the planner died. The lesson ends on the error either way — the reduced
+    // plan that would let it continue lands with the streaming planner.
+    expect(events.map((event) => event.type)).toEqual(["plan_step", "error"]);
+    expect(events.at(-1)).toMatchObject({ type: "error", code: "internal_error" });
     expect(res.body).not.toContain("secret internal detail");
     expect(deps.warnings).toContain("lesson generation failed");
   });

@@ -1,7 +1,7 @@
 import type { LessonPlan } from "@aipilot/protocol";
 import { vi } from "vitest";
 import { initialClassroomState } from "@/lib/classroom/reducer";
-import type { ClassroomState, VisualSlot } from "@/lib/classroom/types";
+import type { ClassroomLesson, ClassroomState, VisualSlot } from "@/lib/classroom/types";
 import type { UseSttResult, UseTtsResult } from "@/lib/voice";
 import type { PlayerClassroom } from "./usePlayer";
 
@@ -19,6 +19,12 @@ export const LESSON: LessonPlan = {
     visualKind: "svg" as const,
   })),
 };
+
+/** The same lesson as the classroom state carries it: a title plus the steps it knows. */
+export const TAUGHT: ClassroomLesson = { title: LESSON.title, steps: LESSON.steps };
+
+/** Only the opener's step 0 is known; the planner is still writing the rest. */
+export const PARTIAL: ClassroomLesson = { title: null, steps: [LESSON.steps[0]!] };
 
 export const RESOLVED: VisualSlot = { state: "failed" };
 export const PENDING: VisualSlot = { state: "pending" };
@@ -48,7 +54,12 @@ export function withState(
 }
 
 export function teachingState(visuals: Record<number, VisualSlot> = { 0: RESOLVED }) {
-  return { phase: "teaching" as const, lesson: LESSON, visuals };
+  return { phase: "teaching" as const, lesson: TAUGHT, planComplete: true, visuals };
+}
+
+/** Teaching step 0 of a lesson whose plan has not arrived yet. */
+export function partialState(visuals: Record<number, VisualSlot> = { 0: PENDING }) {
+  return { phase: "teaching" as const, lesson: PARTIAL, planComplete: false, visuals };
 }
 
 export function makeTts(overrides: Partial<UseTtsResult> = {}): UseTtsResult {

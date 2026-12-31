@@ -46,7 +46,8 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter  | B2                 | 95632ca |
 | ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)           | B1, B6             | dad8717 |
 | ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                   | B6, G5, K5, K8     | —       |
-| ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                              | B2, B3, B4, G5, K1 | —       |
+| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta        | B3, G5             | 5d1474f |
+| 🔄 WIP  | 1.4b/c/d Opener tier + `plan_step` + NDJSON planner + `MODEL_FALLBACK`                     | B2, B3, B4, G5, K1 | —       |
 | ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)    | C2, C3, G1         | 9ae2c1b |
 | ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary       | C1–C5, A6, G4      | —       |
 | 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                | E1–E3, E5          | 6673b6d |

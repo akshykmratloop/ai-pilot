@@ -1,4 +1,4 @@
-import type { ErrorCode, LessonPlan, Level } from "@aipilot/protocol";
+import type { ErrorCode, LessonPlan, LessonStep, Level } from "@aipilot/protocol";
 import type { VisualSlot } from "./types";
 
 // Action types
@@ -15,6 +15,12 @@ export interface PlanStartedAction {
   lessonId: string;
   topic: string;
   level: Level;
+}
+
+/** One step, arriving before the plan it belongs to; the opener sends step 0 this way. */
+export interface PlanStepAction {
+  type: "plan_step";
+  step: LessonStep;
 }
 
 export interface PlanAction {
@@ -91,6 +97,7 @@ export type ClassroomAction =
   | StreamStartedAction
   | StreamEndedAction
   | PlanStartedAction
+  | PlanStepAction
   | PlanAction
   | StepVisualAction
   | AnswerAction
@@ -116,6 +123,7 @@ export const actions = {
     topic,
     level,
   }),
+  planStep: (step: LessonStep): PlanStepAction => ({ type: "plan_step", step }),
   plan: (plan: LessonPlan): PlanAction => ({ type: "plan", plan }),
   stepVisual: (stepIndex: number, visual: VisualSlot): StepVisualAction => ({
     type: "step_visual",

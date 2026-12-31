@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { CreateLessonRequest, LessonEvent, LessonPlan } from "@aipilot/protocol";
+import type { CreateLessonRequest, LessonEvent } from "@aipilot/protocol";
 import type { LlmProvider } from "../providers/llm/base";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { reconcile, startLesson } from "./lessonStart";
 import type { LessonStore } from "./lessonStore";
-import { moderateText } from "./teacher/moderation";
-import { planLesson } from "./teacher/planner";
-import { generateVisual } from "./teacher/visualGenerator";
-import { createLimiter, inCompletionOrder, type Logger } from "./visualEvents";
+import { drawStep, streamVisuals } from "./stepVisuals";
+import type { Logger } from "./visualEvents";
 
 export type { Logger };
 
@@ -34,19 +33,48 @@ export async function* createLessonEvents(
     // instead of shimmering for as long as the plan takes.
     yield { type: "plan_started", lessonId, topic: request.topic, level: request.level };
 
-    const moderation = moderateText(deps.llm, "topic", request.topic, request.level, work.signal);
-    const planning = planLesson(deps.llm, lessonId, request.topic, request.level, work.signal);
-    planning.catch(() => undefined);
+    const { verdict, opener, planned } = startLesson(
+      deps.llm,
+      lessonId,
+      request.topic,
+      request.level,
+      work.signal,
+    );
 
-    const verdict = await moderation;
-    if (!verdict.allowed) {
-      yield errorEvent("topic_not_allowed", verdict.reason);
+    // The gate is on USING the opener's words, not on issuing the call: all three ran in
+    // parallel, so a blocked topic is refused before anything is spoken or drawn.
+    const moderation = await verdict;
+    if (!moderation.allowed) {
+      yield errorEvent("topic_not_allowed", moderation.reason);
       return;
     }
-    const plan = await planning;
+
+    // Step 0 reaches the student here, while the planner is still writing the rest.
+    const step0 = await opener;
+    yield { type: "plan_step", step: step0 };
+
+    // ...and its picture starts drawing immediately, racing the planner rather than queueing
+    // behind it. This race IS the win in this commit: without it the first picture could not
+    // be emitted before `plan`, however early step 0 itself arrived.
+    const picture0 = drawStep(deps, request.topic, request, step0, work.signal)();
+    picture0.catch(() => undefined);
+
+    // Raced against the plan, not awaited after it. Emitting the picture only once the plan
+    // had landed would have thrown the win away: the planner is the slow call, so step 0's
+    // picture is usually ready first and would have sat here waiting for it.
+    const first = await Promise.race([
+      picture0.then((event) => ({ picture: event })),
+      planned.then(() => ({ picture: null })),
+    ]);
+    if (first.picture !== null) yield first.picture;
+
+    const plan = reconcile(step0, await planned);
     deps.store.save(plan, request.level);
+    for (const step of plan.steps.slice(1)) yield { type: "plan_step", step };
     yield { type: "plan", plan };
-    yield* streamStepVisuals(deps, plan, request, work.signal);
+
+    if (first.picture === null) yield await picture0;
+    yield* streamVisuals(deps, plan.topic, request, plan.steps.slice(1), work.signal);
     yield { type: "done" };
   } catch (error) {
     if (signal.aborted) return;
@@ -56,38 +84,4 @@ export async function* createLessonEvents(
     signal.removeEventListener("abort", stop);
     work.abort();
   }
-}
-
-function streamStepVisuals(
-  deps: LessonDeps,
-  plan: LessonPlan,
-  request: CreateLessonRequest,
-  signal: AbortSignal,
-): AsyncGenerator<LessonEvent> {
-  const limit = createLimiter(deps.visualConcurrency);
-  const jobs = plan.steps.map((step) =>
-    limit(async (): Promise<LessonEvent> => {
-      try {
-        const visual = await generateVisual(
-          deps.llm,
-          plan.topic,
-          request.level,
-          step,
-          step.index,
-          signal,
-          undefined,
-          deps.onRepair,
-        );
-        return { type: "step_visual", visual };
-      } catch (error) {
-        deps.log.warn({ err: error, stepIndex: step.index }, "step visual failed");
-        return {
-          type: "step_visual_failed",
-          stepIndex: step.index,
-          reason: "Could not draw this step",
-        };
-      }
-    }),
-  );
-  return inCompletionOrder(jobs);
 }

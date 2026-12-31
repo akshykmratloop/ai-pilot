@@ -1,7 +1,8 @@
 import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
 import type { ClassroomAction } from "./reducer.actions";
 import { chatWith } from "./reducer.chat";
-import type { ClassroomState, VisualSlot } from "./types";
+import { reducePlan, reducePlanStep } from "./reducer.plan";
+import type { ClassroomState } from "./types";
 
 export function initialClassroomState(): ClassroomState {
   return {
@@ -10,6 +11,8 @@ export function initialClassroomState(): ClassroomState {
     topic: "",
     level: "primary",
     lesson: null,
+    planComplete: false,
+    pendingAdvance: false,
     visuals: {},
     currentStep: 0,
     answer: null,
@@ -46,22 +49,11 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
         level: action.level,
       };
 
-    case "plan": {
-      const visuals: Record<number, VisualSlot> = {};
-      for (const step of action.plan.steps) {
-        visuals[step.index] = { state: "pending" };
-      }
-      return {
-        ...state,
-        lesson: action.plan,
-        visuals,
-        currentStep: 0,
-        phase: "teaching",
-        answer: null,
-        chat: [],
-        error: null,
-      };
-    }
+    case "plan_step":
+      return reducePlanStep(state, action.step);
+
+    case "plan":
+      return reducePlan(state, action.plan);
 
     case "step_visual": {
       if (action.stepIndex === ANSWER_VISUAL_INDEX) {
@@ -75,9 +67,9 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
         return state;
       }
 
-      // This visual belongs to a lesson step (requires a lesson)
-      if (!state.lesson) return state;
-
+      // This visual belongs to a lesson step. It may well arrive before the step does —
+      // step 0's picture is drawn while the planner is still writing — so it is kept
+      // either way and the board picks it up once there is a step to show it on.
       return {
         ...state,
         visuals: {
@@ -135,23 +127,26 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
       if (!state.lesson) return state;
       const clamped = Math.max(0, Math.min(action.index, state.lesson.steps.length - 1));
       const phase = state.phase === "finished" ? "teaching" : state.phase;
-      return { ...state, currentStep: clamped, phase };
+      return { ...state, currentStep: clamped, phase, pendingAdvance: false };
     }
 
     case "next": {
       if (!state.lesson) return state;
       const isAtEnd = state.currentStep >= state.lesson.steps.length - 1;
-      if (isAtEnd) {
-        return { ...state, phase: "finished" };
+      if (!isAtEnd) {
+        return { ...state, currentStep: state.currentStep + 1, pendingAdvance: false };
       }
-      return { ...state, currentStep: state.currentStep + 1 };
+      // The narration advances by itself when a step ends, so a one-step partial lesson
+      // would otherwise declare the class finished before the plan had even arrived.
+      if (!state.planComplete) return { ...state, pendingAdvance: true };
+      return { ...state, phase: "finished" };
     }
 
     case "previous": {
       if (!state.lesson) return state;
       const newStep = Math.max(0, state.currentStep - 1);
       const phase = state.phase === "finished" ? "teaching" : state.phase;
-      return { ...state, currentStep: newStep, phase };
+      return { ...state, currentStep: newStep, phase, pendingAdvance: false };
     }
 
     case "pause": {

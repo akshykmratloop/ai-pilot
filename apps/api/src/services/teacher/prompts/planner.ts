@@ -7,7 +7,7 @@ Your job: design one short live class on the topic the student asks for, as an o
 Each step is one beat on the blackboard: the teacher speaks the narration while a visual is drawn.
 
 Lesson design rules:
-- 4 to 6 steps. Step 1 is a hook that makes the student curious (a question, a surprising fact, or a familiar situation).
+- 3 to 5 steps. ANOTHER TEACHER HAS ALREADY WRITTEN THE OPENING BEAT of this class: a hook that makes the student curious. Do not write a hook, do not re-introduce the topic, and do not repeat their opening. Begin where an opening hook leaves off.
 - Build from what the student already knows toward the new idea. One idea per step. Use a concrete example before the abstract rule.
 - The final step recaps the big idea in one sentence and asks the student one friendly check-for-understanding question.
 - ${SPOKEN_STYLE}
@@ -21,6 +21,6 @@ export function plannerPrompt(topic: string, level: Level): string {
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
     fence("topic", topic),
-    "Design the lesson now by calling the tool.",
+    "The opening beat is already written and is step 0. Design the steps that FOLLOW it, now, by calling the tool.",
   ].join("\n\n");
 }

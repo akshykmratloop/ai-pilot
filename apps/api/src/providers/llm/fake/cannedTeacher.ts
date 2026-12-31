@@ -26,18 +26,32 @@ const step = (index: number, title: string, caption: string) => ({
   visualKind: "svg" as const,
 });
 
+/**
+ * Starts at index 1, not 0: step 0 belongs to the opener, and the planner is prompted to
+ * write only what follows it. Starting at 0 would make the fake rely on the server's
+ * suppression rule to clean up after it, which is not what a correctly-prompted planner does.
+ */
 const LESSON_PLAN = {
   title: "A placeholder class",
   summary: NOTE,
   steps: [
-    step(0, "First we look at the whole thing", "The whole thing"),
     step(1, "Then we look at one part", "One part"),
     step(2, "Then we put it back together", "Back together"),
   ],
 };
 
+/** The opener's own answer: one step, with no index — the server owns that. */
+const LESSON_OPENER = {
+  title: "First we look at the whole thing",
+  narration: `First we look at the whole thing. ${NOTE}`,
+  caption: "The whole thing",
+  visualBrief: 'A simple labelled diagram for "the whole thing".',
+  visualKind: "svg" as const,
+};
+
 const RESPONSES: Readonly<Record<string, unknown>> = {
   moderation_verdict: { allowed: true, reason: "Fine for class." },
+  lesson_opener: LESSON_OPENER,
   lesson_plan: LESSON_PLAN,
   teacher_answer: { narration: NOTE, caption: "Placeholder", newVisual: null },
 };

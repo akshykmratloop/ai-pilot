@@ -29,6 +29,13 @@ export async function planLesson(
     ...(signal ? { signal } : {}),
   });
   // Indices are server-owned: never trust the model's numbering.
-  const steps = output.steps.map((step, index) => ({ ...step, index }));
+  //
+  // Step 0 belongs to the opener, and this prompt says so — but a prompt is not a contract,
+  // so a line the model numbered 0 is dropped as its own attempt at an opening beat. This
+  // MUST happen here, before the renumbering below: afterwards every index is positional and
+  // the model's claim is gone, so the same check would delete its first real step instead.
+  const offered = output.steps.filter((step) => step.index !== 0);
+  // Numbered from 1, leaving index 0 free for the opener to occupy in `reconcile`.
+  const steps = offered.map((step, offset) => ({ ...step, index: offset + 1 }));
   return LessonPlanSchema.parse({ ...output, steps, lessonId, topic });
 }

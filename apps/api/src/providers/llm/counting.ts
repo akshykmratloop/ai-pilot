@@ -6,11 +6,21 @@ import type {
   TextStream,
   UsageObserver,
 } from "./base";
+import { ModelTierSchema } from "./base";
 
 /** How many calls each tier was asked for. Not billable requests — see the class comment. */
 export type ModelCallCounts = Record<ModelTier, number>;
 
-const emptyCounts = (): ModelCallCounts => ({ planner: 0, visual: 0, tutor: 0 });
+/**
+ * Built from the enum, by a typed loop rather than `Object.fromEntries` + a cast: a cast is
+ * exactly how the next tier gets silently missed, and a tier missing from the counts is a
+ * tier missing from the measurement.
+ */
+const emptyCounts = (): ModelCallCounts => {
+  const counts = {} as ModelCallCounts;
+  for (const tier of ModelTierSchema.options) counts[tier] = 0;
+  return counts;
+};
 
 /**
  * Counts calls per tier, so one lesson's record can say how much teaching it asked for.

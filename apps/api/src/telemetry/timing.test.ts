@@ -136,13 +136,23 @@ describe("startLessonTiming", () => {
     await llm.generateText({ tier: "visual", system: "s", prompt: "p", maxTokens: 10 });
     await drain(rec.observe(emit(planStarted, plan, { type: "done" })));
 
-    expect(log.lines[0]?.context.modelCalls).toEqual({ planner: 0, visual: 1, tutor: 0 });
+    expect(log.lines[0]?.context.modelCalls).toEqual({
+      planner: 0,
+      opener: 0,
+      visual: 1,
+      tutor: 0,
+    });
   });
 
   it("reports zero calls when nothing instrumented the provider", async () => {
     const log = logger();
     await drain(recorder(log).observe(emit(planStarted, { type: "done" })));
-    expect(log.lines[0]?.context.modelCalls).toEqual({ planner: 0, visual: 0, tutor: 0 });
+    expect(log.lines[0]?.context.modelCalls).toEqual({
+      planner: 0,
+      opener: 0,
+      visual: 0,
+      tutor: 0,
+    });
   });
 
   // A client closing the tab is not a failed lesson, and the two must not look alike.

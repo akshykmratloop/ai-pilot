@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LessonPlanSchema, LevelSchema, StepVisualSchema } from "./lesson";
+import { LessonPlanSchema, LessonStepSchema, LevelSchema, StepVisualSchema } from "./lesson";
 import { boundedText } from "./sanitize";
 
 export const ERROR_CODES = [
@@ -26,6 +26,12 @@ export const LessonEventSchema = z.discriminatedUnion("type", [
     topic: boundedText(2, 200),
     level: LevelSchema,
   }),
+  /**
+   * One step, as soon as it exists. The opener owns step 0 and the planner the rest, so a
+   * step can be taught while later ones are still being written. `plan` still follows with
+   * the whole plan, so a client that only understands `plan` keeps working.
+   */
+  z.object({ type: z.literal("plan_step"), step: LessonStepSchema }),
   z.object({ type: z.literal("plan"), plan: LessonPlanSchema }),
   z.object({ type: z.literal("step_visual"), visual: StepVisualSchema }),
   z.object({

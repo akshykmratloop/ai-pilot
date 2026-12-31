@@ -1,6 +1,7 @@
 import { ErrorCodeSchema, LevelSchema, type ErrorCode, type LessonEvent } from "@aipilot/protocol";
 import { z } from "zod";
 import type { LlmProvider } from "../providers/llm/base";
+import { ModelTierSchema } from "../providers/llm/base";
 import { CountingLlmProvider, type ModelCallCounts } from "../providers/llm/counting";
 import { errorCodeFor } from "../services/errorMapping";
 
@@ -21,11 +22,12 @@ export const StepTimingSchema = z.object({
 });
 export type StepTiming = z.infer<typeof StepTimingSchema>;
 
-export const ModelCallCountsSchema = z.object({
-  planner: z.number().int().min(0),
-  visual: z.number().int().min(0),
-  tutor: z.number().int().min(0),
-});
+/**
+ * Derived from the tier enum, not written out by hand. The hand-written version silently
+ * stripped any tier added later from the logged line — the measurement would have gone
+ * quiet about exactly the call a new tier was introduced to measure.
+ */
+export const ModelCallCountsSchema = z.record(ModelTierSchema, z.number().int().min(0));
 
 export const LessonTimingSchema = z.object({
   lessonId: z.uuid().nullable(),
@@ -76,7 +78,12 @@ export interface LessonTimingRecorder {
   snapshot(): LessonTiming;
 }
 
-const ZERO_COUNTS: ModelCallCounts = { planner: 0, visual: 0, tutor: 0 };
+/** From the enum for the same reason as `emptyCounts`: a cast is how a tier goes missing. */
+const ZERO_COUNTS: ModelCallCounts = (() => {
+  const counts = {} as ModelCallCounts;
+  for (const tier of ModelTierSchema.options) counts[tier] = 0;
+  return counts;
+})();
 
 /**
  * Times one lesson and writes exactly one log line when its stream ends — on `done`, on an

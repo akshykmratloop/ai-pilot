@@ -45,9 +45,10 @@ export function useVisualRepair(
 
   const repairVisual = useCallback(
     async (stepIndex: number, errorMessage: string): Promise<void> => {
-      const { lesson } = stateRef.current;
+      const { lesson, lessonId } = stateRef.current;
       const slot = slotFor(stateRef.current, stepIndex);
-      if (!lesson || slot?.state !== "ready" || controllers.current.has(stepIndex)) return;
+      if (!lesson || !lessonId || slot?.state !== "ready" || controllers.current.has(stepIndex))
+        return;
       if (slot.repaired) {
         dispatch(actions.stepVisual(stepIndex, { state: "failed" }));
         return;
@@ -60,7 +61,7 @@ export function useVisualRepair(
 
       const controller = new AbortController();
       controllers.current.set(stepIndex, controller);
-      const path = `/v1/lessons/${lesson.lessonId}/steps/${stepIndex}/repair`;
+      const path = `/v1/lessons/${lessonId}/steps/${stepIndex}/repair`;
       const isStale = () =>
         controller.signal.aborted || slotFor(stateRef.current, stepIndex) !== slot;
       try {

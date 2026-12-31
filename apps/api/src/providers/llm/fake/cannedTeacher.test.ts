@@ -1,5 +1,6 @@
 import { PlannerOutputSchema } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
+import { OpenerOutputSchema } from "../../../services/teacher/opener";
 import { ModerationVerdictSchema, TutorAnswerSchema } from "../../../services/teacher/schemas";
 import type { StructuredRequest } from "../base";
 import { UnknownFakeSchemaError, cannedStructured, cannedText } from "./cannedTeacher";
@@ -13,6 +14,7 @@ import { FakeLlmProvider } from "./provider";
  */
 const CONTRACTS = [
   ["moderation_verdict", ModerationVerdictSchema],
+  ["lesson_opener", OpenerOutputSchema],
   ["lesson_plan", PlannerOutputSchema],
   ["teacher_answer", TutorAnswerSchema],
 ] as const;

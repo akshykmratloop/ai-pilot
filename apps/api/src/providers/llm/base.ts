@@ -2,7 +2,12 @@ import { z } from "zod";
 import { FailureKindSchema } from "./retry";
 
 /** Capability tiers in domain vocabulary; each provider maps a tier to a concrete model. */
-export const ModelTierSchema = z.enum(["planner", "visual", "tutor"]);
+/**
+ * `opener` is its own tier rather than a use of `tutor`: it is the call that owns step 0 and
+ * therefore the whole first-picture figure, and folding it into the tutor column would hide
+ * it inside the one number this work exists to move.
+ */
+export const ModelTierSchema = z.enum(["planner", "opener", "visual", "tutor"]);
 export type ModelTier = z.infer<typeof ModelTierSchema>;
 
 /**

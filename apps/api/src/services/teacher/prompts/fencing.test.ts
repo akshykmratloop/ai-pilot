@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { LessonPlan, LessonStep } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { moderationPrompt } from "./moderation";
+import { openerPrompt } from "./opener";
 import { plannerPrompt } from "./planner";
 import { tutorPrompt } from "./tutor";
 import { repairPrompt, runtimeErrorPrompt, visualPrompt } from "./visual";
@@ -57,6 +58,8 @@ const plan = (payload: string): LessonPlan => ({
 /** Every builder, with the payload in every field a model or a student can set. */
 const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = [
   ["plannerPrompt", (p) => plannerPrompt(p, "primary")],
+  ["openerPrompt", (p) => openerPrompt(p, "primary")],
+  ["openerPrompt(early)", (p) => openerPrompt(p, "early")],
   ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary")],
   ["moderationPrompt(question)", (p) => moderationPrompt("question", p, "early")],
   ["visualPrompt", (p) => visualPrompt(p, "primary", step(p))],
@@ -163,6 +166,7 @@ describe("prompt source", () => {
     const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.includes(".test."));
     expect(files.sort()).toEqual([
       "moderation.ts",
+      "opener.ts",
       "planner.ts",
       "shared.ts",
       "tutor.ts",

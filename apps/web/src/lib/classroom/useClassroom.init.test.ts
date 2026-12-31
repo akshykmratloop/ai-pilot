@@ -64,7 +64,31 @@ describe("useClassroom - initialization", () => {
 
     await waitFor(() => {
       expect(result.current.state.phase).toBe("teaching");
-      expect(result.current.state.lesson).toEqual(mockPlan);
+      expect(result.current.state.lesson).toEqual({
+        title: mockPlan.title,
+        steps: mockPlan.steps,
+      });
+    });
+  });
+
+  // The opener's step arrives first so the class can start; the plan follows.
+  it("teaches the first step before the plan arrives", async () => {
+    vi.mocked(streamModule.streamLessonEvents).mockImplementation(
+      async function* (): AsyncGenerator<LessonEvent> {
+        yield { type: "plan_step", step: mockPlan.steps[0]! };
+      },
+    );
+
+    const { result } = renderHook(() => useClassroom());
+
+    await act(async () => {
+      await result.current.startLesson("Photosynthesis", "primary");
+    });
+
+    await waitFor(() => {
+      expect(result.current.state.phase).toBe("teaching");
+      expect(result.current.state.lesson).toEqual({ title: null, steps: [mockPlan.steps[0]] });
+      expect(result.current.state.planComplete).toBe(false);
     });
   });
 

@@ -23,6 +23,7 @@ export const TEXT_KEY = "text";
  */
 export const STREAM_KEYS = {
   planner: "stream:planner",
+  opener: "stream:opener",
   visual: "stream:visual",
   tutor: "stream:tutor",
 } as const satisfies Record<ModelTier, string>;
@@ -36,6 +37,7 @@ export const STREAM_KEYS = {
 export type ScriptKey =
   | typeof TEXT_KEY
   | "moderation_verdict"
+  | "lesson_opener"
   | "lesson_plan"
   | "teacher_answer"
   | (typeof STREAM_KEYS)[keyof typeof STREAM_KEYS];
@@ -201,6 +203,7 @@ export class ScriptedLlmProvider implements LlmProvider {
     const known: readonly ScriptKey[] = [
       TEXT_KEY,
       "moderation_verdict",
+      "lesson_opener",
       "lesson_plan",
       "teacher_answer",
     ];

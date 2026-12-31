@@ -19,6 +19,8 @@ function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction 
   switch (event.type) {
     case "plan_started":
       return isLessonStream ? actions.planStarted(event.lessonId, event.topic, event.level) : null;
+    case "plan_step":
+      return isLessonStream ? actions.planStep(event.step) : null;
     case "plan":
       if (!isLessonStream) return null;
       mark("plan-received", LESSON_SCOPE);
@@ -120,8 +122,9 @@ export const useClassroom: UseClassroom = () => {
 
   const askQuestion = useCallback(
     async (question: string, options?: { deeper?: boolean }): Promise<void> => {
-      const { lesson, currentStep } = stateRef.current;
-      if (!lesson) return;
+      // A partial lesson carries no plan, so the id comes from the state the server minted it into.
+      const { lesson, lessonId, currentStep } = stateRef.current;
+      if (!lesson || !lessonId) return;
       const request = AskQuestionRequestSchema.safeParse({
         question,
         currentStepIndex: currentStep,
@@ -138,7 +141,7 @@ export const useClassroom: UseClassroom = () => {
         return;
       }
       dispatch(actions.studentAsked(request.data.question));
-      await run(answerStreamRef, `/v1/lessons/${lesson.lessonId}/questions`, request.data, false);
+      await run(answerStreamRef, `/v1/lessons/${lessonId}/questions`, request.data, false);
     },
     [run],
   );
