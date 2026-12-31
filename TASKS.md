@@ -33,32 +33,32 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 
 ### Phase 1a — infrastructure, measurement, no-engine speed wins, language, pacing, quality floor
 
-| Status  | Task                                                                                                                                                       | Reqs               | Commit  |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------- |
-| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                        | B2, B3, K2         | —       |
-| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)                                                                              | J5, I5             | —       |
-| 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate, Playwright, **axe contrast run + Devanagari tofu/clip fixture (from 1.0c)** pending | J4, J5, K10        | b891eca |
-| 🔄 WIP  | 1.0c Tokens single source + drift guard (`ecc1aec`), Devanagari faces (`8f683d9`), a11y baseline; `RoomShell` + step-rail bone pending                     | I1, I4, C3         | ecc1aec |
-| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                 | B2, B3, K2         | 8a674cd |
-| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                   | K2                 | d3114c2 |
-| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                             | G5, K1, K3, K6     | 26b6463 |
-| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                              | K7                 | 562637d |
-| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                  | B2                 | 95632ca |
-| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                           | B1, B6             | dad8717 |
-| ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                                                                                   | B6, G5, K5, K8     | —       |
-| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                        | B3, G5             | 5d1474f |
-| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                  | B2, B4, K2         | dc6641e |
-| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                               | B2, B3, G5, K1, K2 | 6d12f3f |
-| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                  | G5, K1             | 03c7814 |
-| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                    | C2, C3, G1         | 9ae2c1b |
-| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                       | C1–C5, A6, G4      | —       |
-| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                                                                                | E1–E3, E5          | 6673b6d |
-| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                                                                                               | E1, I5             | —       |
-| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                                                                                   | K4, B2, C3         | —       |
-| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                             | D1–D6, B6          | —       |
-| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                       | K8, B2             | —       |
-| 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                   | K9, K10, J1, J4    | 04eabcf |
-| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                 | L1, J4             | —       |
+| Status  | Task                                                                                                                                                                                              | Reqs               | Commit  |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------- |
+| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                               | B2, B3, K2         | —       |
+| ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)                                                                                                                     | J5, I5             | —       |
+| 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate, Playwright, **axe contrast run + Devanagari tofu/clip fixture (from 1.0c)** pending                                        | J4, J5, K10        | b891eca |
+| ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3). | I1, I4, C3         | a5fa8aa |
+| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                        | B2, B3, K2         | 8a674cd |
+| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                                                          | K2                 | d3114c2 |
+| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                                                                    | G5, K1, K3, K6     | 26b6463 |
+| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                                                                     | K7                 | 562637d |
+| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                                                         | B2                 | 95632ca |
+| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                                                                  | B1, B6             | dad8717 |
+| ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                                                                                                                          | B6, G5, K5, K8     | —       |
+| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                                                               | B3, G5             | 5d1474f |
+| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                                                         | B2, B4, K2         | dc6641e |
+| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                                                                      | B2, B3, G5, K1, K2 | 6d12f3f |
+| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                         | G5, K1             | 03c7814 |
+| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                           | C2, C3, G1         | 9ae2c1b |
+| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                              | C1–C5, A6, G4      | —       |
+| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                                                                                                                       | E1–E3, E5          | 6673b6d |
+| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                                                                                                                                      | E1, I5             | —       |
+| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                                                                                                                          | K4, B2, C3         | —       |
+| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —       |
+| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —       |
+| 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf |
+| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —       |
 
 ### Later phases (expanded when the phase starts)
 
