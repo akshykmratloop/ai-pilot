@@ -1,13 +1,11 @@
 import { z } from "zod";
+import { replaceControlChars } from "./controlChars";
 
 /** Upper bound on the error text the sandbox may report; longer payloads are dropped. */
 export const MAX_ERROR_MESSAGE_CHARS = 300;
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\x00-\x1f\x7f-\x9f]/g;
-
 function cleanErrorText(value: string): string {
-  return value.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
+  return replaceControlChars(value, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Messages the sandboxed document may send to the parent over the MessagePort. */

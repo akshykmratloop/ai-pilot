@@ -1,4 +1,5 @@
 import { MAX_VISUAL_HTML_CHARS } from "@aipilot/protocol";
+import { replaceControlChars } from "./controlChars";
 
 /**
  * Parent-side defensive pass over the untrusted LLM fragment. The iframe sandbox + CSP are
@@ -50,11 +51,8 @@ const REMOVED_URL_ATTRIBUTES = new Set([
 ]);
 const JS_SCRIPT_TYPES = new Set(["", "text/javascript", "application/javascript", "module"]);
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_AND_SPACE = /[\x00-\x20\x7f-\x9f]/g;
-
 function normalizeUrl(value: string): string {
-  return value.replace(CONTROL_AND_SPACE, "").toLowerCase();
+  return replaceControlChars(value, "", { includeSpace: true }).toLowerCase();
 }
 
 function isScriptUrl(value: string): boolean {

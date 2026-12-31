@@ -31,7 +31,7 @@ type SpeechRecognitionErrorCode =
   "network" | "no-speech" | "audio-capture" | "not-allowed" | "service-not-allowed" | "unknown";
 
 interface ISpeechRecognition extends EventTarget {
-  language: string;
+  lang: string;
   interimResults: boolean;
   continuous: boolean;
   maxAlternatives: number;
@@ -43,17 +43,28 @@ interface ISpeechRecognition extends EventTarget {
   stop(): void;
 }
 
+interface SpeechRecognitionConstructor {
+  new (): ISpeechRecognition;
+}
+
+interface SpeechWindow {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+}
+
+function recognitionConstructor(): SpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const speechWindow = window as Window & SpeechWindow;
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
+}
+
 export class WebSpeechSttProvider implements SttProvider {
   readonly name = "webspeech";
   private recognition: ISpeechRecognition | null = null;
   private currentSession: SttSession | null = null;
 
   isSupported(): boolean {
-    if (typeof window === "undefined") return false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const windowAny = window as any;
-    const SpeechRecognitionImpl = windowAny.SpeechRecognition || windowAny.webkitSpeechRecognition;
-    return !!SpeechRecognitionImpl;
+    return recognitionConstructor() !== null;
   }
 
   start(handlers: SttHandlers): SttSession {
@@ -119,12 +130,11 @@ export class WebSpeechSttProvider implements SttProvider {
   }
 
   private createRecognition(): ISpeechRecognition {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const windowAny = window as any;
-    const SpeechRecognitionImpl = windowAny.SpeechRecognition || windowAny.webkitSpeechRecognition;
-    const recognition = new SpeechRecognitionImpl() as ISpeechRecognition;
+    const Recognition = recognitionConstructor();
+    if (!Recognition) throw new VoiceError("unsupported", "Speech recognition not supported");
+    const recognition = new Recognition();
 
-    recognition.language = "en-US";
+    recognition.lang = "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;
