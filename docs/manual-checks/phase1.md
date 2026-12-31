@@ -109,5 +109,20 @@ rather than discovering it later:
 - **Board labels use the platform Devanagari face until 1.8a; chalk face chosen = \_____.** The chalk
   handwriting look inside the board is deferred with its measured byte cost (see `TASKS.md`). The
   owner may decide the look is worth paying for sooner.
+- **Task 1.3b departed from the plan's §3.8 in six places (D1–D6), each recorded in `TASKS.md`.**
+  Four of them contradict the approved text rather than merely extending it, so they are listed here
+  for sight review:
+  - **D1** — `board_item_delta` and `SceneSchema`/`scene.ts` were NOT built, though the 1.3b row lists
+    them. Nothing can emit a delta until the engine lands in 1.8a.
+  - **D4** — the plan says "reducer keyed by `visualId`"; the client is still keyed by step index with
+    the id carried on the slot, because the literal reading breaks two real index joins.
+  - **D5** — `origin` was ADDED to `board_item_failed` and to the repair request, which §3.8 does not
+    specify. Without it a failed answer-picture overwrites the good picture of the step it sits after.
+  - **D6** — the magic index 20 left the wire but survives as a client-local perf-mark scope label
+    until 1.9, because `usePlayer.ts` marks there deliberately to keep a mark pair closable.
+
+  D1 and D4 are the two that would cost most to reverse later, so they are the ones worth a decision
+  now rather than at 1.8a.
+
 - Two English and two Hindi lessons on Chrome and Edge, the 35-style contact sheet, the language
   switch in both directions.
