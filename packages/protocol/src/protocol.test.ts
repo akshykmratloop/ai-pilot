@@ -31,9 +31,17 @@ describe("cleanText", () => {
 });
 
 describe("CreateLessonRequestSchema", () => {
-  it("accepts a topic and defaults the level", () => {
+  it("accepts a topic and defaults the level and language", () => {
     const parsed = CreateLessonRequestSchema.parse({ topic: "  Photosynthesis " });
-    expect(parsed).toEqual({ topic: "Photosynthesis", level: "primary" });
+    expect(parsed).toEqual({ topic: "Photosynthesis", level: "primary", lang: "en" });
+  });
+
+  it("takes a language it teaches and refuses one it does not", () => {
+    const hindi = CreateLessonRequestSchema.safeParse({ topic: "प्रकाश संश्लेषण", lang: "hi" });
+    expect(hindi.success && hindi.data.lang).toBe("hi");
+    expect(
+      CreateLessonRequestSchema.safeParse({ topic: "Photosynthesis", lang: "ur" }).success,
+    ).toBe(false);
   });
 
   it("enforces min and max boundaries", () => {
@@ -163,14 +171,34 @@ describe("LessonEventSchema + encodeSse", () => {
   });
 
   it("sanitizes the topic on plan_started and demands a real lesson id", () => {
-    const base = { type: "plan_started", topic: " \u202EPhotosynthesis\u200B ", level: "primary" };
+    const base = {
+      type: "plan_started",
+      topic: " \u202EPhotosynthesis\u200B ",
+      level: "primary",
+      lang: "en",
+    };
     expect(LessonEventSchema.safeParse({ ...base, lessonId: "not-a-uuid" }).success).toBe(false);
     const parsed = LessonEventSchema.parse({
       ...base,
       lessonId: "11111111-2222-4333-8444-555555555555",
     });
     // The bidi override and the zero-width space are gone; the word itself is untouched.
-    expect(parsed).toMatchObject({ topic: "Photosynthesis", level: "primary" });
+    expect(parsed).toMatchObject({ topic: "Photosynthesis", level: "primary", lang: "en" });
+  });
+
+  /**
+   * Unlike the request, the event has NO default: the server always knows the language by the
+   * time it announces the lesson, so a `plan_started` without one is a server bug and should
+   * fail loudly rather than silently teach in English.
+   */
+  it("requires a language on plan_started rather than defaulting one", () => {
+    const withoutLang = {
+      type: "plan_started",
+      topic: "Photosynthesis",
+      level: "primary",
+      lessonId: "11111111-2222-4333-8444-555555555555",
+    };
+    expect(LessonEventSchema.safeParse(withoutLang).success).toBe(false);
   });
 
   it("rejects oversized visual html", () => {

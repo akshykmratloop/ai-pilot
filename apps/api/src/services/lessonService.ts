@@ -67,7 +67,7 @@ async function* teachPlan(
       if (item.error !== null) deps.log.warn({ err: item.error }, PLANNER_FAILED_MESSAGE);
       deps.onPlannerLines?.(planner.result());
       plan = await finishPlan(deps, request, lessonId, step0, steps, planner, signal);
-      deps.store.save(plan, request.level);
+      deps.store.save(plan, request.level, request.lang);
       yield { type: "plan", plan };
     }
   }
@@ -123,7 +123,13 @@ export async function* createLessonEvents(
     const lessonId = randomUUID();
     // First thing on the wire, before any model call: the board writes the topic in chalk
     // instead of shimmering for as long as the plan takes.
-    yield { type: "plan_started", lessonId, topic: request.topic, level: request.level };
+    yield {
+      type: "plan_started",
+      lessonId,
+      topic: request.topic,
+      level: request.level,
+      lang: request.lang,
+    };
 
     const { verdict, opener, planner } = startLesson(
       deps,

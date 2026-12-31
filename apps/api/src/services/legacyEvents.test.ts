@@ -70,7 +70,7 @@ describe("withLegacy", () => {
 });
 
 describe("EVENTS_LEGACY end to end", () => {
-  const request = { topic: "Photosynthesis", level: "primary" as const };
+  const request = { topic: "Photosynthesis", level: "primary" as const, lang: "en" as const };
 
   it("serves only board_item events by default", async () => {
     const events = await collect(createLessonEvents(makeDeps(), request, noAbort()));

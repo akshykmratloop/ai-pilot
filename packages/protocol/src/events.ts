@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BoardItemSchema, VisualOriginSchema } from "./board";
+import { LangCodeSchema } from "./language";
 import {
   LessonPlanSchema,
   LessonStepSchema,
@@ -32,6 +33,8 @@ export const LessonEventSchema = z.discriminatedUnion("type", [
     lessonId: z.uuid(),
     topic: boundedText(2, 200),
     level: LevelSchema,
+    /** Announced at t=0 so the client can set the board's language before any content arrives. */
+    lang: LangCodeSchema,
   }),
   /**
    * One step, as soon as it exists. The opener owns step 0 and the planner the rest, so a

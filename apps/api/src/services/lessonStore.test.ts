@@ -16,14 +16,14 @@ const ID = (n: number) => `6f1c1a52-8d34-4c53-9d1c-0f6f0d2a9b${String(n).padStar
 describe("LessonStore", () => {
   it("stores and returns a lesson", () => {
     const store = new LessonStore(1000);
-    store.save(plan(ID(1)), "primary");
+    store.save(plan(ID(1)), "primary", "en");
     expect(store.get(ID(1)).plan.title).toBe("How plants make food");
   });
 
   it("throws LessonNotFoundError for unknown and expired lessons", () => {
     let now = 0;
     const store = new LessonStore(1000, 10, () => now);
-    store.save(plan(ID(1)), "primary");
+    store.save(plan(ID(1)), "primary", "en");
     now = 1001;
     expect(() => store.get(ID(1))).toThrow(LessonNotFoundError);
     expect(() => store.get(ID(2))).toThrow(LessonNotFoundError);
@@ -31,9 +31,9 @@ describe("LessonStore", () => {
 
   it("evicts the oldest lesson when full", () => {
     const store = new LessonStore(1000, 2);
-    store.save(plan(ID(1)), "primary");
-    store.save(plan(ID(2)), "primary");
-    store.save(plan(ID(3)), "primary");
+    store.save(plan(ID(1)), "primary", "en");
+    store.save(plan(ID(2)), "primary", "en");
+    store.save(plan(ID(3)), "primary", "en");
     expect(store.size).toBe(2);
     expect(() => store.get(ID(1))).toThrow(LessonNotFoundError);
   });
@@ -41,7 +41,7 @@ describe("LessonStore", () => {
   it("keeps only the latest four exchanges and extends the ttl", () => {
     let now = 0;
     const store = new LessonStore(1000, 10, () => now);
-    store.save(plan(ID(1)), "primary");
+    store.save(plan(ID(1)), "primary", "en");
     for (let i = 0; i < 6; i += 1) {
       now += 100;
       store.recordExchange(ID(1), { question: `q${i}`, answer: `a${i}` });

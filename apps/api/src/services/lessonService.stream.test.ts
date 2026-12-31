@@ -6,7 +6,7 @@ import { GOOD_SVG, collect, makeDeps, noAbort, structuredByName } from "../test/
 import { gate } from "../test/scriptedProvider";
 import { createLessonEvents } from "./lessonService";
 
-const request = { topic: "Photosynthesis", level: "primary" as const };
+const request = { topic: "Photosynthesis", level: "primary" as const, lang: "en" as const };
 
 const HEADER = JSON.stringify({ title: "A class", summary: "A summary." });
 

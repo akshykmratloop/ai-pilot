@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LangCodeSchema } from "./language";
 import { boundedText } from "./sanitize";
 
 export const LEVELS = ["early", "primary", "middle", "senior"] as const;
@@ -27,6 +28,13 @@ export const MAX_STEP_INDEX = 20;
 export const CreateLessonRequestSchema = z.object({
   topic: boundedText(2, 200),
   level: LevelSchema.default("primary"),
+  /**
+   * `.default()` is safe here where it would not be on `LessonPlanSchema` below: callers type
+   * themselves from `z.input` (`apps/web/src/lib/classroom/types.ts`), which keeps the field
+   * optional for them, and every consumer of the OUTPUT type receives a parsed request that
+   * always carries it.
+   */
+  lang: LangCodeSchema.default("en"),
 });
 export type CreateLessonRequest = z.infer<typeof CreateLessonRequestSchema>;
 
@@ -76,11 +84,28 @@ export const LessonPlanSchema = z.object({
    * Read it as `=== true`.
    */
   reduced: z.boolean().optional(),
+  /**
+   * The language the lesson is taught in. Read it as `?? "en"`.
+   *
+   * `.optional()` for exactly the reason stated above `reduced`: a `.default()` would make this
+   * REQUIRED on the inferred output type and break every plan-shaped literal in the tree.
+   */
+  lang: LangCodeSchema.optional(),
 });
 export type LessonPlan = z.infer<typeof LessonPlanSchema>;
 
-/** What the planner model returns; the server adds `lessonId` and `topic`. */
-export const PlannerOutputSchema = LessonPlanSchema.omit({ lessonId: true, topic: true });
+/**
+ * What the planner model returns; the server adds `lessonId` and `topic`.
+ *
+ * `lang` is omitted too: the server already knows the language — it put it in the prompt — so
+ * leaving it in would ask the model to echo a value we would then have to validate against the
+ * request anyway.
+ */
+export const PlannerOutputSchema = LessonPlanSchema.omit({
+  lessonId: true,
+  topic: true,
+  lang: true,
+});
 export type PlannerOutput = z.infer<typeof PlannerOutputSchema>;
 
 /**

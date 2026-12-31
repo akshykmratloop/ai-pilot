@@ -17,6 +17,7 @@ export const planStartedEvent: LessonEvent = {
   lessonId: LESSON_ID,
   topic: "Photosynthesis",
   level: "primary",
+  lang: "en",
 };
 
 export const planEvent: LessonEvent = {

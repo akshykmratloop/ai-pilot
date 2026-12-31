@@ -5,7 +5,7 @@ import { STREAM_KEYS, gate } from "../test/scriptedProvider";
 import { createLessonEvents } from "./lessonService";
 import { createLimiter } from "./visualEvents";
 
-const request = { topic: "Photosynthesis", level: "primary" as const };
+const request = { topic: "Photosynthesis", level: "primary" as const, lang: "en" as const };
 
 describe("createLessonEvents", () => {
   it("streams plan_started, the steps, the plan, a visual each, then done", async () => {
@@ -83,6 +83,7 @@ describe("createLessonEvents", () => {
       type: "plan_started",
       topic: "Photosynthesis",
       level: "primary",
+      lang: "en",
     });
     expect(deps.llm.calls).toHaveLength(0);
 

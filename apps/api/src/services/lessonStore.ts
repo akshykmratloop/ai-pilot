@@ -1,4 +1,4 @@
-import type { Level, LessonPlan } from "@aipilot/protocol";
+import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
 import type { ExchangeTurn } from "./teacher/prompts/tutor";
 
 export class LessonNotFoundError extends Error {
@@ -11,6 +11,13 @@ export class LessonNotFoundError extends Error {
 export interface StoredLesson {
   plan: LessonPlan;
   level: Level;
+  /**
+   * Stored beside the plan rather than read off it: `LessonPlan.lang` is optional (a
+   * plan-shaped literal must stay buildable), while every consumer of a stored lesson needs a
+   * definite answer. A question asked of a Hindi lesson has to be answered in Hindi, and
+   * `questionService` and `repairService` both read this record to decide.
+   */
+  lang: LangCode;
   history: ExchangeTurn[];
   expiresAt: number;
 }
@@ -27,7 +34,7 @@ export class LessonStore {
     private readonly now: () => number = Date.now,
   ) {}
 
-  save(plan: LessonPlan, level: Level): void {
+  save(plan: LessonPlan, level: Level, lang: LangCode): void {
     this.sweep();
     if (this.lessons.size >= this.maxLessons) {
       const oldest = this.lessons.keys().next().value;
@@ -36,6 +43,7 @@ export class LessonStore {
     this.lessons.set(plan.lessonId, {
       plan,
       level,
+      lang,
       history: [],
       expiresAt: this.now() + this.ttlMs,
     });
