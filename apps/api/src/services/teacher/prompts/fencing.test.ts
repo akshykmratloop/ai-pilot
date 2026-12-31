@@ -57,20 +57,32 @@ const plan = (payload: string): LessonPlan => ({
 
 /** Every builder, with the payload in every field a model or a student can set. */
 const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = [
-  ["plannerPrompt", (p) => plannerPrompt(p, "primary")],
-  ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", p, p)],
-  ["plannerLengthRetryPrompt", (p) => plannerLengthRetryPrompt(p, "middle", ["narration"])],
-  ["openerPrompt", (p) => openerPrompt(p, "primary")],
-  ["openerPrompt(early)", (p) => openerPrompt(p, "early")],
-  ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary")],
-  ["moderationPrompt(question)", (p) => moderationPrompt("question", p, "early")],
-  ["visualPrompt", (p) => visualPrompt(p, "primary", step(p))],
-  ["runtimeErrorPrompt", (p) => runtimeErrorPrompt(p, "senior", step(p), p)],
-  ["tutorPrompt", (p) => tutorPrompt(plan(p), "middle", 0, p, [{ question: p, answer: p }], true)],
+  ["plannerPrompt", (p) => plannerPrompt(p, "primary", "en")],
+  ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", "en", p, p)],
+  ["plannerLengthRetryPrompt", (p) => plannerLengthRetryPrompt(p, "middle", "en", ["narration"])],
+  ["openerPrompt", (p) => openerPrompt(p, "primary", "en")],
+  ["openerPrompt(early)", (p) => openerPrompt(p, "early", "en")],
+  ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary", "en")],
+  ["moderationPrompt(question)", (p) => moderationPrompt("question", p, "early", "en")],
+  ["visualPrompt", (p) => visualPrompt(p, "primary", "en", step(p))],
+  ["runtimeErrorPrompt", (p) => runtimeErrorPrompt(p, "senior", "en", step(p), p)],
+  [
+    "tutorPrompt",
+    (p) => tutorPrompt(plan(p), "middle", "en", 0, p, [{ question: p, answer: p }], true),
+  ],
   [
     "tutorPrompt(no history, step index past the end)",
-    (p) => tutorPrompt(plan(p), "early", 99, p, [], false),
+    (p) => tutorPrompt(plan(p), "early", "en", 99, p, [], false),
   ],
+  // Every builder again in Hindi. The guard is about the INPUT's brackets, which the language
+  // cannot change — but the Hindi block is the longest module constant any of these splice in,
+  // and a per-language fork of a builder would show up here as a divergence between the pairs.
+  ["plannerPrompt(hi)", (p) => plannerPrompt(p, "primary", "hi")],
+  ["openerPrompt(hi)", (p) => openerPrompt(p, "primary", "hi")],
+  ["moderationPrompt(topic, hi)", (p) => moderationPrompt("topic", p, "primary", "hi")],
+  ["visualPrompt(hi)", (p) => visualPrompt(p, "primary", "hi", step(p))],
+  ["runtimeErrorPrompt(hi)", (p) => runtimeErrorPrompt(p, "senior", "hi", step(p), p)],
+  ["tutorPrompt(hi)", (p) => tutorPrompt(plan(p), "middle", "hi", 0, p, [], false)],
 ];
 
 /**
@@ -107,7 +119,7 @@ describe("prompt fencing", () => {
   // already-built prompt, exactly as visualGenerator.ts does it, so the untrusted fields
   // are neutralised before repairPrompt ever sees them.
   it("repairPrompt neutralises its original prompt while keeping the HTML to rewrite", () => {
-    const original = visualPrompt(ATTACK, "primary", step(ATTACK));
+    const original = visualPrompt(ATTACK, "primary", "en", step(ATTACK));
     const html = "<svg viewBox='0 0 10 10'><circle r='3'/></svg>";
     const prompt = repairPrompt(original, html, ["output was empty"]);
 
@@ -118,7 +130,7 @@ describe("prompt fencing", () => {
   });
 
   it("truncates a long runtime error before it reaches the model", () => {
-    const prompt = runtimeErrorPrompt("Plants", "primary", step("Leaf"), "x".repeat(900));
+    const prompt = runtimeErrorPrompt("Plants", "primary", "en", step("Leaf"), "x".repeat(900));
     expect(prompt).toContain("x".repeat(500));
     expect(prompt).not.toContain("x".repeat(501));
   });
@@ -133,6 +145,7 @@ describe("prompt fencing", () => {
 const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   level: "Level enum, not free text",
   "LEVEL_GUIDE[level]": "module constant keyed by the Level enum",
+  "LANGUAGE_GUIDE[lang]": "module constant keyed by the LangCode enum",
   TEACHER_PERSONA: "module constant",
   SPOKEN_STYLE: "module constant",
   'fields.join(", ")': "STEP_FIELDS, a closed union of our own schema's field names",

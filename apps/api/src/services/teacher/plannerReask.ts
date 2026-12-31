@@ -1,4 +1,4 @@
-import { LessonStepSchema, type LessonStep, type Level } from "@aipilot/protocol";
+import { LessonStepSchema, type LangCode, type LessonStep, type Level } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { PLANNER_SYSTEM, plannerLengthRetryPrompt, type StepField } from "./prompts/planner";
 
@@ -21,13 +21,14 @@ export async function reaskStep(
   llm: LlmProvider,
   topic: string,
   level: Level,
+  lang: LangCode,
   fields: readonly StepField[],
   signal?: AbortSignal,
 ): Promise<LessonStep> {
   const output = await llm.generateStructured({
     tier: "opener",
     system: PLANNER_SYSTEM,
-    prompt: plannerLengthRetryPrompt(topic, level, fields),
+    prompt: plannerLengthRetryPrompt(topic, level, lang, fields),
     maxTokens: 600,
     reasoning: "none",
     schema: StepRetryOutputSchema,

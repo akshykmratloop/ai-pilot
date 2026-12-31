@@ -1,4 +1,4 @@
-import { LessonStepSchema, type LessonStep, type Level } from "@aipilot/protocol";
+import { LessonStepSchema, type LangCode, type LessonStep, type Level } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { OPENER_SYSTEM, openerPrompt } from "./prompts/opener";
 
@@ -15,12 +15,13 @@ export async function writeOpener(
   llm: LlmProvider,
   topic: string,
   level: Level,
+  lang: LangCode,
   signal?: AbortSignal,
 ): Promise<LessonStep> {
   const output = await llm.generateStructured({
     tier: "opener",
     system: OPENER_SYSTEM,
-    prompt: openerPrompt(topic, level),
+    prompt: openerPrompt(topic, level, lang),
     // Small on purpose: one step, and every token here is first-picture latency.
     maxTokens: 600,
     reasoning: "none",

@@ -1,5 +1,5 @@
-import type { Level, LessonPlan } from "@aipilot/protocol";
-import { LEVEL_GUIDE, SPOKEN_STYLE, TEACHER_PERSONA, fence, plain } from "./shared";
+import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
+import { LANGUAGE_GUIDE, LEVEL_GUIDE, SPOKEN_STYLE, TEACHER_PERSONA, fence, plain } from "./shared";
 
 export interface ExchangeTurn {
   question: string;
@@ -21,6 +21,7 @@ Rules:
 export function tutorPrompt(
   plan: LessonPlan,
   level: Level,
+  lang: LangCode,
   stepIndex: number,
   question: string,
   history: ExchangeTurn[],
@@ -33,6 +34,7 @@ export function tutorPrompt(
     .join("\n");
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
+    `Language: ${LANGUAGE_GUIDE[lang]}`,
     `Lesson: ${plain(plan.title)}\nOutline:\n${outline}`,
     step
       ? `The class is currently on step ${step.index + 1}: ${plain(step.title)}\nTeacher just said: ${plain(step.narration)}`

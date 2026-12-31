@@ -1,4 +1,4 @@
-import type { Level, LessonPlan } from "@aipilot/protocol";
+import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { TUTOR_SYSTEM, tutorPrompt, type ExchangeTurn } from "./prompts/tutor";
 import { TutorAnswerSchema, type TutorAnswer } from "./schemas";
@@ -6,6 +6,7 @@ import { TutorAnswerSchema, type TutorAnswer } from "./schemas";
 export interface TutorReplyInput {
   plan: LessonPlan;
   level: Level;
+  lang: LangCode;
   stepIndex: number;
   question: string;
   history: ExchangeTurn[];
@@ -24,6 +25,7 @@ export function replyToQuestion(
     prompt: tutorPrompt(
       input.plan,
       input.level,
+      input.lang,
       input.stepIndex,
       input.question,
       input.history,

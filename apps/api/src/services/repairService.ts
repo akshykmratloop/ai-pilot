@@ -60,7 +60,7 @@ export async function* repairVisualEvents(
     reason,
   });
   try {
-    const { plan, level, history } = deps.store.get(lessonId);
+    const { plan, level, lang, history } = deps.store.get(lessonId);
     const step = stepToRedraw(plan, history, stepIndex, request.origin);
     if (!step) {
       yield* withLegacy(failed("Could not redraw this picture"), deps.eventsLegacy);
@@ -73,6 +73,7 @@ export async function* repairVisualEvents(
         deps.llm,
         plan.topic,
         level,
+        lang,
         step,
         identity,
         work.signal,

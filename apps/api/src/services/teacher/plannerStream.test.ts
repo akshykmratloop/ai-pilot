@@ -28,6 +28,7 @@ function run(ndjson: string, maxLineBytes = 8_000) {
     llm,
     topic: "Photosynthesis",
     level: "primary",
+    lang: "en",
     log: { warn: (context, message) => void warnings.push({ context, message }) },
     maxLineBytes,
   });

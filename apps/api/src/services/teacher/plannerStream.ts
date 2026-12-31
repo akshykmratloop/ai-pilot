@@ -1,4 +1,4 @@
-import type { LessonStep, Level, PlanHeader } from "@aipilot/protocol";
+import type { LangCode, LessonStep, Level, PlanHeader } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { parseLine, takeLines, type PlannerLine } from "./plannerLines";
 import { reaskStep } from "./plannerReask";
@@ -31,6 +31,7 @@ export interface PlannerStreamDeps {
   llm: LlmProvider;
   topic: string;
   level: Level;
+  lang: LangCode;
   log: PlannerLogger;
   /** Caps an unterminated line. Config, never a literal: see `PLANNER_LINE_MAX_BYTES`. */
   maxLineBytes: number;
@@ -97,7 +98,9 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
     }
     state.reasked = true;
     try {
-      yield* offer(await reaskStep(deps.llm, deps.topic, deps.level, line.fields, deps.signal));
+      yield* offer(
+        await reaskStep(deps.llm, deps.topic, deps.level, deps.lang, line.fields, deps.signal),
+      );
     } catch (error) {
       deps.log.warn({ err: error, fields: line.fields }, REASK_FAILED_MESSAGE);
       state.skipped += 1;
@@ -124,7 +127,7 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
   const opened = deps.llm.stream({
     tier: "planner",
     system: PLANNER_SYSTEM,
-    prompt: plannerPrompt(deps.topic, deps.level),
+    prompt: plannerPrompt(deps.topic, deps.level, deps.lang),
     maxTokens: 4000,
     // Low effort measured at zero thinking tokens with no loss of plan structure.
     reasoning: "low",

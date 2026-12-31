@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   ANSWER_VISUAL_INDEX,
   type AskQuestionRequest,
+  type LangCode,
   type Level,
   type LessonEvent,
   type LessonStep,
@@ -27,13 +28,21 @@ export async function* answerQuestionEvents(
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
   try {
-    const { plan, level, history } = deps.store.get(lessonId);
-    const moderation = moderateText(deps.llm, "question", request.question, level, work.signal);
+    const { plan, level, lang, history } = deps.store.get(lessonId);
+    const moderation = moderateText(
+      deps.llm,
+      "question",
+      request.question,
+      level,
+      lang,
+      work.signal,
+    );
     const reply = replyToQuestion(
       deps.llm,
       {
         plan,
         level,
+        lang,
         history,
         stepIndex: request.currentStepIndex,
         question: request.question,
@@ -74,7 +83,7 @@ export async function* answerQuestionEvents(
         visualKind: newVisual.kind,
       };
       yield* withLegacy(
-        await answerVisualEvent(deps, plan.topic, level, step, work.signal),
+        await answerVisualEvent(deps, plan.topic, level, lang, step, work.signal),
         deps.eventsLegacy,
       );
     }
@@ -93,6 +102,7 @@ async function answerVisualEvent(
   deps: LessonDeps,
   topic: string,
   level: Level,
+  lang: LangCode,
   step: LessonStep,
   signal: AbortSignal,
 ): Promise<LessonEvent> {
@@ -108,7 +118,7 @@ async function answerVisualEvent(
     origin: "talk" as const,
   };
   try {
-    const item = await generateVisual(deps.llm, topic, level, step, identity, signal);
+    const item = await generateVisual(deps.llm, topic, level, lang, step, identity, signal);
     return { type: "board_item", item };
   } catch (error) {
     deps.log.warn({ err: error, visualId: identity.visualId }, "answer visual failed");

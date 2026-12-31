@@ -1,4 +1,4 @@
-import type { BoardItem, Level, LessonStep } from "@aipilot/protocol";
+import type { LangCode, BoardItem, Level, LessonStep } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { VISUAL_SYSTEM, repairPrompt, runtimeErrorPrompt, visualPrompt } from "./prompts/visual";
 import { extractHtml, lintVisual } from "./visualLint";
@@ -40,6 +40,7 @@ export async function generateVisual(
   llm: LlmProvider,
   topic: string,
   level: Level,
+  lang: LangCode,
   step: LessonStep,
   identity: VisualIdentity,
   signal?: AbortSignal,
@@ -48,8 +49,8 @@ export async function generateVisual(
   onRepair?: (stepIndex: number) => void,
 ): Promise<BoardItem> {
   const prompt = runtimeError
-    ? runtimeErrorPrompt(topic, level, step, runtimeError)
-    : visualPrompt(topic, level, step);
+    ? runtimeErrorPrompt(topic, level, lang, step, runtimeError)
+    : visualPrompt(topic, level, lang, step);
   let html = await generate(llm, prompt, signal);
   let problems = lintVisual(html);
   if (problems.length > 0) {

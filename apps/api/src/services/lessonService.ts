@@ -106,7 +106,15 @@ function finishPlan(
     const plan = assemblePlan(lessonId, request.topic, step0, steps, planner.result().header);
     return Promise.resolve(plan);
   }
-  return buildReducedPlan(deps.llm, lessonId, request.topic, request.level, step0, signal);
+  return buildReducedPlan(
+    deps.llm,
+    lessonId,
+    request.topic,
+    request.level,
+    request.lang,
+    step0,
+    signal,
+  );
 }
 
 /** Streams a whole class: step 0 first, then each step and its picture as they arrive. */
@@ -135,6 +143,7 @@ export async function* createLessonEvents(
       deps,
       request.topic,
       request.level,
+      request.lang,
       work.signal,
     );
 

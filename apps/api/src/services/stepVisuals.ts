@@ -32,6 +32,7 @@ export function drawStep(
         deps.llm,
         topic,
         request.level,
+        request.lang,
         step,
         { visualId, stepIndex: step.index, origin: "plan" },
         signal,

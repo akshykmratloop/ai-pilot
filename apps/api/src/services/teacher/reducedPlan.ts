@@ -1,5 +1,6 @@
 import {
   LessonPlanSchema,
+  type LangCode,
   LessonStepSchema,
   PlanHeaderSchema,
   type LessonPlan,
@@ -34,13 +35,14 @@ export async function buildReducedPlan(
   lessonId: string,
   topic: string,
   level: Level,
+  lang: LangCode,
   opener: LessonStep,
   signal?: AbortSignal,
 ): Promise<LessonPlan> {
   const output = await llm.generateStructured({
     tier: "opener",
     system: REDUCED_SYSTEM,
-    prompt: plannerReducedPrompt(topic, level, opener.narration, opener.title),
+    prompt: plannerReducedPrompt(topic, level, lang, opener.narration, opener.title),
     // Small on purpose: this call only runs when the student is already waiting.
     maxTokens: 600,
     reasoning: "none",
