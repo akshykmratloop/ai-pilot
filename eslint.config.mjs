@@ -19,4 +19,19 @@ export default tseslint.config(
       "max-lines": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
     },
   },
+  {
+    // Plain Node scripts outside any workspace package: no tsconfig, no DOM. The globals
+    // are listed by name rather than pulled from a `globals` package, so this file states
+    // exactly which runtime surface `scripts/` is allowed to reach for.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        TextDecoder: "readonly",
+        fetch: "readonly",
+        performance: "readonly",
+        process: "readonly",
+        setTimeout: "readonly",
+      },
+    },
+  },
 );

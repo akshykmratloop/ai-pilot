@@ -49,6 +49,11 @@ jobs:
       - name: Test
         run: pnpm -r test
 
+      # `scripts/` is not a workspace package, so `pnpm -r test` never reaches the
+      # bench's own fixtures. They start no server and make no request.
+      - name: Bench self-check
+        run: pnpm test:bench
+
       # Mirrors the local pre-push gate. Warnings do not fail the build; errors do.
       - name: react-doctor
         working-directory: apps/web
