@@ -135,6 +135,11 @@ describe("ClassroomScreen", () => {
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
   });
 
+  /**
+   * The explicit test timeout is what makes the `waitFor` below reportable. Both were 5 s, so the
+   * test died as a bare `TestTimeoutError` before `waitFor` could say what it had been waiting for —
+   * which is exactly how this surfaced on CI and told us nothing useful.
+   */
   it("asks the API to redraw a picture that crashed in the browser", async () => {
     const visual = { stepIndex: 0, kind: "svg" as const, html: "<svg></svg>" };
     vi.mocked(streamLessonEvents).mockImplementation(({ path }) =>
@@ -158,11 +163,18 @@ describe("ClassroomScreen", () => {
             body: { errorMessage: "ReferenceError: boom" },
           }),
         ),
-      // The default 1 s is a budget for an idle machine. This suite builds a jsdom per file
-      // across 42 files, and under that contention the repair round trip intermittently
-      // missed the deadline — about one run in three — while passing every time in
-      // isolation. The repair itself is not slow; the deadline was optimistic.
-      { timeout: 5_000 },
+      /**
+       * This measures WHETHER the repair is requested, never how fast — speed belongs to the 1.1
+       * benchmark harness. The deadline is generous on purpose: this suite builds a jsdom per file
+       * across 46 files, over half of all tracked time, and on an 8-core CI runner that starves a
+       * body which takes ~0.4 s in isolation. It was 1 s (failed ~1 run in 3), then 5 s, and still
+       * timed out on CI once three more test files were added.
+       *
+       * The root cause is the per-file jsdom, not this assertion. `vitest.config.ts` records why
+       * the two pool-level fixes for it are unavailable, so this is the deliberate fallback rather
+       * than a number nudged until the suite went quiet.
+       */
+      { timeout: 15_000 },
     );
-  });
+  }, 30_000);
 });
