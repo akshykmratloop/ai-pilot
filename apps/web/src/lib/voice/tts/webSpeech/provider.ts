@@ -8,9 +8,9 @@ import { VoiceError } from "../../types";
 import type { SpeakOptions, SpeechHandle, TtsProvider } from "../../types";
 import { cleanForSpeech } from "../../speechClean";
 import { createSpeechHandle } from "./helpers";
+import { getVoices, selectVoice } from "./voiceSelection";
 
 const MAX_CHUNK_LENGTH = 180; // Chrome truncates long utterances
-const VOICES_WAIT_TIMEOUT = 5000; // ms
 
 export class WebSpeechTtsProvider implements TtsProvider {
   readonly name = "webspeech";
@@ -48,42 +48,6 @@ export class WebSpeechTtsProvider implements TtsProvider {
     return this.speechSynthesis;
   }
 
-  private async getVoices(): Promise<SpeechSynthesisVoice[]> {
-    const synth = this.getSynthesis();
-    let voices = synth.getVoices();
-
-    if (voices.length === 0) {
-      // Wait for voiceschanged event
-      await new Promise<void>((resolve) => {
-        const handler = () => {
-          voices = synth.getVoices();
-          if (voices.length > 0) {
-            synth.removeEventListener("voiceschanged", handler);
-            resolve();
-          }
-        };
-        synth.addEventListener("voiceschanged", handler);
-        setTimeout(() => {
-          synth.removeEventListener("voiceschanged", handler);
-          resolve();
-        }, VOICES_WAIT_TIMEOUT);
-      });
-    }
-
-    return voices;
-  }
-
-  private selectVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
-    // Prefer English voices with natural/female markers
-    const preferred = voices.find(
-      (v) => v.lang.startsWith("en-") && /Google|Natural|Samantha|Aria|Female/.test(v.name),
-    );
-    if (preferred) return preferred;
-
-    // Fall back to first English voice
-    return voices.find((v) => v.lang.startsWith("en"));
-  }
-
   private queueSpeech(text: string, rate: number, options?: SpeakOptions): SpeechHandle {
     const chunks = this.chunkText(text);
     const synth = this.getSynthesis();
@@ -98,9 +62,9 @@ export class WebSpeechTtsProvider implements TtsProvider {
     });
 
     // Start voice selection in background
-    this.getVoices()
+    getVoices(this.getSynthesis())
       .then((voices) => {
-        const voice = this.selectVoice(voices);
+        const voice = selectVoice(voices);
         this.speakChunks(chunks, rate, voice, options, finishResolver);
       })
       .catch(() => {

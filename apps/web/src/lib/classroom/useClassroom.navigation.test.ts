@@ -3,31 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { useClassroom } from "./useClassroom";
 import * as streamModule from "../sse/stream";
 import type { LessonEvent } from "../sse/stream";
-
-const mockPlan = {
-  lessonId: "550e8400-e29b-41d4-a716-446655440000",
-  topic: "Photosynthesis",
-  title: "How Plants Make Food",
-  summary: "Learn how plants convert sunlight into energy",
-  steps: [
-    {
-      index: 0,
-      title: "Step 1",
-      narration: "First step",
-      caption: "Step 1 caption",
-      visualBrief: "Step 1 visual",
-      visualKind: "svg" as const,
-    },
-    {
-      index: 1,
-      title: "Step 2",
-      narration: "Second step",
-      caption: "Step 2 caption",
-      visualBrief: "Step 2 visual",
-      visualKind: "canvas" as const,
-    },
-  ],
-};
+import { mockPlan, createTwoStepPlan, mockStreamLessonEvents } from "./useClassroom.testkit";
 
 describe("useClassroom - step navigation", () => {
   beforeEach(() => {
@@ -42,31 +18,11 @@ describe("useClassroom - step navigation", () => {
 
   it("navigates to a step", async () => {
     const { result } = renderHook(() => useClassroom());
-
-    const twoStepPlan = {
-      lessonId: mockPlan.lessonId,
-      topic: mockPlan.topic,
-      title: mockPlan.title,
-      summary: mockPlan.summary,
-      steps: [
-        mockPlan.steps[0]!,
-        {
-          index: 1,
-          title: "Step 2",
-          narration: "Second step",
-          caption: "Step 2 caption",
-          visualBrief: "Step 2 visual",
-          visualKind: "svg" as const,
-        },
-      ],
-    };
+    const twoStepPlan = createTwoStepPlan();
 
     await act(async () => {
-      vi.mocked(streamModule.streamLessonEvents).mockImplementation(
-        async function* (): AsyncGenerator<LessonEvent> {
-          yield { type: "plan", plan: twoStepPlan };
-          yield { type: "done" };
-        },
+      vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
+        mockStreamLessonEvents(twoStepPlan),
       );
       await result.current.startLesson("Photosynthesis", "primary");
     });
@@ -104,31 +60,11 @@ describe("useClassroom - step navigation", () => {
 
   it("moves to next step", async () => {
     const { result } = renderHook(() => useClassroom());
-
-    const twoStepPlan = {
-      lessonId: mockPlan.lessonId,
-      topic: mockPlan.topic,
-      title: mockPlan.title,
-      summary: mockPlan.summary,
-      steps: [
-        mockPlan.steps[0]!,
-        {
-          index: 1,
-          title: "Step 2",
-          narration: "Second step",
-          caption: "Step 2 caption",
-          visualBrief: "Step 2 visual",
-          visualKind: "svg" as const,
-        },
-      ],
-    };
+    const twoStepPlan = createTwoStepPlan();
 
     await act(async () => {
-      vi.mocked(streamModule.streamLessonEvents).mockImplementation(
-        async function* (): AsyncGenerator<LessonEvent> {
-          yield { type: "plan", plan: twoStepPlan };
-          yield { type: "done" };
-        },
+      vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
+        mockStreamLessonEvents(twoStepPlan),
       );
       await result.current.startLesson("Photosynthesis", "primary");
     });
@@ -167,31 +103,11 @@ describe("useClassroom - step navigation", () => {
 
   it("moves to previous step", async () => {
     const { result } = renderHook(() => useClassroom());
-
-    const twoStepPlan = {
-      lessonId: mockPlan.lessonId,
-      topic: mockPlan.topic,
-      title: mockPlan.title,
-      summary: mockPlan.summary,
-      steps: [
-        mockPlan.steps[0]!,
-        {
-          index: 1,
-          title: "Step 2",
-          narration: "Second step",
-          caption: "Step 2 caption",
-          visualBrief: "Step 2 visual",
-          visualKind: "svg" as const,
-        },
-      ],
-    };
+    const twoStepPlan = createTwoStepPlan();
 
     await act(async () => {
-      vi.mocked(streamModule.streamLessonEvents).mockImplementation(
-        async function* (): AsyncGenerator<LessonEvent> {
-          yield { type: "plan", plan: twoStepPlan };
-          yield { type: "done" };
-        },
+      vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
+        mockStreamLessonEvents(twoStepPlan),
       );
       await result.current.startLesson("Photosynthesis", "primary");
       result.current.next();
