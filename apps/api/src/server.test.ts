@@ -95,9 +95,14 @@ describe("error responses", () => {
   });
 });
 
+const QUESTION_URL = "/v1/lessons/00000000-0000-0000-0000-000000000000/questions";
+const QUESTION_PAYLOAD = { question: "Why?", currentStepIndex: 0 };
+const askQuestion = (instance: FastifyInstance) =>
+  instance.inject({ method: "POST", url: QUESTION_URL, payload: QUESTION_PAYLOAD });
+
 describe("rate limiting", () => {
   it("returns a 429 problem with Retry-After once the limit is spent", async () => {
-    app = await startApp(makeDeps(), { RATE_LIMIT_PER_MIN: "2" });
+    app = await startApp(makeDeps(), { LESSON_RATE_LIMIT_PER_MIN: "2" });
     expect((await createLesson(app)).statusCode).toBe(200);
     expect((await createLesson(app)).statusCode).toBe(200);
     const limited = await createLesson(app);
@@ -107,10 +112,22 @@ describe("rate limiting", () => {
   });
 
   it("applies the limit to the question route too", async () => {
-    app = await startApp(makeDeps(), { RATE_LIMIT_PER_MIN: "1" });
-    const url = "/v1/lessons/00000000-0000-0000-0000-000000000000/questions";
-    const payload = { question: "Why?", currentStepIndex: 0 };
-    expect((await app.inject({ method: "POST", url, payload })).statusCode).toBe(404);
-    expect((await app.inject({ method: "POST", url, payload })).statusCode).toBe(429);
+    app = await startApp(makeDeps(), { QUESTION_RATE_LIMIT_PER_MIN: "1" });
+    expect((await askQuestion(app)).statusCode).toBe(404);
+    expect((await askQuestion(app)).statusCode).toBe(429);
+  });
+
+  // A lesson is ~20 model calls and a question is one, so they cannot share a budget:
+  // asking a few questions must never cost the student their next class.
+  it("gives each route its own budget", async () => {
+    app = await startApp(makeDeps(), {
+      LESSON_RATE_LIMIT_PER_MIN: "1",
+      QUESTION_RATE_LIMIT_PER_MIN: "2",
+    });
+    expect((await createLesson(app)).statusCode).toBe(200);
+    expect((await createLesson(app)).statusCode).toBe(429);
+    expect((await askQuestion(app)).statusCode).toBe(404);
+    expect((await askQuestion(app)).statusCode).toBe(404);
+    expect((await askQuestion(app)).statusCode).toBe(429);
   });
 });

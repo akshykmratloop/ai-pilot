@@ -19,6 +19,8 @@ export async function planLesson(
     system: PLANNER_SYSTEM,
     prompt: plannerPrompt(topic, level),
     maxTokens: 4000,
+    // Low effort measured at zero thinking tokens with no loss of plan structure.
+    reasoning: "low",
     schema: PlannerOutputSchema,
     schemaName: "lesson_plan",
     schemaDescription:

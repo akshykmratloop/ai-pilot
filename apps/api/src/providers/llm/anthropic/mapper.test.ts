@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadAnthropicConfig } from "./config";
-import { buildStructuredParams, extractText, extractToolInput } from "./mapper";
+import {
+  buildStructuredParams,
+  buildTextParams,
+  extractText,
+  extractToolInput,
+  reasoningParams,
+} from "./mapper";
 
 describe("anthropic mapper", () => {
   it("builds a forced-tool request with a JSON schema and no $schema key", () => {
@@ -31,6 +37,57 @@ describe("anthropic mapper", () => {
     expect(extractText(message)).toBe("ab");
     expect(extractToolInput(message, "t")).toEqual({ x: 1 });
     expect(extractToolInput(message, "other")).toBeUndefined();
+  });
+});
+
+describe("reasoningParams", () => {
+  it("sends nothing when the caller expressed no preference", () => {
+    expect(reasoningParams("claude-fable-5-2", undefined)).toEqual({});
+  });
+
+  // This is the one that buys the seconds: a picture must not be deliberated over.
+  it("disables thinking outright for 'none'", () => {
+    expect(reasoningParams("claude-haiku-5-5", "none")).toEqual({ thinking: { type: "disabled" } });
+  });
+
+  it.each(["low", "medium", "high"] as const)("maps '%s' to the effort knob", (effort) => {
+    expect(reasoningParams("claude-fable-5-2", effort)).toEqual({ output_config: { effort } });
+  });
+
+  // Haiku 4.5 is the fallback model, and it answers 400 to any effort value.
+  it("omits the effort knob on models that reject it", () => {
+    expect(reasoningParams("claude-haiku-4-5-20251001", "low")).toEqual({});
+  });
+
+  it("still disables thinking on those models, which they do accept", () => {
+    expect(reasoningParams("claude-haiku-4-5-20251001", "none")).toEqual({
+      thinking: { type: "disabled" },
+    });
+  });
+
+  it("reaches the wire through buildTextParams", () => {
+    const params = buildTextParams("claude-haiku-5-5", {
+      tier: "visual",
+      system: "sys",
+      prompt: "draw",
+      maxTokens: 10,
+      reasoning: "none",
+    });
+    expect(params.thinking).toEqual({ type: "disabled" });
+  });
+
+  it("reaches the wire through buildStructuredParams", () => {
+    const params = buildStructuredParams("claude-fable-5-2", {
+      tier: "planner",
+      system: "sys",
+      prompt: "plan",
+      maxTokens: 10,
+      reasoning: "low",
+      schema: z.object({ title: z.string() }),
+      schemaName: "t",
+      schemaDescription: "d",
+    });
+    expect(params.output_config).toEqual({ effort: "low" });
   });
 });
 

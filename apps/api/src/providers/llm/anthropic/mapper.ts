@@ -1,6 +1,25 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { StructuredRequest, TextRequest } from "../base";
+import type { ReasoningEffort, StructuredRequest, TextRequest } from "../base";
+
+/** Measured: Haiku 4.5 answers 400 "This model does not support the effort parameter". */
+const NO_EFFORT_SUPPORT = /^claude-haiku-4-5/;
+
+type ReasoningParams = Pick<Anthropic.MessageCreateParams, "thinking" | "output_config">;
+
+/**
+ * Turns the domain-level effort into this vendor's two different knobs. Disabling
+ * deliberation is what takes ~5 s of thinking out of the path to the first picture.
+ */
+export function reasoningParams(
+  model: string,
+  reasoning: ReasoningEffort | undefined,
+): ReasoningParams {
+  if (reasoning === undefined) return {};
+  if (reasoning === "none") return { thinking: { type: "disabled" } };
+  if (NO_EFFORT_SUPPORT.test(model)) return {};
+  return { output_config: { effort: reasoning } };
+}
 
 export function buildTextParams(
   model: string,
@@ -11,6 +30,7 @@ export function buildTextParams(
     max_tokens: request.maxTokens,
     system: request.system,
     messages: [{ role: "user", content: request.prompt }],
+    ...reasoningParams(model, request.reasoning),
   };
 }
 

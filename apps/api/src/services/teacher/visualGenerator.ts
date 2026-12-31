@@ -18,6 +18,8 @@ async function generate(llm: LlmProvider, prompt: string, signal?: AbortSignal):
     system: VISUAL_SYSTEM,
     prompt,
     maxTokens: VISUAL_MAX_TOKENS,
+    // A picture is drawing, not deliberation; thinking here is pure waiting.
+    reasoning: "none",
     ...(signal ? { signal } : {}),
   });
   return extractHtml(raw);

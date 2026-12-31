@@ -2,7 +2,7 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import fastifyCors from "@fastify/cors";
 import fastifyRateLimit from "@fastify/rate-limit";
 import { serializerCompiler, validatorCompiler } from "@fastify/type-provider-zod";
-import type { AppConfig } from "./config";
+import { routeLimits, type AppConfig } from "./config";
 import { registerErrorHandling } from "./http/errorHandling";
 import { registerHealthRoutes } from "./routes/health";
 import { registerLessonRoutes } from "./routes/lessons";
@@ -40,7 +40,7 @@ export async function buildServer(
 
   registerErrorHandling(app, deps.log);
   registerHealthRoutes(app, deps.llm);
-  registerLessonRoutes(app, deps);
+  registerLessonRoutes(app, deps, routeLimits(config));
 
   return app;
 }

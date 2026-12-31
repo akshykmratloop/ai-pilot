@@ -7,6 +7,7 @@ import {
   RepairVisualRequestSchema,
   type LessonEvent,
 } from "@aipilot/protocol";
+import type { RouteLimits } from "../config";
 import { sendProblem } from "../http/problem";
 import { openSseStream, type SseStream } from "../http/sse";
 import { errorCodeFor, errorEvent } from "../services/errorMapping";
@@ -43,18 +44,30 @@ async function pipeEvents(
   }
 }
 
-export function registerLessonRoutes(instance: FastifyInstance, deps: LessonDeps): void {
+export function registerLessonRoutes(
+  instance: FastifyInstance,
+  deps: LessonDeps,
+  limits: RouteLimits,
+): void {
   const app = instance.withTypeProvider<ZodTypeProvider>();
+  const limit = (max: number) => ({ rateLimit: { max, timeWindow: limits.windowMs } });
 
-  app.post("/v1/lessons", { schema: { body: CreateLessonRequestSchema } }, async (req, reply) => {
-    if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
-    const stream = openSseStream(reply);
-    await pipeEvents(deps, stream, createLessonEvents(deps, req.body, stream.signal), req.id);
-  });
+  app.post(
+    "/v1/lessons",
+    { schema: { body: CreateLessonRequestSchema }, config: limit(limits.lesson) },
+    async (req, reply) => {
+      if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
+      const stream = openSseStream(reply);
+      await pipeEvents(deps, stream, createLessonEvents(deps, req.body, stream.signal), req.id);
+    },
+  );
 
   app.post(
     "/v1/lessons/:id/questions",
-    { schema: { params: LessonParamsSchema, body: AskQuestionRequestSchema } },
+    {
+      schema: { params: LessonParamsSchema, body: AskQuestionRequestSchema },
+      config: limit(limits.question),
+    },
     async (req, reply) => {
       if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
       const { id } = req.params;
@@ -74,7 +87,10 @@ export function registerLessonRoutes(instance: FastifyInstance, deps: LessonDeps
 
   app.post(
     "/v1/lessons/:id/steps/:index/repair",
-    { schema: { params: RepairParamsSchema, body: RepairVisualRequestSchema } },
+    {
+      schema: { params: RepairParamsSchema, body: RepairVisualRequestSchema },
+      config: limit(limits.repair),
+    },
     async (req, reply) => {
       if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
       const { id, index } = req.params;

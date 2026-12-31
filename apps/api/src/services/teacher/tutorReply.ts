@@ -30,6 +30,8 @@ export function replyToQuestion(
       input.deeper,
     ),
     maxTokens: 1500,
+    // A quick answer should start speaking; only "explain deeper" is worth deliberating on.
+    reasoning: input.deeper ? "medium" : "none",
     schema: TutorAnswerSchema,
     schemaName: "teacher_answer",
     schemaDescription: "The teacher's spoken answer, board caption, and an optional new picture.",

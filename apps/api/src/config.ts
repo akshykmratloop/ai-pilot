@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const RouteLimit = z.coerce.number().int().min(1).max(10_000);
+
 const AppEnvSchema = z.object({
   LLM_PROVIDER: z.string().min(1).default("anthropic"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -7,14 +9,39 @@ const AppEnvSchema = z.object({
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(10_000).default(20),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3_600_000).default(60_000),
+  // One limit per route, because the routes cost wildly different amounts. A lesson is
+  // ~20 model calls; a question or a repair is one. A single global number has to be set
+  // for the cheapest route and then leaves the expensive one unguarded.
+  LESSON_RATE_LIMIT_PER_MIN: RouteLimit.default(10),
+  QUESTION_RATE_LIMIT_PER_MIN: RouteLimit.default(60),
+  REPAIR_RATE_LIMIT_PER_MIN: RouteLimit.default(20),
   MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(1_048_576).default(8192),
   MAX_LESSONS: z.coerce.number().int().min(1).max(100_000).default(500),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
-  VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(4),
+  // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no
+  // second wave. A lower number makes the last steps wait for the first ones to finish.
+  VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(8),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });
 
 export type AppConfig = z.infer<typeof AppEnvSchema>;
+
+/** What the routes need from the config, so route files never read the whole app config. */
+export interface RouteLimits {
+  lesson: number;
+  question: number;
+  repair: number;
+  windowMs: number;
+}
+
+export function routeLimits(config: AppConfig): RouteLimits {
+  return {
+    lesson: config.LESSON_RATE_LIMIT_PER_MIN,
+    question: config.QUESTION_RATE_LIMIT_PER_MIN,
+    repair: config.REPAIR_RATE_LIMIT_PER_MIN,
+    windowMs: config.RATE_LIMIT_WINDOW_MS,
+  };
+}
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   return AppEnvSchema.parse(env);

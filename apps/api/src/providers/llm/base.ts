@@ -3,11 +3,19 @@ import type { z } from "zod";
 /** Capability tiers in domain vocabulary; each provider maps a tier to a concrete model. */
 export type ModelTier = "planner" | "visual" | "tutor";
 
+/**
+ * How much deliberation the answer is worth, in domain terms. Providers map this to
+ * whatever their vendor calls it, and silently ignore it where the model has no such
+ * control. `none` matters most: deliberation before a picture is pure latency.
+ */
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
+
 export interface TextRequest {
   tier: ModelTier;
   system: string;
   prompt: string;
   maxTokens: number;
+  reasoning?: ReasoningEffort;
   signal?: AbortSignal;
 }
 

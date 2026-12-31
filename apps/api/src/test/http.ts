@@ -7,8 +7,16 @@ import { makeDeps } from "./fixtures";
 
 export const WEB_ORIGIN = "http://localhost:3000";
 
+/** Limits are off by default so only the tests that are about limits can trip them. */
 export function testConfig(env: Record<string, string> = {}): AppConfig {
-  return loadConfig({ WEB_ORIGIN, RATE_LIMIT_PER_MIN: "1000", ...env });
+  return loadConfig({
+    WEB_ORIGIN,
+    RATE_LIMIT_PER_MIN: "1000",
+    LESSON_RATE_LIMIT_PER_MIN: "1000",
+    QUESTION_RATE_LIMIT_PER_MIN: "1000",
+    REPAIR_RATE_LIMIT_PER_MIN: "1000",
+    ...env,
+  });
 }
 
 export async function startApp(

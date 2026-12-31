@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "./config";
+import { loadConfig, routeLimits } from "./config";
 
 describe("loadConfig", () => {
   it("applies defaults", () => {
@@ -10,6 +10,12 @@ describe("loadConfig", () => {
     expect(config.RATE_LIMIT_WINDOW_MS).toBe(60_000);
     expect(config.MAX_BODY_BYTES).toBe(8192);
     expect(config.MAX_LESSONS).toBe(500);
+  });
+
+  // The plan schema caps a lesson at 8 steps; anything lower makes the tail of the plan
+  // wait for a free slot, which is the "second wave" the board lag was traced to.
+  it("defaults visual concurrency to the maximum plan length", () => {
+    expect(loadConfig({}).VISUAL_CONCURRENCY).toBe(8);
   });
 
   it("coerces numeric strings", () => {
@@ -24,7 +30,22 @@ describe("loadConfig", () => {
     ["RATE_LIMIT_WINDOW_MS", "10"],
     ["MAX_BODY_BYTES", "100"],
     ["MAX_LESSONS", "0"],
+    ["LESSON_RATE_LIMIT_PER_MIN", "0"],
+    ["QUESTION_RATE_LIMIT_PER_MIN", "-1"],
+    ["REPAIR_RATE_LIMIT_PER_MIN", "nope"],
+    ["VISUAL_CONCURRENCY", "9"],
   ])("rejects invalid %s=%s", (key, value) => {
     expect(() => loadConfig({ [key]: value })).toThrow();
+  });
+});
+
+describe("routeLimits", () => {
+  it("names a limit per route so a cheap route cannot spend an expensive one's budget", () => {
+    expect(routeLimits(loadConfig({}))).toEqual({
+      lesson: 10,
+      question: 60,
+      repair: 20,
+      windowMs: 60_000,
+    });
   });
 });
