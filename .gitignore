@@ -12,3 +12,4 @@ graphify-out/
 .mcp.json
 .next-browser*
 .react-doctor-report.json
+next-env.d.ts
