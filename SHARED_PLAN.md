@@ -13,6 +13,7 @@
 | Field           | Value                                             |
 | --------------- | ------------------------------------------------- |
 | **Session ID**  | `8e25dfbe-809d-4fcc-b7f6-bcc7f01399ce`            |
+| **Session No.** | S28                                               |
 | **Branch**      | `main`                                            |
 | **Worktree**    | `C:\Users\akshy\OneDrive\Desktop\Akshay\ai pilot` |
 | **Base commit** | `(initial)`                                       |
@@ -34,7 +35,13 @@ docs/**
 eval/**
 ```
 
-**Things another session should know:** greenfield repo; pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
+**Things another session should know:** the repo now has a **public** remote at
+`https://github.com/akshykmratloop/ai-pilot` (`origin`, branch `main`) — as of 2026-12-31 there was none, so
+any session holding unpushed local commits should rebase onto `origin/main` rather than assume it is alone.
+CI runs on every push (`.github/workflows/ci.yml`: frozen lockfile → typecheck → lint → format → build →
+vitest → react-doctor, Node 22); a red run blocks nothing automatically yet, but do not push over one.
+Because the remote is public, **nothing secret may enter the tree or the history** — the history was verified
+clean before publication and must stay that way. pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
 
 ---
 
