@@ -1,0 +1,61 @@
+import type { LessonEvent } from "@aipilot/protocol";
+import { FakeLlmProvider } from "../providers/llm/fake/provider";
+import type { StructuredResponder, TextResponder } from "../providers/llm/fake/provider";
+import { LessonStore } from "../services/lessonStore";
+import type { LessonDeps } from "../services/lessonService";
+
+export const GOOD_SVG =
+  "<svg viewBox='0 0 10 10'><circle cx='5' cy='5' r='3' fill='var(--chalk)'/></svg>";
+
+export const step = (n: number) => ({
+  index: 10 + n,
+  title: `Step ${n}`,
+  narration: `Narration for step ${n}.`,
+  caption: `Caption ${n}`,
+  visualBrief: `Draw thing ${n}`,
+  visualKind: "svg" as const,
+});
+
+export const PLAN_OUTPUT = {
+  title: "How plants make food",
+  summary: "Plants turn light into sugar.",
+  steps: [step(1), step(2), step(3)],
+};
+
+type Overrides = Partial<Record<string, (request: Parameters<StructuredResponder>[0]) => unknown>>;
+
+export function structuredByName(overrides: Overrides = {}): StructuredResponder {
+  const defaults: Overrides = {
+    moderation_verdict: () => ({ allowed: true, reason: "Fine for class." }),
+    lesson_plan: () => PLAN_OUTPUT,
+    teacher_answer: () => ({ narration: "Good question!", caption: "Nice", newVisual: null }),
+  };
+  return (request) => {
+    const responder = overrides[request.schemaName] ?? defaults[request.schemaName];
+    if (!responder) throw new Error(`No fake responder for ${request.schemaName}`);
+    return responder(request);
+  };
+}
+
+export function makeDeps(
+  overrides: Overrides = {},
+  text: TextResponder = () => GOOD_SVG,
+  visualConcurrency = 4,
+): LessonDeps & { llm: FakeLlmProvider; warnings: string[] } {
+  const warnings: string[] = [];
+  return {
+    llm: new FakeLlmProvider(structuredByName(overrides), text),
+    store: new LessonStore(60_000),
+    log: { warn: (_context, message) => void warnings.push(message) },
+    visualConcurrency,
+    warnings,
+  };
+}
+
+export async function collect(events: AsyncGenerator<LessonEvent>): Promise<LessonEvent[]> {
+  const out: LessonEvent[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
+
+export const noAbort = () => new AbortController().signal;

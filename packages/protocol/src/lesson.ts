@@ -47,6 +47,9 @@ export type PlannerOutput = z.infer<typeof PlannerOutputSchema>;
 
 export const MAX_VISUAL_HTML_CHARS = 120_000;
 
+/** `stepIndex` carried by the visual that illustrates a student-question answer (plans have ≤ 8 steps). */
+export const ANSWER_VISUAL_INDEX = 20;
+
 export const StepVisualSchema = z.object({
   stepIndex: z.number().int().min(0).max(20),
   kind: VisualKindSchema,

@@ -27,6 +27,7 @@ export const LessonEventSchema = z.discriminatedUnion("type", [
     narration: boundedText(1, 1500),
     caption: boundedText(1, 200),
     insertAfterStep: z.number().int().min(0).max(20).nullable(),
+    hasVisual: z.boolean(),
   }),
   z.object({ type: z.literal("done") }),
   z.object({ type: z.literal("error"), code: ErrorCodeSchema, message: boundedText(1, 300) }),

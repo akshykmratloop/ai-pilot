@@ -7,6 +7,7 @@ const AppEnvSchema = z.object({
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(10_000).default(20),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
+  VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(4),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });
 
