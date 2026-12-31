@@ -3,6 +3,7 @@ import { createLogger } from "./logger";
 import { createLlmProvider } from "./providers/llm/registry";
 import { buildServer } from "./server";
 import { LessonStore } from "./services/lessonStore";
+import { createLogMetricsSink, guardMetricsSink } from "./telemetry/modelMetrics";
 
 const SWEEP_INTERVAL_MS = 30_000;
 
@@ -10,7 +11,14 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL);
 
-  const llm = createLlmProvider(config.LLM_PROVIDER, process.env, { log: logger });
+  const metrics =
+    config.MODEL_METRICS === "off"
+      ? undefined
+      : guardMetricsSink(createLogMetricsSink(logger), logger);
+  const llm = createLlmProvider(config.LLM_PROVIDER, process.env, {
+    log: logger,
+    ...(metrics ? { metrics } : {}),
+  });
   if (!llm.isAvailable()) {
     logger.warn({ provider: config.LLM_PROVIDER }, "LLM provider unavailable; lessons return 503");
   }

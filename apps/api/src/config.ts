@@ -21,6 +21,9 @@ const AppEnvSchema = z.object({
   // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no
   // second wave. A lower number makes the last steps wait for the first ones to finish.
   VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(8),
+  // Off makes the registry build no metering decorator at all, so a run with metering
+  // disabled is not a run with a silent sink.
+  MODEL_METRICS: z.enum(["off", "log"]).default("log"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });
 

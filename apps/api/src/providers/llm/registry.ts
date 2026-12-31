@@ -1,6 +1,7 @@
-import type { LlmProvider } from "./base";
+import type { LlmProvider, MetricsSink } from "./base";
 import { createAnthropicProvider } from "./anthropic/provider";
 import { FakeLlmProvider } from "./fake/provider";
+import { MeteringLlmProvider } from "./metering";
 import { RetryingLlmProvider, type RetryLogger } from "./retrying";
 
 type Env = Record<string, string | undefined>;
@@ -18,6 +19,8 @@ export interface LlmProviderOptions {
   retryAttempts?: number;
   retryBaseDelayMs?: number;
   log?: RetryLogger;
+  /** Absent: no metering decorator is built at all — no records, no overhead. */
+  metrics?: MetricsSink;
 }
 
 export function createLlmProvider(
@@ -31,7 +34,11 @@ export function createLlmProvider(
       `Unknown LLM_PROVIDER "${name}". Expected one of: ${LLM_PROVIDER_NAMES.join(", ")}`,
     );
   }
-  const provider = factory(env);
+  const vendor = factory(env);
+  // Metering goes INNERMOST, so one record is emitted per upstream round trip; the retry
+  // decorator above it turns a retried call into several records, each with its own
+  // latency, tokens and outcome. That is the granularity a cost and latency harness needs.
+  const provider = options.metrics ? new MeteringLlmProvider(vendor, options.metrics) : vendor;
   const attempts = options.retryAttempts ?? 1;
   if (attempts <= 0) return provider;
   return new RetryingLlmProvider(provider, {

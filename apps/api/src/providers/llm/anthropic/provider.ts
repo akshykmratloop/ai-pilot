@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmProvider, StructuredRequest, TextRequest } from "../base";
+import type { LlmProvider, StructuredRequest, TextRequest, UsageObserver } from "../base";
 import { InvalidModelOutputError, UpstreamError } from "../errors";
 import { UnavailableLlmProvider } from "../unavailable";
 import { loadAnthropicConfig, type AnthropicConfig } from "./config";
@@ -9,6 +9,7 @@ import {
   extractText,
   extractToolInput,
   isForcedToolRejection,
+  usageOf,
 } from "./mapper";
 
 export interface MessagesClient {
@@ -35,16 +36,18 @@ export class AnthropicLlmProvider implements LlmProvider {
     return true;
   }
 
-  async generateText(request: TextRequest): Promise<string> {
+  async generateText(request: TextRequest, observe?: UsageObserver): Promise<string> {
     const params = buildTextParams(this.models[request.tier], request);
     const message = await this.call(params, request.signal);
+    observe?.(usageOf(message)); // before the throw below: rejected output was still paid for
     const text = extractText(message);
     if (!text) throw new InvalidModelOutputError(NAME, "Model returned no text");
     return text;
   }
 
-  async generateStructured<T>(request: StructuredRequest<T>): Promise<T> {
+  async generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {
     const message = await this.callStructured(this.models[request.tier], request);
+    observe?.(usageOf(message)); // before safeParse: a schema failure still cost output tokens
     const raw = extractToolInput(message, request.schemaName);
     const parsed = request.schema.safeParse(raw);
     if (!parsed.success) {
@@ -90,6 +93,10 @@ export class AnthropicLlmProvider implements LlmProvider {
 export function createAnthropicProvider(env: Record<string, string | undefined>): LlmProvider {
   const config = loadAnthropicConfig(env);
   if (!config.apiKey) return new UnavailableLlmProvider(NAME, "ANTHROPIC_API_KEY is not set");
-  const client = new Anthropic({ apiKey: config.apiKey, timeout: config.timeoutMs, maxRetries: 2 });
+  const client = new Anthropic({
+    apiKey: config.apiKey,
+    timeout: config.timeoutMs,
+    maxRetries: config.maxRetries,
+  });
   return new AnthropicLlmProvider(client, config.models);
 }

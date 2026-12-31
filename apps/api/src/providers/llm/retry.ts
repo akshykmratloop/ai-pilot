@@ -1,14 +1,21 @@
+import { z } from "zod";
 import { LlmError, UpstreamError } from "./errors";
 
-/** Why a call failed, in domain terms. Only `transient` kinds are worth retrying. */
-export type FailureKind =
-  | "rate_limited"
-  | "overloaded"
-  | "upstream_5xx"
-  | "timeout"
-  | "transport"
-  | "invalid_output"
-  | "permanent";
+/**
+ * Why a call failed, in domain terms. Only `transient` kinds are worth retrying.
+ * A schema, not a bare union, so drift between this and the metrics record is a
+ * compile error rather than a column that quietly stops matching.
+ */
+export const FailureKindSchema = z.enum([
+  "rate_limited",
+  "overloaded",
+  "upstream_5xx",
+  "timeout",
+  "transport",
+  "invalid_output",
+  "permanent",
+]);
+export type FailureKind = z.infer<typeof FailureKindSchema>;
 
 const TRANSIENT: ReadonlySet<FailureKind> = new Set<FailureKind>([
   "rate_limited",

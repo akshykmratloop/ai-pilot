@@ -18,12 +18,19 @@ const AnthropicEnvSchema = z.object({
   VISUAL_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   TUTOR_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(120_000),
+  // 0 by default so every retry is the core policy's and shows up as its own record.
+  // SDK-internal retries hide one to three HTTP calls inside a single latency number and
+  // report only the last attempt's tokens. The core RetryingLlmProvider still retries, so
+  // this moves retrying, it does not remove it — which is what retrying.ts already says it
+  // is for. It also takes a hardcoded limit out of provider.ts.
+  ANTHROPIC_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export interface AnthropicConfig {
   apiKey: string | undefined;
   models: { planner: string; visual: string; tutor: string };
   timeoutMs: number;
+  maxRetries: number;
 }
 
 export function loadAnthropicConfig(env: Record<string, string | undefined>): AnthropicConfig {
@@ -36,5 +43,6 @@ export function loadAnthropicConfig(env: Record<string, string | undefined>): An
       tutor: parsed.TUTOR_MODEL,
     },
     timeoutMs: parsed.ANTHROPIC_TIMEOUT_MS,
+    maxRetries: parsed.ANTHROPIC_MAX_RETRIES,
   };
 }

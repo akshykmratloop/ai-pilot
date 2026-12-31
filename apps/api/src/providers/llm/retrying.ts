@@ -1,4 +1,4 @@
-import type { LlmProvider, StructuredRequest, TextRequest } from "./base";
+import type { LlmProvider, StructuredRequest, TextRequest, UsageObserver } from "./base";
 import { withRetry, type FailureKind, type RetryOptions } from "./retry";
 
 export interface RetryLogger {
@@ -30,12 +30,18 @@ export class RetryingLlmProvider implements LlmProvider {
     return this.inner.isAvailable();
   }
 
-  generateText(request: TextRequest): Promise<string> {
-    return withRetry(() => this.inner.generateText(request), this.optionsFor(request, false));
+  generateText(request: TextRequest, observe?: UsageObserver): Promise<string> {
+    return withRetry(
+      () => this.inner.generateText(request, observe),
+      this.optionsFor(request, false),
+    );
   }
 
-  generateStructured<T>(request: StructuredRequest<T>): Promise<T> {
-    return withRetry(() => this.inner.generateStructured(request), this.optionsFor(request, true));
+  generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {
+    return withRetry(
+      () => this.inner.generateStructured(request, observe),
+      this.optionsFor(request, true),
+    );
   }
 
   private optionsFor(request: TextRequest, retryInvalidOutput: boolean): RetryOptions {

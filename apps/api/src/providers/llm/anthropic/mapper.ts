@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { ReasoningEffort, StructuredRequest, TextRequest } from "../base";
+import type { ModelUsage, ReasoningEffort, StructuredRequest, TextRequest } from "../base";
 
 /** Measured: Haiku 4.5 answers 400 "This model does not support the effort parameter". */
 const NO_EFFORT_SUPPORT = /^claude-haiku-4-5/;
@@ -75,6 +75,25 @@ export function extractText(message: Anthropic.Message): string {
     .filter((block): block is Anthropic.TextBlock => block.type === "text")
     .map((block) => block.text)
     .join("");
+}
+
+/**
+ * Vendor counters to domain numbers. `input_tokens` and `output_tokens` are typed
+ * non-optional by the SDK, so they are read directly: a `?? 0` there would turn a
+ * genuinely missing count into a silent zero in a measurement table. The two guards below
+ * are real nullability — SDK 1.25.0 types `cache_read_input_tokens` and
+ * `output_tokens_details` as `| null`.
+ */
+export function usageOf(message: Anthropic.Message): ModelUsage {
+  const usage = message.usage;
+  return {
+    model: message.model,
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    cachedInputTokens: usage.cache_read_input_tokens ?? 0,
+    reasoningTokens: usage.output_tokens_details?.thinking_tokens ?? 0,
+    truncated: message.stop_reason === "max_tokens",
+  };
 }
 
 export function extractToolInput(message: Anthropic.Message, toolName: string): unknown {
