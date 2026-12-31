@@ -43,6 +43,18 @@ vitest → react-doctor, Node 22); a red run blocks nothing automatically yet, b
 Because the remote is public, **nothing secret may enter the tree or the history** — the history was verified
 clean before publication and must stay that way. pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
 
+**Will look like a regression but is not (`9ae2c1b`, task 1.5):** `cleanText` no longer strips HTML. `<` and
+`>` now survive validation as ordinary text, so a topic, caption or narration can contain `<script>` and it
+will be rendered — as inert text in a React text node. This is deliberate: no tag-name regex can both keep
+`x<y और y>z` and remove `<x onmouseover=…>`, and the repeated strip it replaced _manufactured_ a working
+`<img onerror>` out of harmless bracket noise by its fifth pass. Markup is neutralised at the prompt boundary
+instead, by `plain()`/`fence()` in `apps/api/src/services/teacher/prompts/shared.ts`, enforced over every
+builder and field by `prompts/fencing.test.ts` — which also fails on a **new** unwrapped `${…}` in that
+directory, so add one and the suite will tell you. **Do not re-add a strip to `cleanText`**; see
+`.claude/rules/validation.md`. Two related changes: bounds are counted in graphemes (`Intl.Segmenter`), not
+code points, and `boundedText` uses `superRefine` so length errors keep reporting `too_small`/`too_big`
+rather than Zod's generic `custom`.
+
 ---
 
 # Path Ownership Map
