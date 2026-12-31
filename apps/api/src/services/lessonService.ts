@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { CreateLessonRequest, LessonEvent, LessonPlan, LessonStep } from "@aipilot/protocol";
 import type { LlmProvider } from "../providers/llm/base";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { withLegacy } from "./legacyEvents";
 import { assemblePlan, startLesson } from "./lessonStart";
 import type { LessonStore } from "./lessonStore";
 import { drawOpenerVisual } from "./step0Hedge";
@@ -23,6 +24,14 @@ export interface LessonDeps {
   plannerLineMaxBytes: number;
   /** How long after `plan_started` step 0's picture may take before a second call races it. */
   step0HedgeMs: number;
+  /**
+   * Emit the retired `step_visual*` events alongside `board_item*`, for one release.
+   *
+   * Read at the YIELD sites rather than inside `drawStep`, because `VisualJob` resolves to a
+   * single event and the step-0 hedge picks its winner by event type — making a job return two
+   * events would break both.
+   */
+  eventsLegacy: boolean;
   /** Set by the timing recorder; absent when nothing is measuring this lesson. */
   onRepair?: (stepIndex: number) => void;
   /** Skipped lines and step-0 divergence, which no event carries. Set by the recorder. */
@@ -53,7 +62,7 @@ async function* teachPlan(
       steps.push(item.step);
       yield { type: "plan_step", step: item.step };
     } else if (item.kind === "visual") {
-      yield item.event;
+      yield* withLegacy(item.event, deps.eventsLegacy);
     } else {
       if (item.error !== null) deps.log.warn({ err: item.error }, PLANNER_FAILED_MESSAGE);
       deps.onPlannerLines?.(planner.result());
@@ -65,7 +74,17 @@ async function* teachPlan(
   // Only the reduced plan invents steps after the drawing loop has closed its source, so
   // only it needs a second pass. The normal path drew every step as it arrived.
   if (plan?.reduced === true) {
-    yield* streamVisuals(deps, request.topic, request, plan.steps.slice(1), signal);
+    // The second of the two yield sites for pictures. Easy to miss, and a legacy consumer on
+    // a reduced plan would have seen no `step_visual` at all.
+    for await (const event of streamVisuals(
+      deps,
+      request.topic,
+      request,
+      plan.steps.slice(1),
+      signal,
+    )) {
+      yield* withLegacy(event, deps.eventsLegacy);
+    }
   }
 }
 

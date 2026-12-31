@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { boardItem } from "@/test/board.testkit";
 import { classroomReducer, initialClassroomState, actions } from "./reducer";
 
 const mockPlan = {
@@ -151,20 +152,10 @@ describe("classroomReducer - navigation and chat", () => {
     expect(state).toEqual(initialClassroomState());
   });
 
-  it("handles out-of-order step_visual events", () => {
+  it("handles out-of-order board_item events", () => {
     let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
     // Receive visual for step 1 first
-    state = classroomReducer(
-      state,
-      actions.stepVisual(1, {
-        state: "ready",
-        visual: {
-          stepIndex: 1,
-          kind: "svg",
-          html: "<svg></svg>",
-        },
-      }),
-    );
+    state = classroomReducer(state, actions.boardItem(boardItem({ stepIndex: 1 })));
     expect(state.visuals[1]?.state).toBe("ready");
     expect(state.visuals[0]?.state).toBe("pending");
   });

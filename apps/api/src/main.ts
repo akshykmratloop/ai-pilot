@@ -31,6 +31,7 @@ async function main(): Promise<void> {
     visualConcurrency: config.VISUAL_CONCURRENCY,
     plannerLineMaxBytes: config.PLANNER_LINE_MAX_BYTES,
     step0HedgeMs: config.STEP0_HEDGE_MS,
+    eventsLegacy: config.EVENTS_LEGACY === "on",
   };
   const app = await buildServer(deps, config, logger);
 

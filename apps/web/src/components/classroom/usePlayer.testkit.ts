@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import { initialClassroomState } from "@/lib/classroom/reducer";
 import type { ClassroomLesson, ClassroomState, VisualSlot } from "@/lib/classroom/types";
 import type { UseSttResult, UseTtsResult } from "@/lib/voice";
+import { VISUAL_IDS } from "@/test/board.testkit";
 import type { PlayerClassroom } from "./usePlayer";
 
 export const LESSON: LessonPlan = {
@@ -26,8 +27,8 @@ export const TAUGHT: ClassroomLesson = { title: LESSON.title, steps: LESSON.step
 /** Only the opener's step 0 is known; the planner is still writing the rest. */
 export const PARTIAL: ClassroomLesson = { title: null, steps: [LESSON.steps[0]!] };
 
-export const RESOLVED: VisualSlot = { state: "failed" };
-export const PENDING: VisualSlot = { state: "pending" };
+export const RESOLVED: VisualSlot = { state: "failed", visualId: VISUAL_IDS[0] };
+export const PENDING: VisualSlot = { state: "pending", visualId: null };
 
 export function makeClassroom(overrides: Partial<ClassroomState> = {}): PlayerClassroom {
   return {

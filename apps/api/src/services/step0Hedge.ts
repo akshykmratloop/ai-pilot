@@ -39,10 +39,10 @@ async function firstDrawn(
   const left = primary.then((event) => ({ event, other: hedged }));
   const right = hedged.then((event) => ({ event, other: primary }));
   const first = await Promise.race([left, right]);
-  if (first.event.type === "step_visual") return first.event;
+  if (first.event.type === "board_item") return first.event;
   const other = await first.other;
   // Both failed: report the first one, so the event the student gets is the earlier truth.
-  return other.type === "step_visual" ? other : first.event;
+  return other.type === "board_item" ? other : first.event;
 }
 
 /**

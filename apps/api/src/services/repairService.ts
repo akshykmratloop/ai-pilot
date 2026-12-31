@@ -1,12 +1,42 @@
-import {
-  ANSWER_VISUAL_INDEX,
-  type LessonEvent,
-  type LessonStep,
-  type RepairVisualRequest,
-} from "@aipilot/protocol";
+import type { LessonEvent, LessonPlan, LessonStep, RepairVisualRequest } from "@aipilot/protocol";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
+import type { ExchangeTurn } from "./teacher/prompts/tutor";
 import { generateVisual } from "./teacher/visualGenerator";
+
+/**
+ * The step a repair redraws.
+ *
+ * Branches on `origin`, not on `stepIndex === ANSWER_VISUAL_INDEX` as it did before. The old
+ * test could not tell an answer's picture from a plan step's once an answer stopped living at a
+ * reserved index, so a talk-origin repair would have redrawn `plan.steps[stepIndex]` — a real
+ * step, with the wrong content, replacing a picture the student was looking at.
+ *
+ * An answer has no stored step to redraw, so it is rebuilt from the last exchange. That
+ * reconstruction is honest about what it loses: the original caption and brief were never
+ * stored, so the redraw gets generic ones. Task 1.12 persists board items and removes the need.
+ */
+function stepToRedraw(
+  plan: LessonPlan,
+  history: readonly ExchangeTurn[],
+  stepIndex: number,
+  origin: RepairVisualRequest["origin"],
+): LessonStep | undefined {
+  if (origin === "talk") {
+    const lastExchange = history[history.length - 1];
+    if (!lastExchange) return undefined;
+    return {
+      index: stepIndex,
+      title: "Answer",
+      narration: lastExchange.answer,
+      caption: "Answer visual",
+      visualBrief: "An illustration of the answer",
+      visualKind: "svg",
+    };
+  }
+  return stepIndex < plan.steps.length ? plan.steps[stepIndex] : undefined;
+}
 
 /** Streams a regenerated visual for a step, with a runtime error hint. */
 export async function* repairVisualEvents(
@@ -19,62 +49,39 @@ export async function* repairVisualEvents(
   const work = new AbortController();
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
+  /**
+   * The id is REUSED, never minted here. That is what makes a repair the same picture rather
+   * than a new one, and it is what lets the client replace in place instead of appending.
+   */
+  const identity = { visualId: request.visualId, stepIndex, origin: request.origin };
+  const failed = (reason: string): LessonEvent => ({
+    type: "board_item_failed",
+    ...identity,
+    reason,
+  });
   try {
     const { plan, level, history } = deps.store.get(lessonId);
-
-    let step: LessonStep | undefined;
-    if (stepIndex === ANSWER_VISUAL_INDEX) {
-      // Reconstruct from the most recent answer in history
-      const lastExchange = history[history.length - 1];
-      if (!lastExchange) {
-        yield {
-          type: "step_visual_failed",
-          stepIndex: ANSWER_VISUAL_INDEX,
-          reason: "Could not redraw this picture",
-        };
-        yield { type: "done" };
-        return;
-      }
-      step = {
-        index: ANSWER_VISUAL_INDEX,
-        title: "Answer",
-        narration: lastExchange.answer,
-        caption: "Answer visual", // Fallback caption
-        visualBrief: "An illustration of the answer",
-        visualKind: "svg" as const,
-      };
-    } else if (stepIndex < plan.steps.length) {
-      step = plan.steps[stepIndex];
-    }
-
+    const step = stepToRedraw(plan, history, stepIndex, request.origin);
     if (!step) {
-      yield {
-        type: "step_visual_failed",
-        stepIndex,
-        reason: "Could not redraw this picture",
-      };
+      yield* withLegacy(failed("Could not redraw this picture"), deps.eventsLegacy);
       yield { type: "done" };
       return;
     }
 
     try {
-      const visual = await generateVisual(
+      const item = await generateVisual(
         deps.llm,
         plan.topic,
         level,
         step,
-        stepIndex,
+        identity,
         work.signal,
         request.errorMessage,
       );
-      yield { type: "step_visual", visual };
+      yield* withLegacy({ type: "board_item", item }, deps.eventsLegacy);
     } catch (error) {
-      deps.log.warn({ err: error, stepIndex }, "repair visual failed");
-      yield {
-        type: "step_visual_failed",
-        stepIndex,
-        reason: "Could not redraw this picture",
-      };
+      deps.log.warn({ err: error, stepIndex, visualId: identity.visualId }, "repair visual failed");
+      yield* withLegacy(failed("Could not redraw this picture"), deps.eventsLegacy);
     }
     yield { type: "done" };
   } catch (error) {

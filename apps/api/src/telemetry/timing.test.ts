@@ -20,7 +20,7 @@ describe("startLessonTiming", () => {
     const events = await drain(
       recorder(log).observe(emit(planStarted, plan, visual(0), { type: "done" })),
     );
-    expect(events.map((e) => e.type)).toEqual(["plan_started", "plan", "step_visual", "done"]);
+    expect(events.map((e) => e.type)).toEqual(["plan_started", "plan", "board_item", "done"]);
   });
 
   it("writes exactly one log line, valid against the schema", async () => {

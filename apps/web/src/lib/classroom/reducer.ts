@@ -1,5 +1,5 @@
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
 import type { ClassroomAction } from "./reducer.actions";
+import { reduceBoardItem, reduceBoardItemFailed } from "./reducer.board";
 import { chatWith } from "./reducer.chat";
 import { reducePlan, reducePlanStep } from "./reducer.plan";
 import type { ClassroomState } from "./types";
@@ -55,32 +55,15 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
     case "plan":
       return reducePlan(state, action.plan);
 
-    case "step_visual": {
-      if (action.stepIndex === ANSWER_VISUAL_INDEX) {
-        // This visual belongs to the answer
-        if (state.answer) {
-          return {
-            ...state,
-            answer: { ...state.answer, visual: action.visual },
-          };
-        }
-        return state;
-      }
+    case "board_item":
+      return reduceBoardItem(state, action.item);
 
-      // This visual belongs to a lesson step. It may well arrive before the step does —
-      // step 0's picture is drawn while the planner is still writing — so it is kept
-      // either way and the board picks it up once there is a step to show it on.
-      return {
-        ...state,
-        visuals: {
-          ...state.visuals,
-          [action.stepIndex]: action.visual,
-        },
-      };
-    }
+    case "board_item_failed":
+      return reduceBoardItemFailed(state, action.visualId, action.stepIndex, action.origin);
 
     case "answer": {
-      const visual = action.hasVisual ? { state: "pending" as const } : null;
+      // No id yet: the server mints one when it starts drawing, and says so in `board_item*`.
+      const visual = action.hasVisual ? { state: "pending" as const, visualId: null } : null;
       return {
         ...state,
         answer: {

@@ -119,6 +119,9 @@ export function makeDeps(
     plannerLineMaxBytes: 8_000,
     // Long enough that no test hedges by accident, and tests about the hedge set it low.
     step0HedgeMs: 60_000,
+    // Off by default, matching the shipped default: the exact-sequence assertions throughout
+    // this suite describe the wire as it is actually served, not as a flag could make it.
+    eventsLegacy: false,
     warnings,
     // Kept whole, not just the message: the lesson timing record is an info line and the
     // tests assert its fields.

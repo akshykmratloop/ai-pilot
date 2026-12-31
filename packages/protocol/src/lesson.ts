@@ -39,6 +39,15 @@ export type AskQuestionRequest = z.infer<typeof AskQuestionRequestSchema>;
 
 export const RepairVisualRequestSchema = z.object({
   errorMessage: boundedText(1, 500),
+  /** Which picture to redraw. The server reuses it, so a repair IS the same picture. */
+  visualId: z.uuid(),
+  /**
+   * Narrower than `VisualOriginSchema` on purpose: only `plan` and `talk` have a producer
+   * today. Accepting `sketch` or `drill` here would let a request the server cannot serve fall
+   * through to `plan.steps[stepIndex]` and be echoed back as if it had been honoured. Each
+   * origin widens this enum when its producer ships.
+   */
+  origin: z.enum(["plan", "talk"]),
 });
 export type RepairVisualRequest = z.infer<typeof RepairVisualRequestSchema>;
 

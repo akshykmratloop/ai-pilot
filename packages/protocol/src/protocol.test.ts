@@ -76,33 +76,54 @@ describe("AskQuestionRequestSchema", () => {
 });
 
 describe("RepairVisualRequestSchema", () => {
+  // A repair must name the picture it redraws, so every case below carries an identity.
+  const named = (errorMessage: string) => ({
+    errorMessage,
+    visualId: "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21",
+    origin: "plan" as const,
+  });
+
   it("accepts sanitized error messages from 1 to 500 chars", () => {
-    const ok = RepairVisualRequestSchema.parse({
-      errorMessage: "ReferenceError: x is not defined",
-    });
+    const ok = RepairVisualRequestSchema.parse(named("ReferenceError: x is not defined"));
     expect(ok.errorMessage).toBe("ReferenceError: x is not defined");
-    expect(RepairVisualRequestSchema.safeParse({ errorMessage: "" }).success).toBe(false);
-    expect(RepairVisualRequestSchema.safeParse({ errorMessage: "x" }).success).toBe(true);
+    expect(RepairVisualRequestSchema.safeParse(named("")).success).toBe(false);
+    expect(RepairVisualRequestSchema.safeParse(named("x")).success).toBe(true);
     const max500 = "x".repeat(500);
-    expect(RepairVisualRequestSchema.safeParse({ errorMessage: max500 }).success).toBe(true);
+    expect(RepairVisualRequestSchema.safeParse(named(max500)).success).toBe(true);
     const max501 = "x".repeat(501);
-    expect(RepairVisualRequestSchema.safeParse({ errorMessage: max501 }).success).toBe(false);
+    expect(RepairVisualRequestSchema.safeParse(named(max501)).success).toBe(false);
+  });
+
+  // The identity is required, not optional: a repair that cannot say which picture it means
+  // is the state this task exists to end, so it is rejected rather than guessed at.
+  it("requires a well-formed visualId and a servable origin", () => {
+    expect(
+      RepairVisualRequestSchema.safeParse({ errorMessage: "Error", origin: "plan" }).success,
+    ).toBe(false);
+    expect(
+      RepairVisualRequestSchema.safeParse({ ...named("Error"), visualId: "not-a-uuid" }).success,
+    ).toBe(false);
+    expect(RepairVisualRequestSchema.safeParse({ ...named("Error"), origin: "talk" }).success).toBe(
+      true,
+    );
+    // A real origin elsewhere in the catalog, but one no producer can serve in 1.3b.
+    expect(
+      RepairVisualRequestSchema.safeParse({ ...named("Error"), origin: "sketch" }).success,
+    ).toBe(false);
   });
 
   // A browser error message is the one field an attacker controls most directly, and it
   // routinely contains real angle brackets ("Unexpected token '<'"). It is kept verbatim
   // and neutralised at the prompt boundary instead, where it cannot destroy the message.
   it("trims and cleans error messages without eating their brackets", () => {
-    const parsed = RepairVisualRequestSchema.parse({
-      errorMessage: "  <script>alert(1)</script>Error happened ",
-    });
-    expect(parsed.errorMessage).toBe("<script>alert(1)</script>Error happened");
-    expect(
-      RepairVisualRequestSchema.parse({ errorMessage: "Unexpected token '<'" }).errorMessage,
-    ).toBe("Unexpected token '<'");
-    expect(RepairVisualRequestSchema.parse({ errorMessage: "a\u0000b\u200Bc" }).errorMessage).toBe(
-      "abc",
+    const parsed = RepairVisualRequestSchema.parse(
+      named("  <script>alert(1)</script>Error happened "),
     );
+    expect(parsed.errorMessage).toBe("<script>alert(1)</script>Error happened");
+    expect(RepairVisualRequestSchema.parse(named("Unexpected token '<'")).errorMessage).toBe(
+      "Unexpected token '<'",
+    );
+    expect(RepairVisualRequestSchema.parse(named("a\u0000b\u200Bc")).errorMessage).toBe("abc");
   });
 });
 

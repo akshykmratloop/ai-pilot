@@ -1,4 +1,4 @@
-import type { Level, LessonStep, StepVisual } from "@aipilot/protocol";
+import type { BoardItem, Level, LessonStep } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { VISUAL_SYSTEM, repairPrompt, runtimeErrorPrompt, visualPrompt } from "./prompts/visual";
 import { extractHtml, lintVisual } from "./visualLint";
@@ -25,28 +25,38 @@ async function generate(llm: LlmProvider, prompt: string, signal?: AbortSignal):
   return extractHtml(raw);
 }
 
+/**
+ * Who a picture is, carried as one value because the three parts are only meaningful together.
+ *
+ * This replaced a bare `stepIndex` parameter rather than being added beside it: an index alone
+ * could not say WHICH picture, which is why a repair had to invent a step and nothing could be
+ * persisted. The caller mints `visualId` before this function is reached, so a picture that
+ * fails is still nameable.
+ */
+export type VisualIdentity = Pick<BoardItem, "visualId" | "stepIndex" | "origin">;
+
 /** Generates one step's picture; one automatic repair attempt when static lint finds problems. */
 export async function generateVisual(
   llm: LlmProvider,
   topic: string,
   level: Level,
   step: LessonStep,
-  stepIndex: number,
+  identity: VisualIdentity,
   signal?: AbortSignal,
   runtimeError?: string,
   /** A repair is a second full visual call: the timing record needs it per step, not inferred. */
   onRepair?: (stepIndex: number) => void,
-): Promise<StepVisual> {
+): Promise<BoardItem> {
   const prompt = runtimeError
     ? runtimeErrorPrompt(topic, level, step, runtimeError)
     : visualPrompt(topic, level, step);
   let html = await generate(llm, prompt, signal);
   let problems = lintVisual(html);
   if (problems.length > 0) {
-    onRepair?.(stepIndex);
+    onRepair?.(identity.stepIndex);
     html = await generate(llm, repairPrompt(prompt, html, problems), signal);
     problems = lintVisual(html);
   }
   if (problems.length > 0) throw new VisualRejectedError(problems);
-  return { stepIndex, kind: step.visualKind, html };
+  return { ...identity, body: { format: "html", kind: step.visualKind, html } };
 }

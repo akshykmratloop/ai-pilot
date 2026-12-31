@@ -1,5 +1,11 @@
-import type { ErrorCode, LessonPlan, LessonStep, Level } from "@aipilot/protocol";
-import type { VisualSlot } from "./types";
+import type {
+  BoardItem,
+  ErrorCode,
+  LessonPlan,
+  LessonStep,
+  Level,
+  VisualOrigin,
+} from "@aipilot/protocol";
 
 // Action types
 export interface StreamStartedAction {
@@ -28,10 +34,25 @@ export interface PlanAction {
   plan: LessonPlan;
 }
 
-export interface StepVisualAction {
-  type: "step_visual";
+/** A picture with a name of its own. The item says where it belongs; the reducer never guesses. */
+export interface BoardItemAction {
+  type: "board_item";
+  item: BoardItem;
+}
+
+/**
+ * Generation failed for a picture that already has an id.
+ *
+ * `origin` is carried here although the success action reads it off the item, because a failure
+ * HAS no item: without it a failed answer-picture is indistinguishable from a failure of the
+ * step it sits after, and would be filed onto that step — blanking the good picture there.
+ */
+export interface BoardItemFailedAction {
+  type: "board_item_failed";
+  visualId: string;
   stepIndex: number;
-  visual: VisualSlot;
+  origin: VisualOrigin;
+  reason: string;
 }
 
 export interface AnswerAction {
@@ -99,7 +120,8 @@ export type ClassroomAction =
   | PlanStartedAction
   | PlanStepAction
   | PlanAction
-  | StepVisualAction
+  | BoardItemAction
+  | BoardItemFailedAction
   | AnswerAction
   | DoneAction
   | ErrorAction
@@ -125,10 +147,18 @@ export const actions = {
   }),
   planStep: (step: LessonStep): PlanStepAction => ({ type: "plan_step", step }),
   plan: (plan: LessonPlan): PlanAction => ({ type: "plan", plan }),
-  stepVisual: (stepIndex: number, visual: VisualSlot): StepVisualAction => ({
-    type: "step_visual",
+  boardItem: (item: BoardItem): BoardItemAction => ({ type: "board_item", item }),
+  boardItemFailed: (
+    visualId: string,
+    stepIndex: number,
+    origin: VisualOrigin,
+    reason: string,
+  ): BoardItemFailedAction => ({
+    type: "board_item_failed",
+    visualId,
     stepIndex,
-    visual,
+    origin,
+    reason,
   }),
   answer: (
     narration: string,

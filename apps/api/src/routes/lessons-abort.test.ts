@@ -87,6 +87,7 @@ describe("client disconnect", () => {
       visualConcurrency: 2,
       plannerLineMaxBytes: 8_000,
       step0HedgeMs: 60_000,
+      eventsLegacy: false,
     });
     closeApp = () => app.close();
     await app.listen({ port: 0, host: "127.0.0.1" });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NetworkError } from "@/lib/api/errors";
 import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
 import { useStt, useTts } from "@/lib/voice";
+import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { ClassroomScreen } from "./ClassroomScreen";
 import { LESSON, makeStt, makeTts } from "./usePlayer.testkit";
 
@@ -73,7 +74,13 @@ describe("ClassroomScreen", () => {
   it("opens the class, shows the first step and reads its narration", async () => {
     streamOf(
       { type: "plan", plan: LESSON },
-      { type: "step_visual_failed", stepIndex: 0, reason: "generation failed" },
+      {
+        type: "board_item_failed",
+        visualId: VISUAL_IDS[0],
+        stepIndex: 0,
+        origin: "plan",
+        reason: "generation failed",
+      },
     );
     render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
 
@@ -141,12 +148,12 @@ describe("ClassroomScreen", () => {
    * which is exactly how this surfaced on CI and told us nothing useful.
    */
   it("asks the API to redraw a picture that crashed in the browser", async () => {
-    const visual = { stepIndex: 0, kind: "svg" as const, html: "<svg></svg>" };
+    const item = boardItem({ stepIndex: 0 });
     vi.mocked(streamLessonEvents).mockImplementation(({ path }) =>
       (async function* (): AsyncGenerator<LessonEvent> {
         if (path === "/v1/lessons") {
           yield { type: "plan", plan: LESSON };
-          yield { type: "step_visual", visual };
+          yield { type: "board_item", item };
         }
         yield { type: "done" };
       })(),
@@ -160,7 +167,13 @@ describe("ClassroomScreen", () => {
         expect(streamLessonEvents).toHaveBeenCalledWith(
           expect.objectContaining({
             path: `/v1/lessons/${LESSON.lessonId}/steps/0/repair`,
-            body: { errorMessage: "ReferenceError: boom" },
+            // `visualId` is what the server resolves the picture by; the index in the path is
+            // the old address, kept until task 1.9 reshapes the route.
+            body: {
+              errorMessage: "ReferenceError: boom",
+              visualId: item.visualId,
+              origin: "plan",
+            },
           }),
         ),
       /**

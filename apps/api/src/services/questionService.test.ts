@@ -49,8 +49,10 @@ describe("answerQuestionEvents", () => {
     const events = await collect(answerQuestionEvents(deps, id, ask(), noAbort()));
     expect(events[0]).toMatchObject({ type: "answer", insertAfterStep: 1, hasVisual: true });
     expect(events[1]).toMatchObject({
-      type: "step_visual",
-      visual: { stepIndex: ANSWER_VISUAL_INDEX, html: GOOD_SVG },
+      type: "board_item",
+      // `origin` is what marks this as an answer's picture now; the reserved index rides along
+      // for one release so the legacy twin and the client's repair URL still line up.
+      item: { stepIndex: ANSWER_VISUAL_INDEX, origin: "talk", body: { html: GOOD_SVG } },
     });
     expect(events[2]).toEqual({ type: "done" });
   });

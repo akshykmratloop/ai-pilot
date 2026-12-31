@@ -36,13 +36,20 @@ function finishedPhase(phase: ClassroomPhase): ClassroomPhase {
   return phase === "answering" ? "answering" : "finished";
 }
 
-/** Keeps every picture the plan still has a step for, and opens a pending slot for the rest. */
+/**
+ * Keeps every picture the plan still has a step for, and opens a pending slot for the rest.
+ *
+ * A slot opened here carries no `visualId`: the plan is known before the visual model has been
+ * asked for anything, so there is no picture to name yet. The id arrives with `board_item*`.
+ */
 function visualsFor(
   steps: readonly LessonStep[],
   kept: Readonly<Record<number, VisualSlot>>,
 ): Record<number, VisualSlot> {
   const visuals: Record<number, VisualSlot> = {};
-  for (const step of steps) visuals[step.index] = kept[step.index] ?? { state: "pending" };
+  for (const step of steps) {
+    visuals[step.index] = kept[step.index] ?? { state: "pending", visualId: null };
+  }
   return visuals;
 }
 
@@ -54,7 +61,10 @@ export function reducePlanStep(state: ClassroomState, step: LessonStep): Classro
   return {
     ...state,
     lesson,
-    visuals: { ...state.visuals, [step.index]: state.visuals[step.index] ?? { state: "pending" } },
+    visuals: {
+      ...state.visuals,
+      [step.index]: state.visuals[step.index] ?? { state: "pending", visualId: null },
+    },
     phase: teachingPhase(state.phase),
     ...advanceFor(state, steps),
   };

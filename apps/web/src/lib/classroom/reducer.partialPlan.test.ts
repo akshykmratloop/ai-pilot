@@ -1,5 +1,6 @@
 import type { LessonPlan, LessonStep } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
+import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { actions, classroomReducer, initialClassroomState } from "./reducer";
 
 /** The opener sends step 0 before the planner has written a title or any later step. */
@@ -22,10 +23,7 @@ const PLAN: LessonPlan = {
   steps: STEPS,
 };
 
-const READY = {
-  state: "ready" as const,
-  visual: { stepIndex: 0, kind: "svg" as const, html: "<svg></svg>" },
-};
+const READY = { state: "ready" as const, item: boardItem({ stepIndex: 0 }) };
 
 const opened = () => classroomReducer(initialClassroomState(), actions.planStep(FIRST));
 
@@ -35,20 +33,20 @@ describe("classroomReducer - a lesson that arrives one step at a time", () => {
     expect(state.phase).toBe("teaching");
     expect(state.lesson).toEqual({ title: null, steps: [FIRST] });
     expect(state.planComplete).toBe(false);
-    expect(state.visuals[0]).toEqual({ state: "pending" });
+    expect(state.visuals[0]).toEqual({ state: "pending", visualId: null });
   });
 
   it("keeps a picture that arrives before the plan", () => {
-    const state = classroomReducer(initialClassroomState(), actions.stepVisual(0, READY));
+    const state = classroomReducer(initialClassroomState(), actions.boardItem(READY.item));
     expect(state.visuals[0]).toEqual(READY);
   });
 
   it("keeps a failed picture that arrives before the plan", () => {
     const state = classroomReducer(
       initialClassroomState(),
-      actions.stepVisual(0, { state: "failed" }),
+      actions.boardItemFailed(VISUAL_IDS[0], 0, "plan", "generation failed"),
     );
-    expect(state.visuals[0]).toEqual({ state: "failed" });
+    expect(state.visuals[0]).toEqual({ state: "failed", visualId: VISUAL_IDS[0] });
   });
 
   it("never rewrites a step it already knows", () => {
@@ -62,7 +60,7 @@ describe("classroomReducer - a lesson that arrives one step at a time", () => {
   it("the plan does not reset a stored picture, the current step, or the chat", () => {
     let state = classroomReducer(opened(), actions.planStep(SECOND));
     state = classroomReducer(state, actions.goto(1));
-    state = classroomReducer(state, actions.stepVisual(0, READY));
+    state = classroomReducer(state, actions.boardItem(READY.item));
     state = classroomReducer(state, actions.studentAsked("Why is it green?"));
 
     state = classroomReducer(state, actions.plan(PLAN));
@@ -70,7 +68,7 @@ describe("classroomReducer - a lesson that arrives one step at a time", () => {
     expect(state.lesson?.title).toBe(PLAN.title);
     expect(state.currentStep).toBe(1);
     expect(state.visuals[0]).toEqual(READY);
-    expect(state.visuals[1]).toEqual({ state: "pending" });
+    expect(state.visuals[1]).toEqual({ state: "pending", visualId: null });
     expect(state.chat).toHaveLength(1);
   });
 

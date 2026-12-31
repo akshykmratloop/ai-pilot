@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   ANSWER_VISUAL_INDEX,
   type AskQuestionRequest,
@@ -6,6 +7,7 @@ import {
   type LessonStep,
 } from "@aipilot/protocol";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
 import { moderateText } from "./teacher/moderation";
 import { replyToQuestion } from "./teacher/tutorReply";
@@ -71,7 +73,10 @@ export async function* answerQuestionEvents(
         visualBrief: newVisual.brief,
         visualKind: newVisual.kind,
       };
-      yield await answerVisualEvent(deps, plan.topic, level, step, work.signal);
+      yield* withLegacy(
+        await answerVisualEvent(deps, plan.topic, level, step, work.signal),
+        deps.eventsLegacy,
+      );
     }
     yield { type: "done" };
   } catch (error) {
@@ -91,15 +96,22 @@ async function answerVisualEvent(
   step: LessonStep,
   signal: AbortSignal,
 ): Promise<LessonEvent> {
+  /**
+   * `origin: "talk"` is what now marks this as an answer's picture. `stepIndex` keeps the
+   * reserved index for one release so the legacy twin and the client's existing repair URL
+   * still line up; 1.9 moves it to the step the answer sits after, and nothing branching on
+   * `origin` has to change when it does.
+   */
+  const identity = {
+    visualId: randomUUID(),
+    stepIndex: ANSWER_VISUAL_INDEX,
+    origin: "talk" as const,
+  };
   try {
-    const visual = await generateVisual(deps.llm, topic, level, step, ANSWER_VISUAL_INDEX, signal);
-    return { type: "step_visual", visual };
+    const item = await generateVisual(deps.llm, topic, level, step, identity, signal);
+    return { type: "board_item", item };
   } catch (error) {
-    deps.log.warn({ err: error }, "answer visual failed");
-    return {
-      type: "step_visual_failed",
-      stepIndex: ANSWER_VISUAL_INDEX,
-      reason: "Could not draw this picture",
-    };
+    deps.log.warn({ err: error, visualId: identity.visualId }, "answer visual failed");
+    return { type: "board_item_failed", ...identity, reason: "Could not draw this picture" };
   }
 }

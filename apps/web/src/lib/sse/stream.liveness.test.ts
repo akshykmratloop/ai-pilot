@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VISUAL_IDS } from "@/test/board.testkit";
 import { NetworkError, StreamProtocolError } from "../api/errors";
 import { streamLessonEvents, type LessonEvent } from "./stream";
 
@@ -40,7 +41,13 @@ describe("streamLessonEvents - liveness", () => {
   // The measured failure: the classroom sat on a shimmering skeleton with no error and
   // nothing to retry, because the generator returned quietly when the body closed early.
   it("reports a stream that ends without done", async () => {
-    const body = frame({ type: "step_visual_failed", stepIndex: 0, reason: "nope" });
+    const body = frame({
+      type: "board_item_failed",
+      visualId: VISUAL_IDS[0],
+      stepIndex: 0,
+      origin: "plan",
+      reason: "nope",
+    });
     await expect(collect(sseResponse(body))).rejects.toThrow(StreamProtocolError);
   });
 

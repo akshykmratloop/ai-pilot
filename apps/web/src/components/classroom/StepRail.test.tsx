@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualSlot } from "@/lib/classroom/types";
+import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { StepRail } from "./StepRail";
 
 /** Same approach as `BlackboardStage.test.tsx`: the real Skeleton needs a registered bone. */
@@ -21,10 +22,14 @@ describe("StepRail", () => {
     { index: 2, title: "Example" },
   ];
 
+  /**
+   * Keyed by step index, and the items agree with the key. The rail joins `steps[].index`
+   * against this record, so a picture filed under the wrong index shows its dot on the wrong row.
+   */
   const visuals: Record<number, VisualSlot> = {
-    0: { state: "ready", visual: { html: "", kind: "canvas", stepIndex: 0 } },
-    1: { state: "pending" },
-    2: { state: "failed" },
+    0: { state: "ready", item: boardItem({ stepIndex: 0, kind: "canvas" }) },
+    1: { state: "pending", visualId: VISUAL_IDS[1] },
+    2: { state: "failed", visualId: VISUAL_IDS[2] },
   };
 
   /**

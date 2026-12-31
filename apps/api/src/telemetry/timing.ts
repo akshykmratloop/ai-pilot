@@ -173,10 +173,18 @@ export function startLessonTiming(
     } else if (event.type === "plan") {
       msToPlan = at;
       plannedSteps = event.plan.steps.length;
-    } else if (event.type === "step_visual") {
+      /**
+       * Records `board_item*` ONLY, never the legacy twin.
+       *
+       * Under `EVENTS_LEGACY=on` every picture crosses this recorder twice. Listening to both
+       * names would push a duplicate row per step and could seat `msToFirstVisual` on the
+       * compatibility copy — a measurement artefact produced by a compatibility flag, which is
+       * the worst kind, because the flag is meant to be invisible.
+       */
+    } else if (event.type === "board_item") {
       msToFirstVisual ??= at;
-      stepAt(event.visual.stepIndex, at, false);
-    } else if (event.type === "step_visual_failed") {
+      stepAt(event.item.stepIndex, at, false);
+    } else if (event.type === "board_item_failed") {
       stepAt(event.stepIndex, at, true);
     } else if (event.type === "error") {
       outcome = "error";

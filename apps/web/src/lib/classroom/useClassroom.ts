@@ -15,6 +15,12 @@ type StreamRef = MutableRefObject<AbortController | null>;
 const INVALID_TOPIC_MESSAGE = "That doesn't look like a topic I can teach. Try different words.";
 const INVALID_QUESTION_MESSAGE = "I couldn't read that question. Try asking it another way.";
 
+/** Makes the switch below exhaustive at COMPILE time: a `default: return null` is what let
+ *  `board_item` — and any future variant — be dropped without a word. */
+function assertNever(event: never): never {
+  throw new Error(`Unhandled lesson event: ${JSON.stringify(event)}`);
+}
+
 function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction | null {
   switch (event.type) {
     case "plan_started":
@@ -27,18 +33,23 @@ function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction 
       // content arrived", which it used to mean and which is now `first-step-received`.
       mark("plan-received", LESSON_SCOPE);
       return actions.plan(event.plan);
-    case "step_visual":
-      return actions.stepVisual(event.visual.stepIndex, { state: "ready", visual: event.visual });
-    case "step_visual_failed":
-      return actions.stepVisual(event.stepIndex, { state: "failed" });
+    case "board_item":
+      return actions.boardItem(event.item);
+    case "board_item_failed":
+      return actions.boardItemFailed(event.visualId, event.stepIndex, event.origin, event.reason);
     case "answer":
       return actions.answer(event.narration, event.caption, event.insertAfterStep, event.hasVisual);
     case "done":
       return actions.done();
     case "error":
       return actions.error(event.code, event.message);
-    default:
+    // Ignored on purpose, and listed rather than left to a default: the server still emits the
+    // unnamed pair beside the named one, and a picture it cannot name cannot be repaired.
+    case "step_visual":
+    case "step_visual_failed":
       return null;
+    default:
+      return assertNever(event);
   }
 }
 

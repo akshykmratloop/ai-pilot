@@ -99,7 +99,7 @@ export function BlackboardStage({
 
       {isReady && (
         <Blackboard
-          visual={slot.visual}
+          visual={slot.item}
           paused={paused}
           onRuntimeError={onRuntimeError}
           onReady={onVisualReady}

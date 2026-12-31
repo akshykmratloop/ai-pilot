@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
+import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { classroomReducer, initialClassroomState, actions } from "./reducer";
 
 const mockPlan = {
@@ -43,64 +43,83 @@ describe("classroomReducer - state management", () => {
     expect(state.planComplete).toBe(true);
     expect(state.currentStep).toBe(0);
     expect(Object.keys(state.visuals)).toHaveLength(2);
-    expect(state.visuals[0]).toEqual({ state: "pending" });
-    expect(state.visuals[1]).toEqual({ state: "pending" });
+    expect(state.visuals[0]).toEqual({ state: "pending", visualId: null });
+    expect(state.visuals[1]).toEqual({ state: "pending", visualId: null });
   });
 
-  it("sets step_visual for lesson steps", () => {
+  it("files a board_item under the step its item names", () => {
+    let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
+    const item = boardItem({ stepIndex: 0 });
+    state = classroomReducer(state, actions.boardItem(item));
+    expect(state.visuals[0]).toEqual({ state: "ready", item });
+  });
+
+  /**
+   * A first draw must NOT be marked repaired: `useVisualRepair` refuses a repaired slot, so a
+   * wrong mark here means the one automatic redraw is spent before the picture ever crashes.
+   */
+  it("marks a board_item repaired only when it redraws an id already on the board", () => {
+    const first = boardItem({ stepIndex: 0, html: "<svg id='v1'></svg>" });
+    let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
+    state = classroomReducer(state, actions.boardItem(first));
+    expect(state.visuals[0]).toEqual({ state: "ready", item: first });
+
+    const redraw = { ...first, body: { ...first.body, html: "<svg id='v2'></svg>" } };
+    state = classroomReducer(state, actions.boardItem(redraw));
+    expect(state.visuals[0]).toEqual({ state: "ready", item: redraw, repaired: true });
+  });
+
+  it("files a board_item_failed under the step it names, with the id that failed", () => {
     let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
     state = classroomReducer(
       state,
-      actions.stepVisual(0, {
-        state: "ready",
-        visual: {
-          stepIndex: 0,
-          kind: "svg",
-          html: "<svg></svg>",
-        },
-      }),
+      actions.boardItemFailed(VISUAL_IDS[0], 0, "plan", "generation failed"),
     );
-    const visual = state.visuals[0];
-    if (visual && "state" in visual) {
-      expect(visual.state).toBe("ready");
-    } else {
-      expect.fail("Visual should be set");
-    }
+    expect(state.visuals[0]).toEqual({ state: "failed", visualId: VISUAL_IDS[0] });
   });
 
-  it("sets step_visual_failed for lesson steps", () => {
-    let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
-    state = classroomReducer(state, actions.stepVisual(0, { state: "failed" }));
-    const visual = state.visuals[0];
-    if (visual && "state" in visual) {
-      expect(visual.state).toBe("failed");
-    } else {
-      expect.fail("Visual should be set");
-    }
-  });
-
-  it("sets answer.visual for ANSWER_VISUAL_INDEX", () => {
+  it("routes a talk-origin board_item to the answer", () => {
     let state = classroomReducer(
       initialClassroomState(),
       actions.answer("That is good", "Answer", null, true),
     );
 
+    const item = boardItem({ visualId: VISUAL_IDS[1], stepIndex: 1, origin: "talk" });
+    state = classroomReducer(state, actions.boardItem(item));
+
+    expect(state.answer?.visual).toEqual({ state: "ready", item });
+    // Routed by origin alone: step 1 exists in other tests and must not be written here.
+    expect(state.visuals[1]).toBeUndefined();
+  });
+
+  /**
+   * The bug this whole change exists to prevent. An answer's picture carries the index of the
+   * step it sits after, so a failure routed by index would land on that step and blank the
+   * good picture already drawn there — while the answer sat on a spinner forever.
+   */
+  it("routes a talk-origin failure to the answer and leaves that step's picture alone", () => {
+    const stepItem = boardItem({ stepIndex: 1, html: "<svg id='step-1'></svg>" });
+    let state = classroomReducer(initialClassroomState(), actions.plan(mockPlan));
+    state = classroomReducer(state, actions.boardItem(stepItem));
+    state = classroomReducer(state, actions.answer("Because of light", "Answer", 1, true));
+
     state = classroomReducer(
       state,
-      actions.stepVisual(ANSWER_VISUAL_INDEX, {
-        state: "ready",
-        visual: {
-          stepIndex: ANSWER_VISUAL_INDEX,
-          kind: "svg",
-          html: "<svg></svg>",
-        },
-      }),
+      actions.boardItemFailed(VISUAL_IDS[1], 1, "talk", "generation failed"),
     );
 
-    expect(state.answer).not.toBeNull();
-    if (state.answer) {
-      expect(state.answer.visual?.state).toBe("ready");
-    }
+    expect(state.answer?.visual).toEqual({ state: "failed", visualId: VISUAL_IDS[1] });
+    expect(state.visuals[1]).toEqual({ state: "ready", item: stepItem });
+  });
+
+  /** No answer on the floor means nowhere to put it: dropped, never filed onto a step. */
+  it("drops a talk-origin picture that arrives with no answer", () => {
+    const state = classroomReducer(
+      initialClassroomState(),
+      actions.boardItem(boardItem({ stepIndex: 1, origin: "talk" })),
+    );
+    expect(state.answer).toBeNull();
+    expect(state.visuals).toEqual({});
   });
 
   it("transitions to answering on answer action", () => {

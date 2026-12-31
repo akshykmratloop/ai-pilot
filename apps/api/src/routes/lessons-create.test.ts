@@ -77,7 +77,7 @@ describe("POST /v1/lessons stream", () => {
     // `plan` is preceded by one `plan_step` per step now, so it is found rather than indexed.
     expect(types.indexOf("plan_step")).toBeLessThan(types.indexOf("plan"));
     expect(types.at(-1)).toBe("done");
-    expect(types.filter((type) => type === "step_visual")).toHaveLength(3);
+    expect(types.filter((type) => type === "board_item")).toHaveLength(3);
     expect(events[0]).toMatchObject({ type: "plan_started", topic: "Photosynthesis" });
     expect(events.find((event) => event.type === "plan")).toMatchObject({
       type: "plan",

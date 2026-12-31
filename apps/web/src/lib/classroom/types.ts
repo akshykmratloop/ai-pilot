@@ -1,10 +1,19 @@
-import type { ErrorCode, LessonStep, Level, StepVisual } from "@aipilot/protocol";
+import type { BoardItem, ErrorCode, LessonStep, Level } from "@aipilot/protocol";
 
-/** `repaired` marks a picture that was already regenerated once after a runtime crash; it is never retried. */
+/**
+ * `repaired` marks a picture that was already regenerated once after a runtime crash; it is
+ * never retried.
+ *
+ * `pending.visualId` is nullable and `failed.visualId` is not, and the asymmetry is real:
+ * `reducer.plan.ts` opens a pending slot for every step the plan brings, before anything has
+ * been asked of the visual model, so there is no id to put there yet. A failure always has
+ * one — the server mints the id before it calls the model, which is the whole point of
+ * `board_item_failed` carrying it.
+ */
 export type VisualSlot =
-  | { state: "pending" }
-  | { state: "ready"; visual: StepVisual; repaired?: boolean }
-  | { state: "failed" };
+  | { state: "pending"; visualId: string | null }
+  | { state: "ready"; item: BoardItem; repaired?: boolean }
+  | { state: "failed"; visualId: string };
 
 export type ClassroomPhase =
   | "idle" // nothing started
@@ -85,8 +94,13 @@ export interface ClassroomActions {
   resume(): void;
   /** The player calls this when the answer narration has finished: clears `answer`, returns to "teaching". */
   finishAnswer(): void;
-  /** The picture on the board crashed in the browser: redraw it once, else fall back to narration only. */
-  repairVisual(stepIndex: number, errorMessage: string): Promise<void>;
+  /**
+   * The picture on the board crashed in the browser: redraw it once, else fall back to
+   * narration only. Addressed by picture, not by step — an answer's picture carries the index
+   * of the step it sits after, so an index alone cannot say which of the two crashed. null is
+   * accepted so the board can report a crash without first proving a picture was named.
+   */
+  repairVisual(visualId: string | null, errorMessage: string): Promise<void>;
   /** Aborts streams and returns to the initial idle state. */
   reset(): void;
 }

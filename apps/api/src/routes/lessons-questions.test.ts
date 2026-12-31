@@ -106,9 +106,11 @@ describe("POST /v1/lessons/:id/questions stream", () => {
     });
     const { app: instance, lessonId } = await startLesson(deps);
     const events = parseSse((await ask(instance, lessonId, VALID)).body);
-    expect(events.map((event) => event.type)).toEqual(["answer", "step_visual", "done"]);
+    expect(events.map((event) => event.type)).toEqual(["answer", "board_item", "done"]);
     expect(events[0]).toMatchObject({ insertAfterStep: 1, hasVisual: true });
-    expect(events[1]).toMatchObject({ visual: { stepIndex: ANSWER_VISUAL_INDEX } });
+    expect(events[1]).toMatchObject({
+      item: { stepIndex: ANSWER_VISUAL_INDEX, origin: "talk" },
+    });
   });
 
   it("declines a question the moderator refuses and does not record it", async () => {

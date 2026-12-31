@@ -45,7 +45,14 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const stageSlot = answer?.visual ?? (lesson ? (visuals[currentStep] ?? null) : null);
   const stageCaption = answer?.caption ?? step?.caption ?? null;
   const lastStep = lesson ? lesson.steps.length - 1 : 0;
-  const stageIndex = answer?.visual ? ANSWER_VISUAL_INDEX : currentStep;
+  const stageItem = stageSlot?.state === "ready" ? stageSlot.item : null;
+  /**
+   * An answer's picture still MARKS under the sentinel scope, even though it no longer travels
+   * under the sentinel index. `usePlayer` opens `step:20`'s pair for it and `markQuery` pairs
+   * first-wins per scope, so marking it on the step it sits after would close THAT step's pair
+   * with a delta belonging to the answer. The scope label retires with task 1.9, not here.
+   */
+  const stageIndex = stageItem?.origin === "talk" ? ANSWER_VISUAL_INDEX : currentStep;
   // An answer's picture has nothing to write yet; a step always has at least its topic.
   const opening = answer?.visual ? null : openingFor(step?.title ?? null, state.topic || topic);
 
@@ -81,7 +88,9 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                     opening={opening}
                     caption={stageCaption}
                     paused={phase === "paused" || player.isListening}
-                    onRuntimeError={(message) => void repairVisual(stageIndex, message)}
+                    onRuntimeError={(message) =>
+                      void repairVisual(stageItem?.visualId ?? null, message)
+                    }
                     onVisualReady={() => void mark("visual-ready", stepScope(stageIndex))}
                   />
                 </div>

@@ -31,6 +31,12 @@ const AppEnvSchema = z.object({
   // Off makes the registry build no metering decorator at all, so a run with metering
   // disabled is not a run with a silent sink.
   MODEL_METRICS: z.enum(["off", "log"]).default("log"),
+  // Emits the retired `step_visual*` events alongside `board_item*` for one release, so a
+  // client built against the old names keeps working. Default off: after the switchover no
+  // consumer in this repo reads them, and emitting events nobody reads is dead weight on the
+  // wire. Retired with `legacyEvents.ts` in task 1.9. An enum, not a boolean, because this app
+  // has no boolean env flag anywhere — `MODEL_METRICS` above is the precedent.
+  EVENTS_LEGACY: z.enum(["off", "on"]).default("off"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 });
 

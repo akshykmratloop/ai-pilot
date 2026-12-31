@@ -16,7 +16,7 @@ describe("createLessonEvents", () => {
     const plan = events.find((event) => event.type === "plan");
     expect(plan).toBeDefined();
     expect(events.at(-1)?.type).toBe("done");
-    const visuals = events.filter((event) => event.type === "step_visual");
+    const visuals = events.filter((event) => event.type === "board_item");
     expect(visuals).toHaveLength(3);
     if (plan?.type === "plan") {
       expect(plan.plan.steps.map((s) => s.index)).toEqual([0, 1, 2]);
@@ -39,8 +39,8 @@ describe("createLessonEvents", () => {
     const step0 = events.find((event) => event.type === "plan_step");
     if (step0?.type === "plan_step") expect(step0.step.index).toBe(0);
 
-    const firstVisual = events.find((event) => event.type === "step_visual");
-    if (firstVisual?.type === "step_visual") expect(firstVisual.visual.stepIndex).toBe(0);
+    const firstVisual = events.find((event) => event.type === "board_item");
+    if (firstVisual?.type === "board_item") expect(firstVisual.item.stepIndex).toBe(0);
   });
 
   /**
@@ -62,7 +62,7 @@ describe("createLessonEvents", () => {
     slowPlanner.open();
     await collect(iterator);
 
-    expect(events).toEqual(["plan_started", "plan_step", "step_visual"]);
+    expect(events).toEqual(["plan_started", "plan_step", "board_item"]);
   });
 
   it("asks the opener tier for step 0 and the planner tier for the rest", async () => {
@@ -113,13 +113,13 @@ describe("createLessonEvents", () => {
     expect(deps.store.size).toBe(0);
   });
 
-  it("degrades one failing visual to step_visual_failed and keeps going", async () => {
+  it("degrades one failing visual to board_item_failed and keeps going", async () => {
     const deps = makeDeps({}, (req) =>
       req.prompt.includes("Draw thing 2") ? "<script>fetch('/x')</script>" : GOOD_SVG,
     );
     const events = await collect(createLessonEvents(deps, request, noAbort()));
-    expect(events.filter((event) => event.type === "step_visual_failed")).toHaveLength(1);
-    expect(events.filter((event) => event.type === "step_visual")).toHaveLength(2);
+    expect(events.filter((event) => event.type === "board_item_failed")).toHaveLength(1);
+    expect(events.filter((event) => event.type === "board_item")).toHaveLength(2);
     expect(events.at(-1)?.type).toBe("done");
     expect(deps.warnings).toContain("step visual failed");
   });
@@ -128,7 +128,7 @@ describe("createLessonEvents", () => {
     let calls = 0;
     const deps = makeDeps({}, () => (++calls === 1 ? "<iframe></iframe>" : GOOD_SVG));
     const events = await collect(createLessonEvents(deps, request, noAbort()));
-    expect(events.filter((event) => event.type === "step_visual")).toHaveLength(3);
+    expect(events.filter((event) => event.type === "board_item")).toHaveLength(3);
     expect(deps.llm.calls.filter((call) => call.tier === "visual")).toHaveLength(4);
   });
 

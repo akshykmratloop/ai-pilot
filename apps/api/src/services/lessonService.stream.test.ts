@@ -71,7 +71,7 @@ const indexOfStep = (events: readonly LessonEvent[], index: number): number =>
   events.findIndex((event) => event.type === "plan_step" && event.step.index === index);
 
 const indexOfVisual = (events: readonly LessonEvent[], index: number): number =>
-  events.findIndex((event) => event.type === "step_visual" && event.visual.stepIndex === index);
+  events.findIndex((event) => event.type === "board_item" && event.item.stepIndex === index);
 
 describe("createLessonEvents with a streaming planner", () => {
   /**
@@ -93,7 +93,7 @@ describe("createLessonEvents with a streaming planner", () => {
       const next = await iterator.next();
       if (next.done === true) break;
       events.push(next.value);
-      if (next.value.type === "step_visual" && next.value.visual.stepIndex === 1) release.open();
+      if (next.value.type === "board_item" && next.value.item.stepIndex === 1) release.open();
     }
 
     expect(indexOfVisual(events, 1)).toBeGreaterThan(-1);
@@ -115,7 +115,7 @@ describe("createLessonEvents with a streaming planner", () => {
       const next = await iterator.next();
       if (next.done === true) break;
       events.push(next.value);
-      if (next.value.type === "step_visual" && next.value.visual.stepIndex === 1) release.open();
+      if (next.value.type === "board_item" && next.value.item.stepIndex === 1) release.open();
     }
 
     const types = events.map((event) => event.type);
@@ -135,7 +135,7 @@ describe("createLessonEvents with a streaming planner", () => {
     for (;;) {
       const next = await iterator.next();
       if (next.done === true) break;
-      if (next.value.type === "step_visual" && next.value.visual.stepIndex === 1) {
+      if (next.value.type === "board_item" && next.value.item.stepIndex === 1) {
         controller.abort();
       }
     }
@@ -152,7 +152,7 @@ describe("createLessonEvents with a streaming planner", () => {
     expect(plan?.type === "plan" && plan.plan.reduced).toBe(true);
     expect(events.at(-1)?.type).toBe("done");
     // The reduced plan's own steps are drawn too, so the board is never left empty.
-    expect(events.filter((event) => event.type === "step_visual").length).toBeGreaterThan(1);
+    expect(events.filter((event) => event.type === "board_item").length).toBeGreaterThan(1);
   });
 
   it("keeps the steps that did arrive when the planner dies mid-plan", async () => {

@@ -1,8 +1,16 @@
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
+import { ANSWER_VISUAL_INDEX, type RepairVisualRequest } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { GOOD_SVG, collect, makeDeps, noAbort } from "../test/fixtures";
 import { createLessonEvents } from "./lessonService";
 import { repairVisualEvents } from "./repairService";
+
+const VISUAL_ID = "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21";
+
+/** The client always names the picture it wants redrawn; `origin` says what kind it is. */
+const repairOf = (
+  errorMessage: string,
+  origin: RepairVisualRequest["origin"] = "plan",
+): RepairVisualRequest => ({ errorMessage, visualId: VISUAL_ID, origin });
 
 async function startLesson(deps: ReturnType<typeof makeDeps>): Promise<string> {
   const events = await collect(
@@ -18,11 +26,25 @@ describe("repairVisualEvents", () => {
     const deps = makeDeps();
     const id = await startLesson(deps);
     const events = await collect(
-      repairVisualEvents(deps, id, 0, { errorMessage: "TypeError: x is null" }, noAbort()),
+      repairVisualEvents(deps, id, 0, repairOf("TypeError: x is null"), noAbort()),
     );
 
-    expect(events.map((e) => e.type)).toEqual(["step_visual", "done"]);
-    expect(events[0]).toMatchObject({ visual: { stepIndex: 0, html: GOOD_SVG } });
+    expect(events.map((e) => e.type)).toEqual(["board_item", "done"]);
+    expect(events[0]).toMatchObject({
+      item: { stepIndex: 0, origin: "plan", body: { format: "html", html: GOOD_SVG } },
+    });
+  });
+
+  /**
+   * The id is the point of the whole task: a repair is the SAME picture redrawn, so the client
+   * can replace it in place. A freshly minted id would read as a second picture.
+   */
+  it("redraws under the id it was given rather than minting a new one", async () => {
+    const deps = makeDeps();
+    const id = await startLesson(deps);
+    const events = await collect(repairVisualEvents(deps, id, 0, repairOf("Error"), noAbort()));
+
+    expect(events[0]).toMatchObject({ item: { visualId: VISUAL_ID } });
   });
 
   it("passes runtime error message to the prompt", async () => {
@@ -35,13 +57,7 @@ describe("repairVisualEvents", () => {
     });
     const id = await startLesson(deps);
     await collect(
-      repairVisualEvents(
-        deps,
-        id,
-        0,
-        { errorMessage: "ReferenceError: x is not defined" },
-        noAbort(),
-      ),
+      repairVisualEvents(deps, id, 0, repairOf("ReferenceError: x is not defined"), noAbort()),
     );
   });
 
@@ -49,13 +65,15 @@ describe("repairVisualEvents", () => {
     const deps = makeDeps();
     const id = await startLesson(deps);
     const events = await collect(
-      repairVisualEvents(deps, id, ANSWER_VISUAL_INDEX, { errorMessage: "Error" }, noAbort()),
+      repairVisualEvents(deps, id, ANSWER_VISUAL_INDEX, repairOf("Error", "talk"), noAbort()),
     );
 
     expect(events).toEqual([
       {
-        type: "step_visual_failed",
+        type: "board_item_failed",
+        visualId: VISUAL_ID,
         stepIndex: ANSWER_VISUAL_INDEX,
+        origin: "talk",
         reason: "Could not redraw this picture",
       },
       { type: "done" },
@@ -78,11 +96,38 @@ describe("repairVisualEvents", () => {
     });
 
     const events = await collect(
-      repairVisualEvents(deps, id, ANSWER_VISUAL_INDEX, { errorMessage: "Error" }, noAbort()),
+      repairVisualEvents(deps, id, ANSWER_VISUAL_INDEX, repairOf("Error", "talk"), noAbort()),
     );
 
-    expect(events.map((e) => e.type)).toEqual(["step_visual", "done"]);
-    expect(events[0]).toMatchObject({ visual: { stepIndex: ANSWER_VISUAL_INDEX } });
+    expect(events.map((e) => e.type)).toEqual(["board_item", "done"]);
+    expect(events[0]).toMatchObject({ item: { origin: "talk", visualId: VISUAL_ID } });
+  });
+
+  /**
+   * The bug this design exists to prevent. Once an answer's picture no longer lives at a
+   * reserved index, a talk-origin repair arriving with a real step's index would have redrawn
+   * `plan.steps[index]` — replacing a step the student can still navigate back to with the
+   * answer's content. The server must branch on `origin`, never on the index.
+   */
+  it("redraws the answer, not the step it was addressed to, when the origin is talk", async () => {
+    const deps = makeDeps({
+      teacher_answer: () => ({
+        narration: "Let me draw it.",
+        caption: "A quick sketch",
+        newVisual: { brief: "A blue sky diagram", kind: "svg" },
+      }),
+    });
+    const id = await startLesson(deps);
+    deps.store.recordExchange(id, { question: "Why is the sky blue?", answer: "Scatter of light" });
+
+    const events = await collect(
+      repairVisualEvents(deps, id, 1, repairOf("Error", "talk"), noAbort()),
+    );
+
+    // Step 1 exists and would have been redrawn had the index decided; origin wins.
+    expect(events[0]).toMatchObject({ item: { origin: "talk", stepIndex: 1 } });
+    const { plan } = deps.store.get(id);
+    expect(plan.steps[1]?.narration).not.toBe("Scatter of light");
   });
 
   it("fails gracefully when visual generation fails", async () => {
@@ -90,12 +135,16 @@ describe("repairVisualEvents", () => {
       throw new Error("Generation failed");
     });
     const id = await startLesson(deps);
-    const events = await collect(
-      repairVisualEvents(deps, id, 0, { errorMessage: "Error" }, noAbort()),
-    );
+    const events = await collect(repairVisualEvents(deps, id, 0, repairOf("Error"), noAbort()));
 
     expect(events).toEqual([
-      { type: "step_visual_failed", stepIndex: 0, reason: "Could not redraw this picture" },
+      {
+        type: "board_item_failed",
+        visualId: VISUAL_ID,
+        stepIndex: 0,
+        origin: "plan",
+        reason: "Could not redraw this picture",
+      },
       { type: "done" },
     ]);
   });
@@ -112,7 +161,7 @@ describe("repairVisualEvents", () => {
     });
     const id = await startLesson(deps);
     const longError = "x".repeat(600);
-    await collect(repairVisualEvents(deps, id, 0, { errorMessage: longError }, noAbort()));
+    await collect(repairVisualEvents(deps, id, 0, repairOf(longError), noAbort()));
   });
 
   it("reports lesson_not_found for an unknown lesson", async () => {
@@ -122,7 +171,7 @@ describe("repairVisualEvents", () => {
         deps,
         "6f1c1a52-8d34-4c53-9d1c-0f6f0d2a9b99",
         0,
-        { errorMessage: "Error" },
+        repairOf("Error"),
         noAbort(),
       ),
     );

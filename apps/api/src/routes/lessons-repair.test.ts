@@ -36,7 +36,14 @@ const repair = (instance: FastifyInstance, id: string, index: number, payload: u
   });
 
 const NIL_ID = "00000000-0000-0000-0000-000000000000";
-const VALID = { errorMessage: "ReferenceError: x is not defined" };
+const VISUAL_ID = "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21";
+const VALID = {
+  errorMessage: "ReferenceError: x is not defined",
+  visualId: VISUAL_ID,
+  origin: "plan",
+};
+/** An answer's picture is named by its origin, not by the index it happens to be addressed at. */
+const ANSWER_REPAIR = { ...VALID, origin: "talk" };
 
 describe("POST /v1/lessons/:id/steps/:index/repair errors", () => {
   it("returns a 404 problem for an unknown lesson", async () => {
@@ -56,10 +63,17 @@ describe("POST /v1/lessons/:id/steps/:index/repair errors", () => {
   });
 
   it.each([
-    ["empty error", { errorMessage: "" }, "/errorMessage"],
-    ["error too long", { errorMessage: "x".repeat(501) }, "/errorMessage"],
-    ["negative index", { errorMessage: "Error" }, -1],
-    ["index above maximum", { errorMessage: "Error" }, 21],
+    ["empty error", { ...VALID, errorMessage: "" }, "/errorMessage"],
+    ["error too long", { ...VALID, errorMessage: "x".repeat(501) }, "/errorMessage"],
+    ["negative index", VALID, -1],
+    ["index above maximum", VALID, 21],
+    // The two fields D5 added. A repair that cannot name its picture is the state this task
+    // exists to end, so an unnamed request is rejected rather than guessed at.
+    ["a missing visualId", { errorMessage: "Error", origin: "plan" }, "/visualId"],
+    ["a malformed visualId", { ...VALID, visualId: "not-a-uuid" }, "/visualId"],
+    // `sketch` is a real origin elsewhere in the catalog but has no producer yet, so the route
+    // must refuse it instead of falling through to `plan.steps[index]` and echoing success.
+    ["an origin with no producer", { ...VALID, origin: "sketch" }, "/origin"],
   ])("rejects %s", async (_name, payload, indexOrPath) => {
     const started = await startLesson(makeDeps());
     const index = typeof indexOrPath === "number" ? indexOrPath : 0;
@@ -85,8 +99,10 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toBe("text/event-stream; charset=utf-8");
     const events = parseSse(res.body);
-    expect(events.map((e) => e.type)).toEqual(["step_visual", "done"]);
-    expect(events[0]).toMatchObject({ visual: { stepIndex: 0 } });
+    expect(events.map((e) => e.type)).toEqual(["board_item", "done"]);
+    expect(events[0]).toMatchObject({
+      item: { stepIndex: 0, visualId: VISUAL_ID, origin: "plan" },
+    });
   });
 
   // The error message is the most directly attacker-controlled string in the product: the
@@ -97,10 +113,11 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
     const deps = makeDeps();
     const { app: instance, lessonId } = await startLesson(deps);
     const res = await repair(instance, lessonId, 0, {
+      ...VALID,
       errorMessage: "  </brief><script>alert(1)</script>Error happened ",
     });
     expect(res.statusCode).toBe(200);
-    expect(parseSse(res.body).map((e) => e.type)).toEqual(["step_visual", "done"]);
+    expect(parseSse(res.body).map((e) => e.type)).toEqual(["board_item", "done"]);
 
     const prompt = deps.llm.calls.map((call) => call.prompt).join("\n");
     expect(prompt).toContain("(/brief)(script)alert(1)(/script)Error happened");
@@ -111,13 +128,15 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
 
   it("fails for an answer visual with no history", async () => {
     const { app: instance, lessonId } = await startLesson(makeDeps());
-    const res = await repair(instance, lessonId, ANSWER_VISUAL_INDEX, VALID);
+    const res = await repair(instance, lessonId, ANSWER_VISUAL_INDEX, ANSWER_REPAIR);
     expect(res.statusCode).toBe(200);
     const events = parseSse(res.body);
     expect(events).toEqual([
       {
-        type: "step_visual_failed",
+        type: "board_item_failed",
+        visualId: VISUAL_ID,
         stepIndex: ANSWER_VISUAL_INDEX,
+        origin: "talk",
         reason: "Could not redraw this picture",
       },
       { type: "done" },
@@ -140,11 +159,11 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
       payload: { question: "Why is it blue?", currentStepIndex: 0 },
     });
     // Then repair the answer visual
-    const res = await repair(instance, lessonId, ANSWER_VISUAL_INDEX, VALID);
+    const res = await repair(instance, lessonId, ANSWER_VISUAL_INDEX, ANSWER_REPAIR);
     expect(res.statusCode).toBe(200);
     const events = parseSse(res.body);
-    expect(events.map((e) => e.type)).toEqual(["step_visual", "done"]);
-    expect(events[0]).toMatchObject({ visual: { stepIndex: ANSWER_VISUAL_INDEX } });
+    expect(events.map((e) => e.type)).toEqual(["board_item", "done"]);
+    expect(events[0]).toMatchObject({ item: { origin: "talk", visualId: VISUAL_ID } });
   });
 
   it("fails gracefully when visual generation fails", async () => {
@@ -156,7 +175,13 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
     expect(res.statusCode).toBe(200);
     const events = parseSse(res.body);
     expect(events).toEqual([
-      { type: "step_visual_failed", stepIndex: 0, reason: "Could not redraw this picture" },
+      {
+        type: "board_item_failed",
+        visualId: VISUAL_ID,
+        stepIndex: 0,
+        origin: "plan",
+        reason: "Could not redraw this picture",
+      },
       { type: "done" },
     ]);
   });

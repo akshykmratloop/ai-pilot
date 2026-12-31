@@ -1,7 +1,8 @@
-import type { StepVisual } from "@aipilot/protocol";
+import type { BoardItem } from "@aipilot/protocol";
 import { MAX_VISUAL_HTML_CHARS } from "@aipilot/protocol";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { Blackboard } from "./Blackboard";
 import { createBridge, type Bridge, type BridgeOptions } from "./bridge";
 import { TOO_LARGE_MESSAGE } from "./prepareVisual";
@@ -19,17 +20,19 @@ function bridgeAt(index: number): { bridge: Bridge; options: BridgeOptions } {
   return { bridge: result.value as Bridge, options: call[1] };
 }
 
-const SVG_VISUAL: StepVisual = { stepIndex: 0, kind: "svg", html: "<svg><circle r='4'/></svg>" };
-const CANVAS_VISUAL: StepVisual = {
+const SVG_VISUAL: BoardItem = boardItem({ html: "<svg><circle r='4'/></svg>" });
+const CANVAS_VISUAL: BoardItem = boardItem({
+  visualId: VISUAL_IDS[1],
   stepIndex: 1,
   kind: "canvas",
   html: "<canvas></canvas><script>1</script>",
-};
-const THREE_VISUAL: StepVisual = {
+});
+const THREE_VISUAL: BoardItem = boardItem({
+  visualId: VISUAL_IDS[2],
   stepIndex: 2,
   kind: "three",
   html: "<script>new THREE.Scene()</script>",
-};
+});
 
 function getIframe(container: HTMLElement): HTMLIFrameElement | null {
   return container.querySelector("iframe");
@@ -105,6 +108,26 @@ describe("Blackboard lifecycle", () => {
     expect(mockedCreateBridge).toHaveBeenCalledTimes(2);
   });
 
+  /**
+   * A repair reuses the id with new HTML — that is what makes it the same picture. Keying the
+   * frame on the id alone would leave the crashed output mounted and nothing would look fixed.
+   */
+  it("remounts the iframe when a repair redraws the same picture", () => {
+    const { container, rerender } = render(<Blackboard visual={SVG_VISUAL} />);
+    const first = getIframe(container);
+    const repaired: BoardItem = {
+      ...SVG_VISUAL,
+      body: { ...SVG_VISUAL.body, html: "<svg><rect width='2'/></svg>" },
+    };
+
+    rerender(<Blackboard visual={repaired} />);
+
+    const second = getIframe(container);
+    expect(second).not.toBe(first);
+    expect(second?.getAttribute("srcdoc")).toContain("rect");
+    expect(mockedCreateBridge).toHaveBeenCalledTimes(2);
+  });
+
   it("disposes the bridge on unmount and when the visual becomes null", () => {
     const { rerender, unmount } = render(<Blackboard visual={SVG_VISUAL} />);
     rerender(<Blackboard visual={null} />);
@@ -142,11 +165,11 @@ describe("Blackboard lifecycle", () => {
 
   it("rejects an oversized visual without mounting an iframe and reports it once", () => {
     const onRuntimeError = vi.fn();
-    const huge: StepVisual = {
+    const huge: BoardItem = boardItem({
+      visualId: VISUAL_IDS[3],
       stepIndex: 3,
-      kind: "svg",
       html: "x".repeat(MAX_VISUAL_HTML_CHARS + 1),
-    };
+    });
     const { container, rerender, getByTestId } = render(
       <Blackboard visual={huge} onRuntimeError={onRuntimeError} />,
     );

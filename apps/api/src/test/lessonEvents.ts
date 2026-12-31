@@ -1,4 +1,4 @@
-import type { LessonEvent, LessonStep } from "@aipilot/protocol";
+import type { LessonEvent, LessonStep, VisualOrigin } from "@aipilot/protocol";
 
 /** Lesson-event fixtures for tests that drive a stream directly, without a route. */
 export const LESSON_ID = "11111111-2222-4333-8444-555555555555";
@@ -35,14 +35,28 @@ export const planStepEvent = (index: number): LessonEvent => ({
   step: eventStep(index),
 });
 
-export const visualEvent = (stepIndex: number): LessonEvent => ({
-  type: "step_visual",
-  visual: { stepIndex, kind: "svg", html: "<svg viewBox='0 0 2 2'></svg>" },
+/** A stable id per step index, so a fixture's identity is predictable without being a constant. */
+const fixtureId = (stepIndex: number): string =>
+  `00000000-0000-4000-8000-${String(stepIndex).padStart(12, "0")}`;
+
+export const visualEvent = (stepIndex: number, origin: VisualOrigin = "plan"): LessonEvent => ({
+  type: "board_item",
+  item: {
+    visualId: fixtureId(stepIndex),
+    stepIndex,
+    origin,
+    body: { format: "html", kind: "svg", html: "<svg viewBox='0 0 2 2'></svg>" },
+  },
 });
 
-export const visualFailedEvent = (stepIndex: number): LessonEvent => ({
-  type: "step_visual_failed",
+export const visualFailedEvent = (
+  stepIndex: number,
+  origin: VisualOrigin = "plan",
+): LessonEvent => ({
+  type: "board_item_failed",
+  visualId: fixtureId(stepIndex),
   stepIndex,
+  origin,
   reason: "Could not draw this step",
 });
 

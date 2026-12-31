@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { CreateLessonRequest, LessonEvent, LessonStep } from "@aipilot/protocol";
 import type { LessonDeps } from "./lessonService";
 import { generateVisual } from "./teacher/visualGenerator";
@@ -19,23 +20,32 @@ export function drawStep(
   signal: AbortSignal,
 ): VisualJob {
   return async () => {
+    /**
+     * Minted BEFORE the model is called, so a picture that fails still has a name: the failure
+     * event carries it, and 1.11 can retry that specific picture rather than guessing from an
+     * index. The step-0 hedge calls this twice and so mints two ids on purpose — the loser is
+     * aborted, and a shared id would make the two racers indistinguishable.
+     */
+    const visualId = randomUUID();
     try {
-      const visual = await generateVisual(
+      const item = await generateVisual(
         deps.llm,
         topic,
         request.level,
         step,
-        step.index,
+        { visualId, stepIndex: step.index, origin: "plan" },
         signal,
         undefined,
         deps.onRepair,
       );
-      return { type: "step_visual", visual };
+      return { type: "board_item", item };
     } catch (error) {
-      deps.log.warn({ err: error, stepIndex: step.index }, "step visual failed");
+      deps.log.warn({ err: error, stepIndex: step.index, visualId }, "step visual failed");
       return {
-        type: "step_visual_failed",
+        type: "board_item_failed",
+        visualId,
         stepIndex: step.index,
+        origin: "plan",
         reason: "Could not draw this step",
       };
     }
