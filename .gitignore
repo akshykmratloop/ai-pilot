@@ -15,6 +15,9 @@ graphify-out/
 next-env.d.ts
 apps/web/public/vendor/
 
+# Session-local scheduler lock: a pid and a session id, meaningless to anyone else
+.claude/scheduled_tasks.lock
+
 # Harness-created per-directory settings (the root .claude/ stays tracked)
 apps/**/.claude/
 packages/**/.claude/
