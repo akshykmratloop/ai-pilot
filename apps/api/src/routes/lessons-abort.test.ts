@@ -58,7 +58,7 @@ describe("client disconnect", () => {
     const app = await startApp({
       llm,
       store: new LessonStore(60_000),
-      log: { warn: () => undefined },
+      log: { warn: () => undefined, info: () => undefined },
       visualConcurrency: 2,
     });
     closeApp = () => app.close();

@@ -15,6 +15,7 @@ import { createLessonEvents, type LessonDeps } from "../services/lessonService";
 import { LessonNotFoundError } from "../services/lessonStore";
 import { answerQuestionEvents } from "../services/questionService";
 import { repairVisualEvents } from "../services/repairService";
+import { startLessonTiming } from "../telemetry/timing";
 
 const UNAVAILABLE = "The teacher is not available right now.";
 const LessonParamsSchema = z.object({ id: z.uuid() });
@@ -58,7 +59,16 @@ export function registerLessonRoutes(
     async (req, reply) => {
       if (!deps.llm.isAvailable()) return sendProblem(reply, 503, UNAVAILABLE, req.id);
       const stream = openSseStream(reply);
-      await pipeEvents(deps, stream, createLessonEvents(deps, req.body, stream.signal), req.id);
+      // Created here, not inside `observe`: a generator's body does not run until the first
+      // pull, so t0 taken in there would silently omit the gap before iteration starts.
+      const recorder = startLessonTiming(deps.log, { visualConcurrency: deps.visualConcurrency });
+      const measured: LessonDeps = {
+        ...deps,
+        llm: recorder.instrument(deps.llm),
+        onRepair: (stepIndex) => recorder.onRepair(stepIndex),
+      };
+      const events = createLessonEvents(measured, req.body, stream.signal);
+      await pipeEvents(deps, stream, recorder.observe(events, stream.signal), req.id);
     },
   );
 

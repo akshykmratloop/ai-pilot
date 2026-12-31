@@ -15,6 +15,8 @@ export interface LessonDeps {
   store: LessonStore;
   log: Logger;
   visualConcurrency: number;
+  /** Set by the timing recorder; absent when nothing is measuring this lesson. */
+  onRepair?: (stepIndex: number) => void;
 }
 
 /** Streams a whole class: plan first, then each step's picture as it finishes. */
@@ -73,6 +75,8 @@ function streamStepVisuals(
           step,
           step.index,
           signal,
+          undefined,
+          deps.onRepair,
         );
         return { type: "step_visual", visual };
       } catch (error) {

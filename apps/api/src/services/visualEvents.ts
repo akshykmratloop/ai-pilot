@@ -2,6 +2,8 @@ import type { LessonEvent } from "@aipilot/protocol";
 
 export interface Logger {
   warn(context: Record<string, unknown>, message: string): void;
+  /** The per-lesson timing record is written at info; pino and the test doubles both have it. */
+  info(context: Record<string, unknown>, message: string): void;
 }
 
 /** Runs at most `limit` tasks at once, starting them in call order. */

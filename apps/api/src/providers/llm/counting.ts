@@ -12,8 +12,9 @@ const emptyCounts = (): ModelCallCounts => ({ planner: 0, visual: 0, tutor: 0 })
  * applied by the timing recorder, which wraps the provider the registry already built —
  * and that one is `Retrying(…)`. A call retried twice therefore counts ONCE here. The
  * honest figure for billable upstream requests per tier is `counts[tier] + retries[tier]`,
- * and the lesson record carries both for exactly that reason. Do not read `counts` alone
- * as spend.
+ * and the retries are NOT in this count or in the lesson record: the bench counts
+ * "retrying model call" lines from the same stdout stream. Do not read `counts` alone as
+ * spend.
  *
  * `observe` is forwarded rather than dropped: the metering decorator passes it to the
  * vendor, so any decorator in between that swallowed it would silently cost the harness

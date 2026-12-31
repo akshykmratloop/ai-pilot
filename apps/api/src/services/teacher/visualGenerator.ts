@@ -34,6 +34,8 @@ export async function generateVisual(
   stepIndex: number,
   signal?: AbortSignal,
   runtimeError?: string,
+  /** A repair is a second full visual call: the timing record needs it per step, not inferred. */
+  onRepair?: (stepIndex: number) => void,
 ): Promise<StepVisual> {
   const prompt = runtimeError
     ? runtimeErrorPrompt(topic, level, step, runtimeError)
@@ -41,6 +43,7 @@ export async function generateVisual(
   let html = await generate(llm, prompt, signal);
   let problems = lintVisual(html);
   if (problems.length > 0) {
+    onRepair?.(stepIndex);
     html = await generate(llm, repairPrompt(prompt, html, problems), signal);
     problems = lintVisual(html);
   }

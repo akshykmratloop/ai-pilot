@@ -24,6 +24,11 @@ export const PLAN_OUTPUT = {
 
 type Overrides = Partial<Record<string, (request: Parameters<StructuredResponder>[0]) => unknown>>;
 
+export interface LogLine {
+  context: Record<string, unknown>;
+  message: string;
+}
+
 export function structuredByName(overrides: Overrides = {}): StructuredResponder {
   const defaults: Overrides = {
     moderation_verdict: () => ({ allowed: true, reason: "Fine for class." }),
@@ -41,14 +46,21 @@ export function makeDeps(
   overrides: Overrides = {},
   text: TextResponder = () => GOOD_SVG,
   visualConcurrency = 4,
-): LessonDeps & { llm: FakeLlmProvider; warnings: string[] } {
+): LessonDeps & { llm: FakeLlmProvider; warnings: string[]; infos: LogLine[] } {
   const warnings: string[] = [];
+  const infos: LogLine[] = [];
   return {
     llm: new FakeLlmProvider(structuredByName(overrides), text),
     store: new LessonStore(60_000),
-    log: { warn: (_context, message) => void warnings.push(message) },
+    log: {
+      warn: (_context, message) => void warnings.push(message),
+      info: (context, message) => void infos.push({ context, message }),
+    },
     visualConcurrency,
     warnings,
+    // Kept whole, not just the message: the lesson timing record is an info line and the
+    // tests assert its fields.
+    infos,
   };
 }
 

@@ -1,0 +1,202 @@
+import { ErrorCodeSchema, LevelSchema, type ErrorCode, type LessonEvent } from "@aipilot/protocol";
+import { z } from "zod";
+import type { LlmProvider } from "../providers/llm/base";
+import { CountingLlmProvider, type ModelCallCounts } from "../providers/llm/counting";
+import { errorCodeFor } from "../services/errorMapping";
+
+/** One structured line per lesson. The bench reads the server's stdout for this message. */
+export const TIMING_LOG_MESSAGE = "lesson timing";
+
+/** A plan is capped at 8 steps (lesson.ts), so every step bound here is 8, not 20. */
+const MAX_STEPS = 8;
+const StepIndex = z.number().int().min(0).max(MAX_STEPS);
+const Millis = z.number().int().min(0).nullable();
+
+export const StepTimingSchema = z.object({
+  stepIndex: StepIndex,
+  /** Measured from the `plan` event. Drawing cost IFF `visualConcurrency >= plannedSteps`. */
+  msSincePlan: z.number().int().min(0),
+  repaired: z.boolean(),
+  failed: z.boolean(),
+});
+export type StepTiming = z.infer<typeof StepTimingSchema>;
+
+export const ModelCallCountsSchema = z.object({
+  planner: z.number().int().min(0),
+  visual: z.number().int().min(0),
+  tutor: z.number().int().min(0),
+});
+
+export const LessonTimingSchema = z.object({
+  lessonId: z.uuid().nullable(),
+  /** `topic` is deliberately absent: it is student free text and this record goes to stdout. */
+  level: LevelSchema.nullable(),
+  /** WALL clock, for joining runs to a date. Never subtract an ms field from it. */
+  startedAt: z.iso.datetime(),
+  outcome: z.enum(["done", "error", "aborted"]),
+  errorCode: ErrorCodeSchema.nullable(),
+  msToPlanStarted: Millis,
+  msToPlan: Millis,
+  msToFirstVisual: Millis,
+  msToDone: Millis,
+  plannedSteps: z.number().int().min(0).max(MAX_STEPS),
+  steps: z.array(StepTimingSchema).max(MAX_STEPS),
+  failedSteps: z.number().int().min(0).max(MAX_STEPS),
+  fallbackRate: z.number().min(0).max(1),
+  /**
+   * LOGICAL calls, not billable upstream requests: the counter sits above the retry
+   * decorator, so a retried call counts once. Billable requests per tier are these plus
+   * the retries, which are NOT in this record — the bench counts "retrying model call"
+   * lines from the same stdout stream between two `lesson timing` lines. A `retries` field
+   * here would be a column that is always zero.
+   */
+  modelCalls: ModelCallCountsSchema,
+  repairs: z.number().int().min(0),
+  /** Lets a reader check the `msSincePlan` condition instead of taking it on trust. */
+  visualConcurrency: z.number().int().min(1).max(MAX_STEPS),
+});
+export type LessonTiming = z.infer<typeof LessonTimingSchema>;
+
+export interface TimingLogger {
+  info(context: Record<string, unknown>, message: string): void;
+}
+
+export interface LessonTimingOptions {
+  visualConcurrency: number;
+  /** Monotonic. Defaults to `performance.now()`; a clock is injected only by tests. */
+  now?: () => number;
+  wallClock?: () => Date;
+}
+
+export interface LessonTimingRecorder {
+  /** Wraps the provider so the record can say how many calls the lesson asked for. */
+  instrument(llm: LlmProvider): LlmProvider;
+  onRepair(stepIndex: number): void;
+  observe(events: AsyncIterable<LessonEvent>, signal?: AbortSignal): AsyncGenerator<LessonEvent>;
+  snapshot(): LessonTiming;
+}
+
+const ZERO_COUNTS: ModelCallCounts = { planner: 0, visual: 0, tutor: 0 };
+
+/**
+ * Times one lesson and writes exactly one log line when its stream ends — on `done`, on an
+ * error, and on a client disconnect alike.
+ *
+ * t0 is the moment this recorder is created, which the route does immediately before it
+ * starts iterating. `observe` is a generator whose body does not run until the first pull,
+ * so anchoring t0 inside it would silently exclude that gap; `msToPlanStarted` keeps the
+ * gap visible instead of hiding it.
+ */
+export function startLessonTiming(
+  log: TimingLogger,
+  options: LessonTimingOptions,
+): LessonTimingRecorder {
+  const now = options.now ?? (() => performance.now());
+  const startedAt = (options.wallClock ?? (() => new Date()))().toISOString();
+  const t0 = now();
+  const since = (): number => Math.max(0, Math.round(now() - t0));
+
+  let counting: CountingLlmProvider | null = null;
+  let lessonId: string | null = null;
+  let level: LessonTiming["level"] = null;
+  let outcome: LessonTiming["outcome"] = "error";
+  let errorCode: ErrorCode | null = null;
+  let msToPlanStarted: number | null = null;
+  let msToPlan: number | null = null;
+  let msToFirstVisual: number | null = null;
+  let msToDone: number | null = null;
+  let plannedSteps = 0;
+  const repaired = new Set<number>();
+  const steps: StepTiming[] = [];
+
+  const stepAt = (stepIndex: number, at: number, failed: boolean): void => {
+    if (steps.length >= MAX_STEPS) return;
+    steps.push({
+      stepIndex,
+      msSincePlan: Math.max(0, at - (msToPlan ?? 0)),
+      repaired: repaired.has(stepIndex),
+      failed,
+    });
+  };
+
+  /** One clock reading per event, so two fields of the same event cannot disagree. */
+  const record = (event: LessonEvent): void => {
+    const at = since();
+    if (event.type === "plan_started") {
+      msToPlanStarted = at;
+      lessonId = event.lessonId;
+      level = event.level;
+    } else if (event.type === "plan") {
+      msToPlan = at;
+      plannedSteps = event.plan.steps.length;
+    } else if (event.type === "step_visual") {
+      msToFirstVisual ??= at;
+      stepAt(event.visual.stepIndex, at, false);
+    } else if (event.type === "step_visual_failed") {
+      stepAt(event.stepIndex, at, true);
+    } else if (event.type === "error") {
+      outcome = "error";
+      errorCode = event.code;
+    } else if (event.type === "done") {
+      outcome = "done";
+      msToDone = at;
+    }
+  };
+
+  const snapshot = (): LessonTiming => {
+    const failedSteps = steps.filter((step) => step.failed).length;
+    return {
+      lessonId,
+      level,
+      startedAt,
+      outcome,
+      errorCode,
+      msToPlanStarted,
+      msToPlan,
+      msToFirstVisual,
+      msToDone,
+      plannedSteps,
+      steps,
+      failedSteps,
+      // A blocked topic returns before any `plan`, so plannedSteps really is 0 here and
+      // 0/0 would be NaN, which Zod rejects for z.number().
+      fallbackRate: plannedSteps === 0 ? 0 : failedSteps / plannedSteps,
+      modelCalls: counting?.counts() ?? ZERO_COUNTS,
+      repairs: steps.filter((step) => step.repaired).length,
+      visualConcurrency: options.visualConcurrency,
+    };
+  };
+
+  return {
+    instrument(llm) {
+      counting = new CountingLlmProvider(llm);
+      return counting;
+    },
+    onRepair(stepIndex) {
+      repaired.add(stepIndex);
+    },
+    async *observe(events, signal) {
+      try {
+        for await (const event of events) {
+          record(event);
+          yield event;
+        }
+        if (signal?.aborted) outcome = "aborted";
+      } catch (error) {
+        // Named here rather than by the route. The route's catch runs AFTER this
+        // generator's `finally` has already written the line, so a code set from out
+        // there would never reach the record — it would only change a later snapshot
+        // nobody reads, and the record would say "stopped for no stated reason",
+        // indistinguishable from a client closing the tab.
+        outcome = "error";
+        errorCode = errorCodeFor(error);
+        throw error;
+      } finally {
+        // Reads already-materialised numbers and booleans, so it cannot throw: a
+        // measurement tool must never be able to end a lesson.
+        log.info({ ...snapshot() }, TIMING_LOG_MESSAGE);
+      }
+    },
+    snapshot,
+  };
+}
