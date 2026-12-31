@@ -39,7 +39,8 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ⬜ TODO | 1.0 ClassroomScreen decomposition into hooks + `StageFrame` (all ≤ 150 lines)              | J5, I5             | —       |
 | 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate + Playwright pending | J4, J5, K10        | b891eca |
 | ⬜ TODO | 1.0c Design tokens single source, fonts + Kalam check, `RoomShell` route, bones            | I1, I4, C3         | —       |
-| 🔄 WIP  | 1.1 Harness: seam/counting/guard/timing/marks/scripted done; `scripts/bench/*` pending     | B2, B3, K2         | e8d2e6b |
+| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench | B2, B3, K2         | 8a674cd |
+| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                   | K2                 | d3114c2 |
 | ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                             | G5, K1, K3, K6     | 26b6463 |
 | ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix              | K7                 | 562637d |
 | ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter  | B2                 | 95632ca |
