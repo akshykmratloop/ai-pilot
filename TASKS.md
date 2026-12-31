@@ -72,4 +72,4 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ------- | -------------------------------------------------------------------------------- | ---------- |
 | ⬜ TODO | react-doctor warnings: ClassroomScreen complexity, tts provider loop, Blackboard | → 1.0/1.13 |
 | ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates | → 1.1–1.4  |
-| ⬜ TODO | GitHub remote (none yet; nothing pushed) + react-doctor gate before first push   | → 1.0b     |
+| ✅ DONE | GitHub remote: public at `akshykmratloop/ai-pilot`, CI green on the runner       | b891eca    |
