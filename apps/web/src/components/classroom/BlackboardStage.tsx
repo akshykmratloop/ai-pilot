@@ -58,9 +58,10 @@ export function BlackboardStage({
             color={BONE_COLOR}
             darkColor={BONE_COLOR}
             animate="shimmer"
+            className="min-h-0 flex-1"
             fixture={<SkeletonFixture />}
           >
-            <div />
+            <div className="h-full w-full" />
           </Skeleton>
           <div role="status" className="sr-only">
             Aria is drawing the board

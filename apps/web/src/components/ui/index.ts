@@ -1,4 +1,5 @@
 export { AppHeader, type AppHeaderProps } from "./AppHeader";
+export { BoneyardRegistry } from "./BoneyardRegistry";
 export { Button, type ButtonProps } from "./Button";
 export { ButtonLink, type ButtonLinkProps } from "./ButtonLink";
 export { buttonClassName, type ButtonSize, type ButtonVariant } from "./buttonStyles";

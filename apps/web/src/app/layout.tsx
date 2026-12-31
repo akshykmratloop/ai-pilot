@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
 import type { ReactNode } from "react";
-import { APP_NAME, THEME_INIT_SCRIPT } from "@/components/ui";
+import { APP_NAME, BoneyardRegistry, THEME_INIT_SCRIPT } from "@/components/ui";
 import "./globals.css";
 
 const display = Baloo_2({
@@ -43,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="font-sans">
+        <BoneyardRegistry />
         <div className="app-shell">{children}</div>
       </body>
     </html>

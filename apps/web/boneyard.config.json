@@ -7,5 +7,6 @@
   "shimmerColor": "rgba(242, 239, 230, 0.26)",
   "darkShimmerColor": "rgba(242, 239, 230, 0.26)",
   "speed": "1.8s",
-  "select": "viewport"
+  "select": "viewport",
+  "routes": ["/bone-capture"]
 }
