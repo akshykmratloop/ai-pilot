@@ -1,5 +1,6 @@
 import type { LlmProvider, MetricsSink } from "./base";
 import { createAnthropicProvider } from "./anthropic/provider";
+import { cannedStructured, cannedText } from "./fake/cannedTeacher";
 import { FakeLlmProvider } from "./fake/provider";
 import { MeteringLlmProvider } from "./metering";
 import { RetryingLlmProvider, type RetryLogger } from "./retrying";
@@ -9,7 +10,9 @@ type LlmFactory = (env: Env) => LlmProvider;
 
 const FACTORIES: Record<string, LlmFactory> = {
   anthropic: createAnthropicProvider,
-  fake: () => new FakeLlmProvider(),
+  // Canned answers, not `{}`: a bare fake fails every schema, so every lesson died with
+  // `upstream_error` and LLM_PROVIDER=fake was unusable for local runs and the bench.
+  fake: () => new FakeLlmProvider(cannedStructured, cannedText),
 };
 
 export const LLM_PROVIDER_NAMES = Object.keys(FACTORIES);
