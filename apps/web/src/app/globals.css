@@ -131,6 +131,23 @@
     text-rendering: optimizeLegibility;
   }
 
+  /*
+    Devanagari needs more vertical room than Latin: matras sit above the headline and conjuncts
+    below the baseline, so Latin's 1.5 clips them. 1.75 for body and 1.4 for display, per the
+    approved plan's type scale. Never italic — Devanagari has no true italic, so a browser would
+    synthesise an oblique that breaks the headline.
+  */
+  :lang(hi) {
+    font-family: var(--font-mukta), var(--font-sans);
+    line-height: 1.75;
+    letter-spacing: 0;
+    font-style: normal;
+  }
+
+  :lang(hi):is(h1, h2, h3) {
+    line-height: 1.4;
+  }
+
   h1,
   h2,
   h3 {

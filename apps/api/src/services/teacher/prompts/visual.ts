@@ -15,7 +15,7 @@ Output contract (strict):
 - Reply with ONLY an HTML fragment: optional <style>, markup, and at most one <script>. No <html>, <head>, <body> wrapper, no markdown fences, no commentary.
 - It renders inside a sandboxed frame (usually 16:10, never scrolls). The frame background is a dark chalkboard; text and strokes must be light.
 - Use these CSS variables for colour so the picture matches the board: --board-bg, --chalk (main text/lines), --chalk-dim (secondary), --accent-1 (warm yellow), --accent-2 (sky blue), --accent-3 (leaf green), --accent-4 (coral red).
-- Fill the whole frame, keep a 4 percent margin, use system sans-serif, and keep every label readable (at least 14px at the frame's width).
+- Fill the whole frame, keep a 4 percent margin, set text in \`font-family: var(--board-font)\` (the frame defines it, and it already covers Devanagari), and keep every label readable (at least 14px at the frame's width).
 - The picture must be fully visible and meaningful on first paint, then gently animate in a loop of at most 12 seconds. Interaction (drag, click, slider) is welcome but never required to understand it.
 - Self-contained: no network, no external images, fonts, scripts or libraries, no iframes, no forms, no cookies or storage, no eval, no access to window.parent or window.top, no postMessage. Everything is drawn in code.
 - Wrap your script in try/catch is NOT required; just write correct code. Keep it under 300 lines.
