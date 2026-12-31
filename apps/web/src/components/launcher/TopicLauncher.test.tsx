@@ -1,0 +1,92 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TopicLauncher } from "./TopicLauncher";
+import { TOPIC_MESSAGES } from "./validateTopic";
+
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
+
+function setup() {
+  render(<TopicLauncher />);
+  const input = screen.getByLabelText("What do you want to learn?") as HTMLInputElement;
+  const submit = screen.getByRole("button", { name: "Start class" });
+  return { input, submit };
+}
+
+function submitTopic(input: HTMLInputElement, submit: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.click(submit);
+}
+
+describe("TopicLauncher", () => {
+  beforeEach(() => pushMock.mockReset());
+  afterEach(cleanup);
+
+  it("rejects a topic that is too short and keeps focus on the field", () => {
+    const { input, submit } = setup();
+    submitTopic(input, submit, "a");
+    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.tooShort);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveFocus();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a topic longer than 200 characters", () => {
+    const { input, submit } = setup();
+    submitTopic(input, submit, "x".repeat(201));
+    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.tooLong);
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a topic that is only markup", () => {
+    const { input, submit } = setup();
+    submitTopic(input, submit, "<div><br/><img src=x></div>");
+    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.onlyMarkup);
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("clears the error live once the topic becomes valid", () => {
+    const { input, submit } = setup();
+    submitTopic(input, submit, "a");
+    fireEvent.change(input, { target: { value: "Why is the sky blue?" } });
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    expect(input).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("fills and focuses the input when an example chip is picked", () => {
+    const { input } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "How do magnets work?" }));
+    expect(input.value).toBe("How do magnets work?");
+    expect(input).toHaveFocus();
+  });
+
+  it("defaults to the primary level and pushes the classroom URL on submit", () => {
+    const { input, submit } = setup();
+    expect(screen.getByRole("radio", { name: /Primary/ })).toHaveAttribute("aria-checked", "true");
+    submitTopic(input, submit, "  How do <b>plants</b> make food?  ");
+    expect(pushMock).toHaveBeenCalledTimes(1);
+    const href = pushMock.mock.calls[0]?.[0] as string;
+    const url = new URL(href, "http://localhost");
+    expect(url.pathname).toBe("/classroom");
+    expect(url.searchParams.get("topic")).toBe("How do plants make food?");
+    expect(url.searchParams.get("level")).toBe("primary");
+    expect(submit).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("carries the chosen level into the URL", () => {
+    const { input, submit } = setup();
+    fireEvent.click(screen.getByRole("radio", { name: /High school/ }));
+    submitTopic(input, submit, "Why do we have seasons?");
+    const href = pushMock.mock.calls[0]?.[0] as string;
+    expect(href).toBe("/classroom?topic=Why%20do%20we%20have%20seasons%3F&level=senior");
+  });
+
+  it("moves the level with arrow keys", () => {
+    setup();
+    const primary = screen.getByRole("radio", { name: /Primary/ });
+    fireEvent.keyDown(primary, { key: "ArrowRight" });
+    const middle = screen.getByRole("radio", { name: /Middle school/ });
+    expect(middle).toHaveAttribute("aria-checked", "true");
+    expect(middle).toHaveFocus();
+  });
+});

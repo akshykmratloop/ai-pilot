@@ -1,0 +1,179 @@
+@import "tailwindcss";
+
+/*
+  Aria's Classroom — design tokens.
+
+  Two token families:
+    • Paper  (--bg … --ring)        follow the theme: light by default, dark via system
+                                     preference or <html data-theme="dark|light"> override.
+    • Board  (--board-bg … --accent-4) are ALWAYS dark: a chalkboard looks the same at night.
+
+  Tailwind utilities map 1:1 via `@theme inline` below, e.g.
+    bg-bg bg-surface bg-surface-2 border-border text-text text-text-dim
+    bg-brand text-brand-contrast bg-accent text-danger ring-ring
+    bg-board text-chalk text-chalk-dim text-accent-1 … text-accent-4
+
+  Spacing scale: use ONLY 1/2/3/4/6/8/12 (= 4/8/12/16/24/32/48 px).
+*/
+
+/* `dark:` = explicit data-theme="dark", or system dark with no explicit "light" override. */
+@custom-variant dark {
+  &:where(:root[data-theme="dark"], :root[data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  /* Paper */
+  --bg: #f6f1e7;
+  --surface: #fffcf5;
+  --surface-2: #ede6d6;
+  --border: #d6cdb9;
+  --text: #1d2925;
+  --text-dim: #566460;
+  --brand: #1f5c4b;
+  --brand-contrast: #fbf7ee;
+  --accent: #e3b23c;
+  --danger: #b3402b;
+  --ring: #2c7a63;
+
+  /* Board — constant in both themes */
+  --board-bg: #1c2b27;
+  --board-frame: #7a5a36;
+  --chalk: #f2efe6;
+  --chalk-dim: #b9c0b8;
+  --accent-1: #f2c94c; /* warm yellow */
+  --accent-2: #7fc8f5; /* sky blue */
+  --accent-3: #8fd48c; /* leaf green */
+  --accent-4: #f28b7b; /* coral red */
+
+  @variant dark {
+    color-scheme: dark;
+    --bg: #111917;
+    --surface: #192421;
+    --surface-2: #22312d;
+    --border: #34463f;
+    --text: #efe9dc;
+    --text-dim: #a7b1aa;
+    --brand: #7ccbac;
+    --brand-contrast: #0f1f1a;
+    --accent: #f1c85a;
+    --danger: #f39a8b;
+    --ring: #9ad9c0;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-dim: var(--text-dim);
+  --color-brand: var(--brand);
+  --color-brand-contrast: var(--brand-contrast);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+
+  --color-board: var(--board-bg);
+  --color-board-frame: var(--board-frame);
+  --color-chalk: var(--chalk);
+  --color-chalk-dim: var(--chalk-dim);
+  --color-accent-1: var(--accent-1);
+  --color-accent-2: var(--accent-2);
+  --color-accent-3: var(--accent-3);
+  --color-accent-4: var(--accent-4);
+
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-baloo), var(--font-nunito), ui-rounded, system-ui, sans-serif;
+}
+
+@theme {
+  /* Radius tokens: rounded-sm … rounded-pill */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-pill: 9999px;
+
+  --shadow-soft: 0 1px 2px rgb(29 41 37 / 0.06), 0 8px 24px -12px rgb(29 41 37 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(29 41 37 / 0.08), 0 16px 40px -16px rgb(29 41 37 / 0.28);
+}
+
+@layer base {
+  /* Fixed app shell: the document itself never scrolls or rubber-bands. */
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* The ONE vertical scroll region per screen. */
+  .scroll-region {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: none;
+  }
+}
