@@ -43,7 +43,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                            | G5, K1, K3, K6     | 26b6463 |
 | ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix             | K7                 | 562637d |
 | ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter | B2                 | 95632ca |
-| ⬜ TODO | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)          | B1, B6             | —       |
+| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)          | B1, B6             | dad8717 |
 | ⬜ TODO | 1.3b Board-item data model + event migration (`visualId`, `board_item*`)                  | B6, G5, K5, K8     | —       |
 | ⬜ TODO | 1.4 Streaming seam + opener + NDJSON planner + failure policy                             | B2, B3, B4, G5, K1 | —       |
 | ⬜ TODO | 1.5 Sanitizer: INVIS class, fixpoint tag strip, keep ZWJ/ZWNJ                             | C2, C3, G1         | —       |
