@@ -1,6 +1,6 @@
 "use client";
 
-import { ANSWER_VISUAL_INDEX, type Level } from "@aipilot/protocol";
+import type { Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useClassroom } from "@/lib/classroom/useClassroom";
@@ -11,7 +11,7 @@ import { ErrorState, FinishedBanner } from "./ClassroomStates";
 import { ControlBar } from "./ControlBar";
 import { StepRail } from "./StepRail";
 import { TeacherPanel } from "./TeacherPanel";
-import type { OpeningCardProps } from "./types";
+import { useLessonControls } from "./useLessonControls";
 import { usePlayer } from "./usePlayer";
 
 export interface ClassroomScreenProps {
@@ -19,18 +19,11 @@ export interface ClassroomScreenProps {
   level: Level;
 }
 
-/** The step's own title once there is a plan, the topic until then. */
-function openingFor(stepTitle: string | null, topic: string): OpeningCardProps {
-  return stepTitle === null
-    ? { title: topic, note: "Aria is getting the class ready." }
-    : { title: stepTitle, note: "Aria is drawing this one." };
-}
-
 export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const classroom = useClassroom();
   const player = usePlayer(classroom);
   const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
-  const { phase, lesson, planComplete, currentStep, visuals, answer, chat, error } = state;
+  const { phase, lesson, currentStep, visuals, answer, chat, error } = state;
 
   useEffect(() => {
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
@@ -46,20 +39,17 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
     };
   }, [topic, level, startLesson, reset]);
 
-  const step = lesson?.steps[currentStep] ?? null;
-  const stageSlot = answer?.visual ?? (lesson ? (visuals[currentStep] ?? null) : null);
-  const stageCaption = answer?.caption ?? step?.caption ?? null;
-  const lastStep = lesson ? lesson.steps.length - 1 : 0;
-  const stageItem = stageSlot?.state === "ready" ? stageSlot.item : null;
-  /**
-   * An answer's picture still MARKS under the sentinel scope, even though it no longer travels
-   * under the sentinel index. `usePlayer` opens `step:20`'s pair for it and `markQuery` pairs
-   * first-wins per scope, so marking it on the step it sits after would close THAT step's pair
-   * with a delta belonging to the answer. The scope label retires with task 1.9, not here.
-   */
-  const stageIndex = stageItem?.origin === "talk" ? ANSWER_VISUAL_INDEX : currentStep;
-  // An answer's picture has nothing to write yet; a step always has at least its topic.
-  const opening = answer?.visual ? null : openingFor(step?.title ?? null, state.topic || topic);
+  const {
+    step,
+    canPrevious,
+    canNext,
+    disabled,
+    stageSlot,
+    stageCaption,
+    stageItem,
+    stageIndex,
+    opening,
+  } = useLessonControls(state, topic);
 
   return (
     <>
@@ -102,13 +92,13 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                 <ControlBar
                   phase={phase}
                   isPlaying={player.isPlaying}
-                  canPrevious={currentStep > 0}
-                  canNext={lesson !== null && (currentStep < lastStep || !planComplete)}
+                  canPrevious={canPrevious}
+                  canNext={canNext}
                   isMuted={player.isMuted}
                   isListening={player.isListening}
                   canListen={player.canListen}
                   canSpeak={player.canSpeak}
-                  disabled={lesson === null}
+                  disabled={disabled}
                   onPrevious={previous}
                   onNext={next}
                   onTogglePlay={player.togglePlay}
@@ -140,7 +130,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                 <div className="h-72 overflow-hidden rounded-lg border border-border lg:h-auto lg:min-h-0 lg:flex-1">
                   <ChatDock
                     messages={chat}
-                    disabled={lesson === null}
+                    disabled={disabled}
                     isBusy={phase === "answering" && answer === null}
                     interim={player.interim}
                     onSend={player.sendQuestion}
