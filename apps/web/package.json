@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
+    "predev": "node scripts/build-three.mjs",
     "build": "next build",
+    "prebuild": "node scripts/build-three.mjs",
     "start": "next start -p 3000",
     "build:three": "node scripts/build-three.mjs",
+    "bones": "boneyard-js build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run"
