@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { LessonPlanSchema, LessonStepSchema, LevelSchema, StepVisualSchema } from "./lesson";
+import { BoardItemSchema, VisualOriginSchema } from "./board";
+import {
+  LessonPlanSchema,
+  LessonStepSchema,
+  LevelSchema,
+  MAX_STEP_INDEX,
+  StepVisualSchema,
+} from "./lesson";
 import { boundedText } from "./sanitize";
 
 export const ERROR_CODES = [
@@ -36,14 +43,36 @@ export const LessonEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("step_visual"), visual: StepVisualSchema }),
   z.object({
     type: z.literal("step_visual_failed"),
-    stepIndex: z.number().int().min(0).max(20),
+    stepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
+    reason: boundedText(1, 200),
+  }),
+  /**
+   * A picture with a name. Replaces `step_visual`, which could only say which step a picture
+   * belonged to — never which picture it was, so nothing could repair, persist or patch one.
+   *
+   * Added alongside rather than in place of the old pair: this commit is inert, and the client
+   * keeps reading `step_visual*` until the switchover hands it the new names in one step.
+   */
+  z.object({ type: z.literal("board_item"), item: BoardItemSchema }),
+  /**
+   * Generation failed for a picture that already has an id.
+   *
+   * `origin` is carried here as well as on the item because a failure has no item to read it
+   * from, and without it a failed answer-picture is indistinguishable from a failure of the step
+   * it sits after — which would route onto that step and blank out its good picture.
+   */
+  z.object({
+    type: z.literal("board_item_failed"),
+    visualId: z.uuid(),
+    stepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
+    origin: VisualOriginSchema,
     reason: boundedText(1, 200),
   }),
   z.object({
     type: z.literal("answer"),
     narration: boundedText(1, 1500),
     caption: boundedText(1, 200),
-    insertAfterStep: z.number().int().min(0).max(20).nullable(),
+    insertAfterStep: z.number().int().min(0).max(MAX_STEP_INDEX).nullable(),
     hasVisual: z.boolean(),
   }),
   z.object({ type: z.literal("done") }),

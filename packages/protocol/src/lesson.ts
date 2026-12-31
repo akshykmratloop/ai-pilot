@@ -9,6 +9,21 @@ export const VISUAL_KINDS = ["svg", "canvas", "three"] as const;
 export const VisualKindSchema = z.enum(VISUAL_KINDS);
 export type VisualKind = z.infer<typeof VisualKindSchema>;
 
+/**
+ * The largest `stepIndex` anything may carry, and so the ceiling on every step-scoped bound.
+ *
+ * Deliberately a separate constant from `ANSWER_VISUAL_INDEX` below, even though both are 20
+ * today. `ANSWER_VISUAL_INDEX` is a *sentinel* — one reserved slot meaning "an answer's picture"
+ * — and task 1.9 retires it. This ceiling is not a sentinel and must outlive that deletion:
+ * `apps/web/src/lib/perf/marks.ts` derives its upper bound from the sentinel today, so retiring
+ * the sentinel without this would silently drop the bound with it.
+ *
+ * Declared here, above its first use, rather than beside `ANSWER_VISUAL_INDEX`: the schemas
+ * below are built at module load, so a constant declared after them is in the temporal dead
+ * zone and throws rather than reading 20.
+ */
+export const MAX_STEP_INDEX = 20;
+
 export const CreateLessonRequestSchema = z.object({
   topic: boundedText(2, 200),
   level: LevelSchema.default("primary"),
@@ -17,7 +32,7 @@ export type CreateLessonRequest = z.infer<typeof CreateLessonRequestSchema>;
 
 export const AskQuestionRequestSchema = z.object({
   question: boundedText(2, 1000),
-  currentStepIndex: z.number().int().min(0).max(20),
+  currentStepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
   deeper: z.boolean().default(false),
 });
 export type AskQuestionRequest = z.infer<typeof AskQuestionRequestSchema>;
@@ -28,7 +43,7 @@ export const RepairVisualRequestSchema = z.object({
 export type RepairVisualRequest = z.infer<typeof RepairVisualRequestSchema>;
 
 export const LessonStepSchema = z.object({
-  index: z.number().int().min(0).max(20),
+  index: z.number().int().min(0).max(MAX_STEP_INDEX),
   title: boundedText(1, 80),
   narration: boundedText(1, 1200),
   caption: boundedText(1, 200),
@@ -38,7 +53,7 @@ export const LessonStepSchema = z.object({
 export type LessonStep = z.infer<typeof LessonStepSchema>;
 
 export const LessonPlanSchema = z.object({
-  lessonId: z.string().uuid(),
+  lessonId: z.uuid(),
   topic: boundedText(2, 200),
   title: boundedText(1, 120),
   summary: boundedText(1, 400),
@@ -76,7 +91,7 @@ export const MAX_VISUAL_HTML_CHARS = 120_000;
 export const ANSWER_VISUAL_INDEX = 20;
 
 export const StepVisualSchema = z.object({
-  stepIndex: z.number().int().min(0).max(20),
+  stepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
   kind: VisualKindSchema,
   html: z.string().min(1).max(MAX_VISUAL_HTML_CHARS),
 });
