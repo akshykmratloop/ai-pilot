@@ -61,7 +61,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
           <ErrorState error={error} onRetry={() => void startLesson(topic, level)} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
-            <div className="grid gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
               <section className="flex flex-col gap-3 lg:min-h-0">
                 <div className="aspect-video lg:aspect-auto lg:min-h-0 lg:flex-1">
                   <BlackboardStage
