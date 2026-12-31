@@ -1,4 +1,4 @@
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
+import { MAX_STEP_INDEX } from "@aipilot/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pairCoverage, pairDeltas, sinceRunStart, snapshot } from "./markQuery";
 import {
@@ -37,9 +37,9 @@ describe("scopes", () => {
   // null, never a clamp: a clamped index would attribute one step's timing to another.
   it("returns null for an out-of-range scope instead of clamping it", () => {
     expect(stepScope(-1)).toBeNull();
-    expect(stepScope(ANSWER_VISUAL_INDEX + 1)).toBeNull();
+    expect(stepScope(MAX_STEP_INDEX + 1)).toBeNull();
     expect(stepScope(1.5)).toBeNull();
-    expect(stepScope(ANSWER_VISUAL_INDEX)).not.toBeNull();
+    expect(stepScope(MAX_STEP_INDEX)).not.toBeNull();
     expect(turnScope("")).toBeNull();
     expect(turnScope("x".repeat(MAX_TURN_ID_CHARS + 1))).toBeNull();
   });

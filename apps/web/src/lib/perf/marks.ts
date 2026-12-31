@@ -1,4 +1,4 @@
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
+import { MAX_STEP_INDEX } from "@aipilot/protocol";
 import { z } from "zod";
 
 /**
@@ -37,7 +37,16 @@ export const MAX_TURN_ID_CHARS = 64;
 export const MarkScopeSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("step"),
-    stepIndex: z.number().int().min(0).max(ANSWER_VISUAL_INDEX),
+    /**
+     * Bounded by the step ceiling, not by `ANSWER_VISUAL_INDEX`.
+     *
+     * Both are 20, so this is not a behaviour change — it is what keeps the bound alive. This
+     * read the sentinel, which task 1.9 deletes, and 1.9's file list does not include this
+     * file; the bound would have gone with it. An answer's picture still marks under
+     * `step:20` (see `usePlayer.ts`), but that is the sentinel being used as a scope label,
+     * which is a separate thing from the ceiling and retires separately.
+     */
+    stepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
   }),
   z.object({ kind: z.literal("turn"), turnId: z.string().min(1).max(MAX_TURN_ID_CHARS) }),
   z.object({ kind: z.literal("lesson") }),
