@@ -84,14 +84,22 @@ describe("buildSandboxDocument", () => {
     );
     const style = doc.head.querySelector("style")?.textContent ?? "";
     expect(style).toBe(BASE_STYLE);
+    /**
+     * Names only, deliberately: asserting the VALUES here would be tautological now that
+     * `BASE_STYLE` is built from `@/design/tokens`. The value coverage — which is what was missing
+     * when six of these seven drifted away from `globals.css` — lives in
+     * `design/tokens.drift.test.ts`, against the built document.
+     */
     for (const name of [
       "--board-bg",
+      "--board-frame",
       "--chalk",
       "--chalk-dim",
       "--accent-1",
       "--accent-2",
       "--accent-3",
       "--accent-4",
+      "--board-font",
     ]) {
       expect(style).toContain(`${name}:`);
     }

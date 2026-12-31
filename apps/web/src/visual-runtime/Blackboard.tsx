@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
+import { BOARD_TOKENS } from "@/design/tokens";
 import { createBridge, type Bridge } from "./bridge";
 import { prepareVisual, type PreparedVisual } from "./prepareVisual";
 import type { BlackboardProps } from "./types";
@@ -28,7 +29,7 @@ const frameBoxStyle: CSSProperties = {
   height: "min(100cqh, 62.5cqw)",
   borderRadius: 16,
   overflow: "hidden",
-  background: "var(--board-bg, #1c2b27)",
+  background: `var(--board-bg, ${BOARD_TOKENS["--board-bg"]})`,
 };
 
 const iframeStyle: CSSProperties = {

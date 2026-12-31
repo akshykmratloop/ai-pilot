@@ -1,0 +1,80 @@
+/*
+  Design tokens. The values here are the hand-kept twin of `src/design/tokens.ts`, which is the
+  single source; `src/design/tokens.drift.test.ts` fails the build if the two ever disagree.
+
+  Why a twin instead of a generated file: Tailwind v4 needs literal custom properties to compile
+  `@theme inline`, and a CSS-generating build step is more machinery than one small file earns.
+
+  Two families:
+    • Paper  (--bg … --ring)        follow the theme: light by default, dark via system preference
+                                     or an explicit <html data-theme="dark|light"> override.
+    • Board  (--board-bg … --accent-4) are ALWAYS dark: a chalkboard looks the same at night.
+      These are shared with the sandboxed picture frame, which imports them from tokens.ts — they
+      used to be duplicated there and drifted apart on 6 of 7 colours.
+
+  Spacing scale: use ONLY 1/2/3/4/6/8/12 (= 4/8/12/16/24/32/48 px). See SPACING in tokens.ts.
+*/
+
+/* `dark:` = explicit data-theme="dark", or system dark with no explicit "light" override.
+   Declared here, beside the @variant dark block that uses it, so nothing depends on Tailwind
+   hoisting a @custom-variant across a CSS @import. */
+@custom-variant dark {
+  &:where(:root[data-theme="dark"], :root[data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+
+  /* Paper */
+  --bg: #f6f1e7;
+  --surface: #fffcf5;
+  --surface-2: #ede6d6;
+  --border: #d6cdb9;
+  --text: #1d2925;
+  --text-dim: #566460;
+  --brand: #1f5c4b;
+  --brand-contrast: #fbf7ee;
+  --accent: #e3b23c;
+  --danger: #b3402b;
+  --ring: #2c7a63;
+
+  /* Board — constant in both themes */
+  --board-bg: #1c2b27;
+  --board-frame: #7a5a36;
+  --chalk: #f4f1e8;
+  --chalk-dim: #b7c0b8;
+  --accent-1: #f2c94c; /* warm yellow */
+  --accent-2: #7fc8f5; /* sky blue */
+  --accent-3: #8fd48c; /* leaf green */
+  --accent-4: #f28b7b; /* coral red */
+
+  /* Motion. --ease-out was referenced by OpeningCard and never declared anywhere. */
+  --dur-tap: 90ms;
+  --dur-micro: 140ms;
+  --dur-state: 220ms;
+  --dur-enter: 320ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-chalk: cubic-bezier(0.22, 1, 0.36, 1);
+
+  @variant dark {
+    color-scheme: dark;
+    --bg: #111917;
+    --surface: #192421;
+    --surface-2: #22312d;
+    --border: #34463f;
+    --text: #efe9dc;
+    --text-dim: #a7b1aa;
+    --brand: #7ccbac;
+    --brand-contrast: #0f1f1a;
+    --accent: #f1c85a;
+    --danger: #f39a8b;
+    --ring: #9ad9c0;
+  }
+}

@@ -1,4 +1,5 @@
 import type { VisualKind } from "@aipilot/protocol";
+import { BOARD_FONT_STACK, BOARD_TOKENS } from "@/design/tokens";
 import { RUNTIME_SCRIPT } from "./runtimeScript";
 import { sanitizeFragment } from "./sanitizeFragment";
 
@@ -17,12 +18,27 @@ export class InvalidThreeUrlError extends Error {
   }
 }
 
-/** Chalkboard palette shared with the visual prompt; kept in :root so fragments can use the vars. */
+/**
+ * The board palette, in `:root` so LLM fragments can use the variables by name.
+ *
+ * Generated from `@/design/tokens`, NOT copied. These seven values used to be a second hardcoded
+ * copy of `globals.css`, and six of them had drifted apart, so a picture was drawn in different
+ * chalk colours than the UI framing it. `design/tokens.drift.test.ts` asserts the built document
+ * still carries every token value.
+ *
+ * `--board-font` names the platform Devanagari faces explicitly instead of leaving per-glyph
+ * fallback to luck (requirement C3). There is no webfont: a srcdoc frame has an opaque origin and
+ * cannot see `next/font` faces, and the CSP is `font-src 'none'`. The chalk handwriting face is
+ * booked to 1.8a — see the TASKS.md deferral row for the measured sizes and the mechanism.
+ */
+const PALETTE = Object.entries(BOARD_TOKENS)
+  .map(([name, value]) => `${name}:${value}`)
+  .join(";");
+
 export const BASE_STYLE = [
-  ":root{--board-bg:#1c2b27;--chalk:#f4f1e8;--chalk-dim:#b9c4bf;--accent-1:#f6c945;",
-  "--accent-2:#7cc4f5;--accent-3:#8fd18b;--accent-4:#f28b82}",
+  `:root{${PALETTE};--board-font:${BOARD_FONT_STACK}}`,
   "html,body{margin:0;height:100%;overflow:hidden;background:var(--board-bg);",
-  "color:var(--chalk);font-family:system-ui,sans-serif}",
+  "color:var(--chalk);font-family:var(--board-font)}",
   "svg:not(svg svg),canvas{display:block;width:100%;height:100%}",
   ".bb-paused,.bb-paused *{animation-play-state:paused!important}",
 ].join("");

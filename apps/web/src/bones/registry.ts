@@ -6,11 +6,11 @@ import { configureBoneyard } from "boneyard-js/react";
 import _blackboard_stage from "./blackboard-stage.bones.json";
 
 configureBoneyard({
-  color: "rgba(242, 239, 230, 0.14)",
-  darkColor: "rgba(242, 239, 230, 0.14)",
+  color: "rgba(244, 241, 232, 0.14)",
+  darkColor: "rgba(244, 241, 232, 0.14)",
   animate: "shimmer",
-  shimmerColor: "rgba(242, 239, 230, 0.26)",
-  darkShimmerColor: "rgba(242, 239, 230, 0.26)",
+  shimmerColor: "rgba(244, 241, 232, 0.26)",
+  darkShimmerColor: "rgba(244, 241, 232, 0.26)",
   speed: "1.8s",
 });
 

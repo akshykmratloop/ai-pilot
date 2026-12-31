@@ -1,12 +1,12 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
 /*
-  Aria's Classroom — design tokens.
+  Aria's Classroom — theme bindings and base styles.
 
-  Two token families:
-    • Paper  (--bg … --ring)        follow the theme: light by default, dark via system
-                                     preference or <html data-theme="dark|light"> override.
-    • Board  (--board-bg … --accent-4) are ALWAYS dark: a chalkboard looks the same at night.
+  Every colour, duration and easing lives in `./tokens.css`, whose values are the hand-kept twin of
+  `src/design/tokens.ts` (the single source). `src/design/tokens.drift.test.ts` fails the build if
+  they disagree, and refuses any colour literal in this file.
 
   Tailwind utilities map 1:1 via `@theme inline` below, e.g.
     bg-bg bg-surface bg-surface-2 border-border text-text text-text-dim
@@ -15,60 +15,6 @@
 
   Spacing scale: use ONLY 1/2/3/4/6/8/12 (= 4/8/12/16/24/32/48 px).
 */
-
-/* `dark:` = explicit data-theme="dark", or system dark with no explicit "light" override. */
-@custom-variant dark {
-  &:where(:root[data-theme="dark"], :root[data-theme="dark"] *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
-      @slot;
-    }
-  }
-}
-
-:root {
-  color-scheme: light;
-
-  /* Paper */
-  --bg: #f6f1e7;
-  --surface: #fffcf5;
-  --surface-2: #ede6d6;
-  --border: #d6cdb9;
-  --text: #1d2925;
-  --text-dim: #566460;
-  --brand: #1f5c4b;
-  --brand-contrast: #fbf7ee;
-  --accent: #e3b23c;
-  --danger: #b3402b;
-  --ring: #2c7a63;
-
-  /* Board — constant in both themes */
-  --board-bg: #1c2b27;
-  --board-frame: #7a5a36;
-  --chalk: #f2efe6;
-  --chalk-dim: #b9c0b8;
-  --accent-1: #f2c94c; /* warm yellow */
-  --accent-2: #7fc8f5; /* sky blue */
-  --accent-3: #8fd48c; /* leaf green */
-  --accent-4: #f28b7b; /* coral red */
-
-  @variant dark {
-    color-scheme: dark;
-    --bg: #111917;
-    --surface: #192421;
-    --surface-2: #22312d;
-    --border: #34463f;
-    --text: #efe9dc;
-    --text-dim: #a7b1aa;
-    --brand: #7ccbac;
-    --brand-contrast: #0f1f1a;
-    --accent: #f1c85a;
-    --danger: #f39a8b;
-    --ring: #9ad9c0;
-  }
-}
 
 @theme inline {
   --color-bg: var(--bg);

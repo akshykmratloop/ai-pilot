@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Baloo_2, Nunito } from "next/font/google";
 import type { ReactNode } from "react";
 import { APP_NAME, BoneyardRegistry, THEME_INIT_SCRIPT } from "@/components/ui";
+import { PAPER_TOKENS_DARK, PAPER_TOKENS_LIGHT } from "@/design/tokens";
 import "./globals.css";
 
 const display = Baloo_2({
@@ -30,8 +31,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f1e7" },
-    { media: "(prefers-color-scheme: dark)", color: "#111917" },
+    { media: "(prefers-color-scheme: light)", color: PAPER_TOKENS_LIGHT["--bg"] },
+    { media: "(prefers-color-scheme: dark)", color: PAPER_TOKENS_DARK["--bg"] },
   ],
 };
 
