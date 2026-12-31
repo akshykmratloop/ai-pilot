@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LessonPlanSchema, StepVisualSchema } from "./lesson";
+import { LessonPlanSchema, LevelSchema, StepVisualSchema } from "./lesson";
 import { boundedText } from "./sanitize";
 
 export const ERROR_CODES = [
@@ -15,6 +15,17 @@ export const ErrorCodeSchema = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
 export const LessonEventSchema = z.discriminatedUnion("type", [
+  /**
+   * Sent before any model is called, so the board can write the topic in chalk while the
+   * plan is still being thought about. Carries the lesson id because the id is the
+   * server's to mint and the client needs it to ask a question or resume.
+   */
+  z.object({
+    type: z.literal("plan_started"),
+    lessonId: z.uuid(),
+    topic: boundedText(2, 200),
+    level: LevelSchema,
+  }),
   z.object({ type: z.literal("plan"), plan: LessonPlanSchema }),
   z.object({ type: z.literal("step_visual"), visual: StepVisualSchema }),
   z.object({

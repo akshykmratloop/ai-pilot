@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   LessonPlanSchema,
   PlannerOutputSchema,
@@ -8,8 +7,10 @@ import {
 import type { LlmProvider } from "../../providers/llm/base";
 import { PLANNER_SYSTEM, plannerPrompt } from "./prompts/planner";
 
+/** The caller owns `lessonId`: it is announced in `plan_started` before this call returns. */
 export async function planLesson(
   llm: LlmProvider,
+  lessonId: string,
   topic: string,
   level: Level,
   signal?: AbortSignal,
@@ -29,5 +30,5 @@ export async function planLesson(
   });
   // Indices are server-owned: never trust the model's numbering.
   const steps = output.steps.map((step, index) => ({ ...step, index }));
-  return LessonPlanSchema.parse({ ...output, steps, lessonId: randomUUID(), topic });
+  return LessonPlanSchema.parse({ ...output, steps, lessonId, topic });
 }

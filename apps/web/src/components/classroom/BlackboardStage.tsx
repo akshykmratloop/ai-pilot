@@ -2,6 +2,7 @@
 
 import { Skeleton } from "boneyard-js/react";
 import { Blackboard } from "@/visual-runtime";
+import { OpeningCard } from "./OpeningCard";
 import type { BlackboardStageProps } from "./types";
 
 const BONE_COLOR = "color-mix(in oklab, var(--chalk-dim) 22%, transparent)";
@@ -37,6 +38,7 @@ function SkeletonFixture() {
 
 export function BlackboardStage({
   slot,
+  opening = null,
   caption,
   paused,
   onRuntimeError,
@@ -52,17 +54,21 @@ export function BlackboardStage({
     >
       {isLoading && (
         <>
-          <Skeleton
-            name="blackboard-stage"
-            loading
-            color={BONE_COLOR}
-            darkColor={BONE_COLOR}
-            animate="shimmer"
-            className="min-h-0 flex-1"
-            fixture={<SkeletonFixture />}
-          >
-            <div className="h-full w-full" />
-          </Skeleton>
+          {opening ? (
+            <OpeningCard title={opening.title} note={opening.note} />
+          ) : (
+            <Skeleton
+              name="blackboard-stage"
+              loading
+              color={BONE_COLOR}
+              darkColor={BONE_COLOR}
+              animate="shimmer"
+              className="min-h-0 flex-1"
+              fixture={<SkeletonFixture />}
+            >
+              <div className="h-full w-full" />
+            </Skeleton>
+          )}
           <div role="status" className="sr-only">
             Aria is drawing the board
           </div>

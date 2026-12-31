@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ClassroomPhase, UseClassroom } from "@/lib/classroom/types";
+import type { UseClassroom } from "@/lib/classroom/types";
 import { useStt } from "@/lib/voice";
 import { micMessageFor } from "./micMessage";
-import { VISUAL_WAIT_MS } from "./playerTiming";
 import type { TeacherMood } from "./types";
 import { useNarrator } from "./useNarrator";
 
@@ -30,40 +29,24 @@ export interface PlayerApi {
 
 const DEEPER_PROMPT = "Please explain this step in more depth, with a simple example.";
 
-/** True once the step's picture is ready (or failed), or we have waited long enough for it. */
-function useVisualGate(phase: ClassroomPhase, step: number, isResolved: boolean): boolean {
-  const [waitedStep, setWaitedStep] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (phase !== "teaching" || isResolved) return;
-    const timer = setTimeout(() => setWaitedStep(step), VISUAL_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [phase, step, isResolved]);
-
-  return isResolved || waitedStep === step;
-}
-
 export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const { state, askQuestion, goToStep, next, pause, resume, finishAnswer } = classroom;
-  const { phase, lesson, currentStep, visuals, answer } = state;
+  const { phase, lesson, currentStep, answer } = state;
 
   const [isMuted, setIsMuted] = useState(false);
   const { speech, canSpeak, narrate, cancelSpeech } = useNarrator(isMuted);
   const { supported, listening, interim, error, start, stop } = useStt();
 
-  const slotState = visuals[currentStep]?.state;
-  const canNarrate = useVisualGate(
-    phase,
-    currentStep,
-    slotState === "ready" || slotState === "failed",
-  );
   const stepNarration = lesson?.steps[currentStep]?.narration ?? null;
   const answerNarration = answer?.narration ?? null;
 
+  // Narration no longer waits for the picture. The board already shows the step's title in
+  // chalk, the narration is self-contained prose, and the old gate cost up to 10 s of
+  // silence per step for a picture that may never have been coming.
   useEffect(() => {
-    if (phase !== "teaching" || stepNarration === null || !canNarrate) return;
+    if (phase !== "teaching" || stepNarration === null) return;
     return narrate(stepNarration, next);
-  }, [phase, currentStep, stepNarration, canNarrate, narrate, next]);
+  }, [phase, currentStep, stepNarration, narrate, next]);
 
   useEffect(() => {
     if (phase !== "answering" || answerNarration === null) return;
@@ -98,10 +81,7 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     void askQuestion(DEEPER_PROMPT, { deeper: true });
   }, [askQuestion]);
 
-  const isThinking =
-    phase === "planning" ||
-    (phase === "answering" && answer === null) ||
-    (phase === "teaching" && speech === null && !canNarrate);
+  const isThinking = phase === "planning" || (phase === "answering" && answer === null);
   const mood: TeacherMood = listening
     ? "listening"
     : speech !== null

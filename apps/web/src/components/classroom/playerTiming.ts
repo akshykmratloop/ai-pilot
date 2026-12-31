@@ -1,5 +1,3 @@
-/** How long to wait for a step's picture before teaching without it. */
-export const VISUAL_WAIT_MS = 10_000;
 export const MIN_READ_MS = 3_000;
 export const READ_MS_PER_WORD = 350;
 

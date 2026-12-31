@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { CreateLessonRequest, LessonEvent, LessonPlan } from "@aipilot/protocol";
 import type { LlmProvider } from "../providers/llm/base";
 import { errorCodeFor, errorEvent } from "./errorMapping";
@@ -26,8 +27,13 @@ export async function* createLessonEvents(
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
   try {
+    const lessonId = randomUUID();
+    // First thing on the wire, before any model call: the board writes the topic in chalk
+    // instead of shimmering for as long as the plan takes.
+    yield { type: "plan_started", lessonId, topic: request.topic, level: request.level };
+
     const moderation = moderateText(deps.llm, "topic", request.topic, request.level, work.signal);
-    const planning = planLesson(deps.llm, request.topic, request.level, work.signal);
+    const planning = planLesson(deps.llm, lessonId, request.topic, request.level, work.signal);
     planning.catch(() => undefined);
 
     const verdict = await moderation;

@@ -16,6 +16,8 @@ const INVALID_QUESTION_MESSAGE = "I couldn't read that question. Try asking it a
 
 function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction | null {
   switch (event.type) {
+    case "plan_started":
+      return isLessonStream ? actions.planStarted(event.lessonId, event.topic, event.level) : null;
     case "plan":
       return isLessonStream ? actions.plan(event.plan) : null;
     case "step_visual":

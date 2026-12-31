@@ -36,6 +36,8 @@ export interface ClassroomError {
 
 export interface ClassroomState {
   phase: ClassroomPhase;
+  /** Minted by the server and announced in `plan_started`, so it exists before the plan does. */
+  lessonId: string | null;
   topic: string;
   level: Level;
   lesson: LessonPlan | null;

@@ -2,7 +2,7 @@ import { VoiceError } from "@/lib/voice/types";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStt, useTts } from "@/lib/voice";
-import { VISUAL_WAIT_MS, readingTimeMs } from "./playerTiming";
+import { readingTimeMs } from "./playerTiming";
 import { usePlayer } from "./usePlayer";
 import {
   LESSON,
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("usePlayer - step narration", () => {
-  it("speaks the step once its picture is ready, then moves on when speech ends", () => {
+  it("speaks the step as soon as it has the words, then moves on when speech ends", () => {
     const tts = makeTts();
     vi.mocked(useTts).mockReturnValue(tts);
     const classroom = makeClassroom(teachingState());
@@ -49,17 +49,17 @@ describe("usePlayer - step narration", () => {
     expect(result.current.speech).toBeNull();
   });
 
-  it("waits for a pending picture, then teaches anyway after the wait limit", () => {
+  // The old build held the narration for up to 10 s waiting for the picture, which is the
+  // silence the owner heard. The board writes the step's title in chalk instead.
+  it("does not wait for a pending picture before teaching", () => {
     const tts = makeTts();
     vi.mocked(useTts).mockReturnValue(tts);
     const classroom = makeClassroom(teachingState({ 0: PENDING }));
     const { result } = renderHook(() => usePlayer(classroom));
 
-    expect(tts.speak).not.toHaveBeenCalled();
-    expect(result.current.mood).toBe("thinking");
-
-    act(() => void vi.advanceTimersByTime(VISUAL_WAIT_MS));
     expect(tts.speak).toHaveBeenCalledTimes(1);
+    expect(tts.speak).toHaveBeenCalledWith(STEP_ONE, expect.any(Object));
+    expect(result.current.mood).toBe("speaking");
   });
 
   it("does not restart narration when another step's picture arrives", () => {

@@ -6,6 +6,7 @@ import type { ClassroomState, VisualSlot } from "./types";
 export function initialClassroomState(): ClassroomState {
   return {
     phase: "idle",
+    lessonId: null,
     topic: "",
     level: "primary",
     lesson: null,
@@ -34,6 +35,16 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
 
     case "stream_ended":
       return { ...state, streaming: false };
+
+    // Nothing has been planned yet, so the phase stays "planning"; what changes is that the
+    // board now has a real title to write instead of a placeholder.
+    case "plan_started":
+      return {
+        ...state,
+        lessonId: action.lessonId,
+        topic: action.topic,
+        level: action.level,
+      };
 
     case "plan": {
       const visuals: Record<number, VisualSlot> = {};

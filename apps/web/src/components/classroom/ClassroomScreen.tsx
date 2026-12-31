@@ -10,11 +10,19 @@ import { ErrorState, FinishedBanner } from "./ClassroomStates";
 import { ControlBar } from "./ControlBar";
 import { StepRail } from "./StepRail";
 import { TeacherPanel } from "./TeacherPanel";
+import type { OpeningCardProps } from "./types";
 import { usePlayer } from "./usePlayer";
 
 export interface ClassroomScreenProps {
   topic: string;
   level: Level;
+}
+
+/** The step's own title once there is a plan, the topic until then. */
+function openingFor(stepTitle: string | null, topic: string): OpeningCardProps {
+  return stepTitle === null
+    ? { title: topic, note: "Aria is getting the class ready." }
+    : { title: stepTitle, note: "Aria is drawing this one." };
 }
 
 export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
@@ -37,6 +45,8 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const stageCaption = answer?.caption ?? step?.caption ?? null;
   const lastStep = lesson ? lesson.steps.length - 1 : 0;
   const stageIndex = answer?.visual ? ANSWER_VISUAL_INDEX : currentStep;
+  // An answer's picture has nothing to write yet; a step always has at least its topic.
+  const opening = answer?.visual ? null : openingFor(step?.title ?? null, state.topic || topic);
 
   return (
     <>
@@ -67,6 +77,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                 <div className="aspect-video lg:aspect-auto lg:min-h-0 lg:flex-1">
                   <BlackboardStage
                     slot={stageSlot}
+                    opening={opening}
                     caption={stageCaption}
                     paused={phase === "paused" || player.isListening}
                     onRuntimeError={(message) => void repairVisual(stageIndex, message)}

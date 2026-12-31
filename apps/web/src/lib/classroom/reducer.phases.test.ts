@@ -27,6 +27,20 @@ describe("classroomReducer - phases", () => {
     expect(state.streaming).toBe(true);
   });
 
+  // The board needs the topic one tick after Start, long before the plan exists.
+  it("records the lesson id, topic and level from plan_started while still planning", () => {
+    const started = classroomReducer(initialClassroomState(), actions.streamStarted());
+    const state = classroomReducer(
+      started,
+      actions.planStarted(plan.lessonId, "Photosynthesis", "middle"),
+    );
+    expect(state.lessonId).toBe(plan.lessonId);
+    expect(state.topic).toBe("Photosynthesis");
+    expect(state.level).toBe("middle");
+    expect(state.phase).toBe("planning");
+    expect(state.lesson).toBeNull();
+  });
+
   it("keeps the current phase when a question stream starts", () => {
     const state = classroomReducer(teaching(), actions.streamStarted());
     expect(state.phase).toBe("teaching");

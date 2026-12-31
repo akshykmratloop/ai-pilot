@@ -7,17 +7,39 @@ import { createLimiter } from "./visualEvents";
 const request = { topic: "Photosynthesis", level: "primary" as const };
 
 describe("createLessonEvents", () => {
-  it("streams plan, one visual per step, then done", async () => {
+  it("streams plan_started, plan, one visual per step, then done", async () => {
     const deps = makeDeps();
     const events = await collect(createLessonEvents(deps, request, noAbort()));
-    expect(events[0]?.type).toBe("plan");
+    expect(events[0]?.type).toBe("plan_started");
+    expect(events[1]?.type).toBe("plan");
     expect(events.at(-1)?.type).toBe("done");
     const visuals = events.filter((event) => event.type === "step_visual");
     expect(visuals).toHaveLength(3);
-    if (events[0]?.type === "plan") {
-      expect(events[0].plan.steps.map((s) => s.index)).toEqual([0, 1, 2]);
-      expect(events[0].plan.topic).toBe("Photosynthesis");
-      expect(deps.store.get(events[0].plan.lessonId).level).toBe("primary");
+    if (events[1]?.type === "plan") {
+      expect(events[1].plan.steps.map((s) => s.index)).toEqual([0, 1, 2]);
+      expect(events[1].plan.topic).toBe("Photosynthesis");
+      expect(deps.store.get(events[1].plan.lessonId).level).toBe("primary");
+    }
+  });
+
+  // The board has nothing to draw until the plan lands, so the id and the topic go out
+  // ahead of every model call and the client writes the title in chalk immediately.
+  it("announces the lesson before calling any model, and keeps the id for the plan", async () => {
+    const deps = makeDeps();
+    const iterator = createLessonEvents(deps, request, noAbort());
+    const first = (await iterator.next()).value;
+    expect(first).toMatchObject({
+      type: "plan_started",
+      topic: "Photosynthesis",
+      level: "primary",
+    });
+    expect(deps.llm.calls).toHaveLength(0);
+
+    const rest = await collect(iterator);
+    const plan = rest.find((event) => event.type === "plan");
+    expect(first?.type === "plan_started" && plan?.type === "plan").toBe(true);
+    if (first?.type === "plan_started" && plan?.type === "plan") {
+      expect(plan.plan.lessonId).toBe(first.lessonId);
     }
   });
 
@@ -34,7 +56,7 @@ describe("createLessonEvents", () => {
       moderation_verdict: () => ({ allowed: false, reason: "Let us pick something else." }),
     });
     const events = await collect(createLessonEvents(deps, request, noAbort()));
-    expect(events).toEqual([
+    expect(events.filter((event) => event.type !== "plan_started")).toEqual([
       { type: "error", code: "topic_not_allowed", message: "Let us pick something else." },
     ]);
     expect(deps.store.size).toBe(0);
@@ -66,7 +88,9 @@ describe("createLessonEvents", () => {
       },
     });
     const events = await collect(createLessonEvents(deps, request, noAbort()));
-    expect(events).toMatchObject([{ type: "error", code: "provider_unavailable" }]);
+    expect(events.filter((event) => event.type !== "plan_started")).toMatchObject([
+      { type: "error", code: "provider_unavailable" },
+    ]);
   });
 
   it("stops quietly when the client disconnects", async () => {

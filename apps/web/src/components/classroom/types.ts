@@ -4,9 +4,16 @@ import type { ChatMessage, ClassroomPhase, VisualSlot } from "@/lib/classroom/ty
 /** How Aria (the teacher avatar) should look right now. */
 export type TeacherMood = "idle" | "speaking" | "listening" | "thinking";
 
+export interface OpeningCardProps {
+  title: string;
+  note: string;
+}
+
 export interface BlackboardStageProps {
   /** null = no step yet (plan still loading). */
   slot: VisualSlot | null;
+  /** Written in chalk while there is no picture; null falls back to a skeleton. */
+  opening?: OpeningCardProps | null;
   /** Short line shown over the bottom of the board. */
   caption: string | null;
   /** Freezes animation inside the board. */

@@ -62,7 +62,7 @@ describe("POST /v1/lessons validation", () => {
 });
 
 describe("POST /v1/lessons stream", () => {
-  it("streams plan, one visual per step, then done", async () => {
+  it("streams plan_started, plan, one visual per step, then done", async () => {
     app = await startApp();
     const res = await create(app, { topic: "Photosynthesis", level: "primary" });
     expect(res.statusCode).toBe(200);
@@ -71,10 +71,12 @@ describe("POST /v1/lessons stream", () => {
 
     const events = parseSse(res.body);
     const types = events.map((event) => event.type);
-    expect(types[0]).toBe("plan");
+    expect(types[0]).toBe("plan_started");
+    expect(types[1]).toBe("plan");
     expect(types.at(-1)).toBe("done");
     expect(types.filter((type) => type === "step_visual")).toHaveLength(3);
-    expect(events[0]).toMatchObject({ type: "plan", plan: { topic: "Photosynthesis" } });
+    expect(events[0]).toMatchObject({ type: "plan_started", topic: "Photosynthesis" });
+    expect(events[1]).toMatchObject({ type: "plan", plan: { topic: "Photosynthesis" } });
   });
 
   it("sends the moderation refusal as a stream error and nothing else", async () => {
@@ -83,7 +85,8 @@ describe("POST /v1/lessons stream", () => {
     );
     const res = await create(app, { topic: "Something unsuitable" });
     expect(res.statusCode).toBe(200);
-    expect(parseSse(res.body)).toEqual([
+    const events = parseSse(res.body).filter((event) => event.type !== "plan_started");
+    expect(events).toEqual([
       { type: "error", code: "topic_not_allowed", message: "Not for class." },
     ]);
   });
@@ -96,7 +99,7 @@ describe("POST /v1/lessons stream", () => {
     });
     app = await startApp(deps);
     const res = await create(app, { topic: "Photosynthesis" });
-    const events = parseSse(res.body);
+    const events = parseSse(res.body).filter((event) => event.type !== "plan_started");
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "error", code: "internal_error" });
     expect(res.body).not.toContain("secret internal detail");

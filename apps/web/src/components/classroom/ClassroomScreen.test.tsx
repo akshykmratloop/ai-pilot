@@ -11,15 +11,18 @@ vi.mock("@/lib/voice", () => ({ useTts: vi.fn(), useStt: vi.fn() }));
 vi.mock("./BlackboardStage", () => ({
   BlackboardStage: ({
     slot,
+    opening,
     caption,
     onRuntimeError,
   }: {
     slot: { state: string } | null;
+    opening?: { title: string; note: string } | null;
     caption: string | null;
     onRuntimeError?: (message: string) => void;
   }) => (
     <div>
       Board: {caption}
+      {opening && <span>Writing: {opening.title}</span>}
       {slot?.state === "ready" && (
         <button onClick={() => onRuntimeError?.("ReferenceError: boom")}>Crash picture</button>
       )}
@@ -67,6 +70,34 @@ describe("ClassroomScreen", () => {
     expect(await screen.findByText("Narration for step 1 goes here.")).toBeVisible();
     expect(screen.getByRole("button", { name: /Step 2/ })).toBeVisible();
     expect(streamLessonEvents).toHaveBeenCalledTimes(1);
+  });
+
+  // The owner's complaint was that the board arrives after the text beside it. The board
+  // must never be the empty half of the screen: it has the topic before the plan exists,
+  // and the step rail cannot appear before it.
+  it("writes on the board before the plan arrives, and never after the step rail", async () => {
+    let releasePlan = (): void => undefined;
+    const planArrived = new Promise<void>((resolve) => {
+      releasePlan = resolve;
+    });
+    vi.mocked(streamLessonEvents).mockImplementation(async function* () {
+      yield {
+        type: "plan_started",
+        lessonId: LESSON.lessonId,
+        topic: "Photosynthesis",
+        level: "primary",
+      } as LessonEvent;
+      await planArrived;
+      yield { type: "plan", plan: LESSON };
+    });
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+
+    expect(await screen.findByText("Writing: Photosynthesis")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Step 2/ })).not.toBeInTheDocument();
+
+    releasePlan();
+    expect(await screen.findByRole("button", { name: /Step 2/ })).toBeVisible();
+    expect(screen.getByText(`Writing: ${LESSON.steps[0]?.title}`)).toBeVisible();
   });
 
   it("explains a refused topic without offering a pointless retry", async () => {

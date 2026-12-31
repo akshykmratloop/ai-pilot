@@ -29,6 +29,39 @@ describe("BlackboardStage", () => {
     expect(screen.getByText("Aria is drawing the board")).toBeInTheDocument();
   });
 
+  // The point of the card: the board carries readable content from the first frame,
+  // instead of shimmering for as long as the picture takes to generate.
+  it("writes the opening card instead of a skeleton while there is no picture", () => {
+    render(
+      <BlackboardStage
+        slot={null}
+        opening={{ title: "How Plants Make Food", note: "Aria is getting the class ready." }}
+        caption={null}
+        paused={false}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "How Plants Make Food" })).toBeInTheDocument();
+    expect(screen.getByText("Aria is getting the class ready.")).toBeInTheDocument();
+    expect(screen.getByText("Aria is drawing the board")).toBeInTheDocument();
+  });
+
+  it("drops the card the moment a real picture is ready", () => {
+    const slot: VisualSlot = {
+      state: "ready",
+      visual: { stepIndex: 0, kind: "svg", html: "<p>Test</p>" },
+    };
+    render(
+      <BlackboardStage
+        slot={slot}
+        opening={{ title: "Sunlight", note: "Aria is drawing this one." }}
+        caption={null}
+        paused={false}
+      />,
+    );
+    expect(screen.queryByRole("heading", { name: "Sunlight" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("blackboard")).toBeInTheDocument();
+  });
+
   it("shows failed message when slot.state is failed", () => {
     const slot: VisualSlot = { state: "failed" };
     render(<BlackboardStage slot={slot} caption={null} paused={false} />);

@@ -143,6 +143,18 @@
   }
 }
 
+/* The chalk rule under the board's opening title, drawn left to right as if written. */
+@keyframes chalk-underline {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
 @keyframes aria-listen {
   0%,
   100% {

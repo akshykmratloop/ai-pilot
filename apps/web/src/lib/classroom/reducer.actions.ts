@@ -1,4 +1,4 @@
-import type { ErrorCode, LessonPlan } from "@aipilot/protocol";
+import type { ErrorCode, LessonPlan, Level } from "@aipilot/protocol";
 import type { VisualSlot } from "./types";
 
 // Action types
@@ -8,6 +8,13 @@ export interface StreamStartedAction {
 
 export interface StreamEndedAction {
   type: "stream_ended";
+}
+
+export interface PlanStartedAction {
+  type: "plan_started";
+  lessonId: string;
+  topic: string;
+  level: Level;
 }
 
 export interface PlanAction {
@@ -83,6 +90,7 @@ export interface ResetAction {
 export type ClassroomAction =
   | StreamStartedAction
   | StreamEndedAction
+  | PlanStartedAction
   | PlanAction
   | StepVisualAction
   | AnswerAction
@@ -102,6 +110,12 @@ export type ClassroomAction =
 export const actions = {
   streamStarted: (): StreamStartedAction => ({ type: "stream_started" }),
   streamEnded: (): StreamEndedAction => ({ type: "stream_ended" }),
+  planStarted: (lessonId: string, topic: string, level: Level): PlanStartedAction => ({
+    type: "plan_started",
+    lessonId,
+    topic,
+    level,
+  }),
   plan: (plan: LessonPlan): PlanAction => ({ type: "plan", plan }),
   stepVisual: (stepIndex: number, visual: VisualSlot): StepVisualAction => ({
     type: "step_visual",
