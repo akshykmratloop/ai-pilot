@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch makes an in-flight run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # The version comes from "packageManager" in package.json, so CI and laptops
+      # cannot drift apart.
+      - uses: pnpm/action-setup@v4
+
+      # 22 is the floor declared in "engines", so CI tests the version we claim to
+      # support rather than whatever is newest.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # --frozen-lockfile is the lockfile drift check: it fails if package.json and
+      # pnpm-lock.yaml disagree, instead of quietly resolving something else.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Lint
+        run: pnpm -r lint
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Test
+        run: pnpm -r test
+
+      # Mirrors the local pre-push gate. Warnings do not fail the build; errors do.
+      - name: react-doctor
+        working-directory: apps/web
+        run: npx react-doctor@latest . --fail-on error --offline
