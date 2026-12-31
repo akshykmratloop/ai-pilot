@@ -10,7 +10,7 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL);
 
-  const llm = createLlmProvider(config.LLM_PROVIDER, process.env);
+  const llm = createLlmProvider(config.LLM_PROVIDER, process.env, { log: logger });
   if (!llm.isAvailable()) {
     logger.warn({ provider: config.LLM_PROVIDER }, "LLM provider unavailable; lessons return 503");
   }

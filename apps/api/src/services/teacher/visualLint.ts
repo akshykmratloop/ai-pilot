@@ -41,8 +41,12 @@ const RULES: Rule[] = [
       /\b(window|self|globalThis)\s*\.\s*(parent|top|opener)\b|\bparent\s*\.\s*(document|postMessage|location)/,
     problem: "access to the parent window is not allowed",
   },
+  // Matches real navigation only. A bare `location` is a legitimate variable name in a
+  // drawing (`node.location.x`), and the old `\blocation\s*(\.|=)` rule cost a full
+  // regeneration every time a picture used one.
   {
-    pattern: /\bpostMessage\b|\bwindow\s*\.\s*open\b|\blocation\s*(\.|=)/,
+    pattern:
+      /\bpostMessage\b|\bwindow\s*\.\s*open\b|\b(?:window|document|self|top|parent)\s*\.\s*location\b|(?<![.\w$])location\s*\.\s*(?:href|assign|replace|reload|protocol|host|hostname|pathname|search|hash)\b|(?<![.\w$])location\s*=\s*['"`]/,
     problem: "messaging, popups and navigation are not allowed",
   },
 ];

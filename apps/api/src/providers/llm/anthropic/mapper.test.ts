@@ -44,4 +44,22 @@ describe("loadAnthropicConfig", () => {
     expect(config.apiKey).toBeUndefined();
     expect(config.models).toEqual({ planner: "plan-x", visual: "visual-x", tutor: "tutor-x" });
   });
+
+  // Copying .env.example verbatim leaves `ANTHROPIC_API_KEY=`, which used to abort startup
+  // before the server ever listened, instead of registering the provider as unavailable.
+  it.each([
+    ["empty", ""],
+    ["whitespace", "   "],
+  ])("treats a %s key as absent rather than failing startup", (_name, value) => {
+    expect(loadAnthropicConfig({ ANTHROPIC_API_KEY: value }).apiKey).toBeUndefined();
+  });
+
+  it("trims a usable key", () => {
+    const key = ` ${"k".repeat(24)} `;
+    expect(loadAnthropicConfig({ ANTHROPIC_API_KEY: key }).apiKey).toBe("k".repeat(24));
+  });
+
+  it("still rejects a present but malformed key", () => {
+    expect(() => loadAnthropicConfig({ ANTHROPIC_API_KEY: "too-short" })).toThrow();
+  });
 });

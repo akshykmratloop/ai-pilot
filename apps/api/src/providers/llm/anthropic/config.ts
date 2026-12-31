@@ -1,7 +1,16 @@
 import { z } from "zod";
 
+/** A blank key means "not configured", so the provider registers unavailable instead of crashing. */
+const OptionalApiKey = z
+  .preprocess((value) => {
+    if (typeof value !== "string") return value;
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? undefined : trimmed;
+  }, z.string().min(20).optional())
+  .describe("Anthropic API key; blank or absent registers the provider as unavailable");
+
 const AnthropicEnvSchema = z.object({
-  ANTHROPIC_API_KEY: z.string().min(20).optional(),
+  ANTHROPIC_API_KEY: OptionalApiKey,
   PLANNER_MODEL: z.string().min(3).default("claude-fable-5-1"),
   VISUAL_MODEL: z.string().min(3).default("claude-haiku-4-5-20251001"),
   TUTOR_MODEL: z.string().min(3).default("claude-haiku-4-5-20251001"),
