@@ -4,7 +4,7 @@ import { initialClassroomState } from "@/lib/classroom/reducer";
 import type { ClassroomLesson, ClassroomState, VisualSlot } from "@/lib/classroom/types";
 import type { UseSttResult, UseTtsResult } from "@/lib/voice";
 import { VISUAL_IDS } from "@/test/board.testkit";
-import type { PlayerClassroom } from "./usePlayer";
+import type { PlayerApi, PlayerClassroom } from "./usePlayer";
 
 export const LESSON: LessonPlan = {
   lessonId: "550e8400-e29b-41d4-a716-446655440000",
@@ -76,6 +76,33 @@ export function makeTts(overrides: Partial<UseTtsResult> = {}): UseTtsResult {
     cancel: vi.fn(),
     pause: vi.fn(),
     resume: vi.fn(),
+    ...overrides,
+  };
+}
+
+/**
+ * What `usePlayer` returns, for the components that are given it rather than calling it.
+ *
+ * `StageFrame` and `ClassroomAside` take the player as data, so their tests set a field — a mic
+ * error, "listening", "muted" — instead of mocking `useStt`/`useTts` and driving the hook to
+ * produce it.
+ */
+export function makePlayer(overrides: Partial<PlayerApi> = {}): PlayerApi {
+  return {
+    isPlaying: false,
+    isMuted: false,
+    canSpeak: true,
+    canListen: true,
+    isListening: false,
+    interim: "",
+    micError: null,
+    speech: null,
+    mood: "idle",
+    togglePlay: vi.fn(),
+    toggleMute: vi.fn(),
+    raiseHand: vi.fn(),
+    explainDeeper: vi.fn(),
+    sendQuestion: vi.fn(),
     ...overrides,
   };
 }

@@ -4,13 +4,9 @@ import type { Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useClassroom } from "@/lib/classroom/useClassroom";
-import { mark, stepScope } from "@/lib/perf/marks";
-import { BlackboardStage } from "./BlackboardStage";
-import { ChatDock } from "./ChatDock";
-import { ErrorState, FinishedBanner } from "./ClassroomStates";
-import { ControlBar } from "./ControlBar";
-import { StepRail } from "./StepRail";
-import { TeacherPanel } from "./TeacherPanel";
+import { ClassroomAside } from "./ClassroomAside";
+import { ErrorState } from "./ClassroomStates";
+import { StageFrame } from "./StageFrame";
 import { useLessonControls } from "./useLessonControls";
 import { usePlayer } from "./usePlayer";
 
@@ -23,7 +19,8 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const classroom = useClassroom();
   const player = usePlayer(classroom);
   const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
-  const { phase, lesson, currentStep, visuals, answer, chat, error } = state;
+  const { phase, lesson, error } = state;
+  const controls = useLessonControls(state, topic);
 
   useEffect(() => {
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
@@ -38,18 +35,6 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
       reset();
     };
   }, [topic, level, startLesson, reset]);
-
-  const {
-    step,
-    canPrevious,
-    canNext,
-    disabled,
-    stageSlot,
-    stageCaption,
-    stageItem,
-    stageIndex,
-    opening,
-  } = useLessonControls(state, topic);
 
   return (
     <>
@@ -76,72 +61,26 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
-              <section className="flex flex-col gap-3 lg:min-h-0">
-                <div className="aspect-video lg:aspect-auto lg:min-h-0 lg:flex-1">
-                  <BlackboardStage
-                    slot={stageSlot}
-                    opening={opening}
-                    caption={stageCaption}
-                    paused={phase === "paused" || player.isListening}
-                    onRuntimeError={(message) =>
-                      void repairVisual(stageItem?.visualId ?? null, message)
-                    }
-                    onVisualReady={() => void mark("visual-ready", stepScope(stageIndex))}
-                  />
-                </div>
-                <ControlBar
-                  phase={phase}
-                  isPlaying={player.isPlaying}
-                  canPrevious={canPrevious}
-                  canNext={canNext}
-                  isMuted={player.isMuted}
-                  isListening={player.isListening}
-                  canListen={player.canListen}
-                  canSpeak={player.canSpeak}
-                  disabled={disabled}
-                  onPrevious={previous}
-                  onNext={next}
-                  onTogglePlay={player.togglePlay}
-                  onToggleMute={player.toggleMute}
-                  onRaiseHand={player.raiseHand}
-                  onExplainDeeper={player.explainDeeper}
-                  className="rounded-lg border"
-                />
-                {phase === "finished" && <FinishedBanner onReplay={() => goToStep(0)} />}
-              </section>
-
-              <aside className="flex flex-col gap-3 lg:min-h-0">
-                <TeacherPanel
-                  mood={player.mood}
-                  speech={player.speech}
-                  stepTitle={step?.title ?? null}
-                  isPlanning={phase === "planning" || phase === "idle"}
-                  className="shrink-0"
-                />
-                {/* Unconditional: `lesson` is null until the first `plan_step`, so gating on it
-                    hid the rail during planning instead of showing its skeleton. */}
-                <StepRail
-                  steps={lesson?.steps ?? []}
-                  visuals={visuals}
-                  currentStep={currentStep}
-                  onSelect={goToStep}
-                  className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
-                />
-                <div className="h-72 overflow-hidden rounded-lg border border-border lg:h-auto lg:min-h-0 lg:flex-1">
-                  <ChatDock
-                    messages={chat}
-                    disabled={disabled}
-                    isBusy={phase === "answering" && answer === null}
-                    interim={player.interim}
-                    onSend={player.sendQuestion}
-                  />
-                </div>
-                {player.micError && (
-                  <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-                    {player.micError}
-                  </p>
-                )}
-              </aside>
+              <StageFrame
+                phase={phase}
+                controls={controls}
+                player={player}
+                onPrevious={previous}
+                onNext={next}
+                onReplay={() => goToStep(0)}
+                onRepair={repairVisual}
+              />
+              <ClassroomAside
+                state={state}
+                stepTitle={controls.step?.title ?? null}
+                disabled={controls.disabled}
+                mood={player.mood}
+                speech={player.speech}
+                interim={player.interim}
+                micError={player.micError}
+                onSelectStep={goToStep}
+                onSend={player.sendQuestion}
+              />
             </div>
           </div>
         )}
