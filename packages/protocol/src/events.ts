@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { LessonPlanSchema, StepVisualSchema } from "./lesson";
+import { boundedText } from "./sanitize";
+
+export const ERROR_CODES = [
+  "invalid_request",
+  "rate_limited",
+  "topic_not_allowed",
+  "lesson_not_found",
+  "provider_unavailable",
+  "upstream_error",
+  "internal_error",
+] as const;
+export const ErrorCodeSchema = z.enum(ERROR_CODES);
+export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+export const LessonEventSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("plan"), plan: LessonPlanSchema }),
+  z.object({ type: z.literal("step_visual"), visual: StepVisualSchema }),
+  z.object({
+    type: z.literal("step_visual_failed"),
+    stepIndex: z.number().int().min(0).max(20),
+    reason: boundedText(1, 200),
+  }),
+  z.object({
+    type: z.literal("answer"),
+    narration: boundedText(1, 1500),
+    caption: boundedText(1, 200),
+    insertAfterStep: z.number().int().min(0).max(20).nullable(),
+  }),
+  z.object({ type: z.literal("done") }),
+  z.object({ type: z.literal("error"), code: ErrorCodeSchema, message: boundedText(1, 300) }),
+]);
+export type LessonEvent = z.infer<typeof LessonEventSchema>;
+
+export function encodeSse(event: LessonEvent): string {
+  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+}
