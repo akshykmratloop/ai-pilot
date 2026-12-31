@@ -34,6 +34,16 @@ export interface StructuredRequest<T> extends TextRequest {
   schemaDescription: string;
 }
 
+/**
+ * Deltas in order, then nothing. `observe` fires once when the stream ends, exactly as it
+ * does for a call, so a streamed answer and an awaited one report usage the same way.
+ *
+ * Required, not optional, on purpose: the decorator chain is four deep, and an optional
+ * method that one decorator forgot to forward would turn this seam silently back into a
+ * non-streaming one — with nothing failing to say so.
+ */
+export type TextStream = AsyncIterable<string>;
+
 /** What only the vendor module can see about one round trip, in domain words. */
 export const ModelUsageSchema = z.object({
   /** The model the provider actually served, read from the response, not from config. */
@@ -64,8 +74,15 @@ export const ModelCallRecordSchema = z.object({
   tier: ModelTierSchema,
   /** null when no response arrived: missing credentials, transport failure, timeout. */
   model: z.string().min(1).nullable(),
-  /** Wall clock around the provider call. Time to LAST token: nothing here streams yet. */
+  /** Wall clock around the provider call, to the LAST token. See `firstDeltaMs` for TTFT. */
   latencyMs: z.number().int().min(0),
+  /**
+   * Time to the FIRST token, for a streamed call only; null for an awaited one, which has
+   * no such moment. This is the only place TTFT can be read from, and §2.3's whole speed
+   * story is a TTFT story — `latencyMs` alone cannot distinguish a slow first token from a
+   * long answer.
+   */
+  firstDeltaMs: z.number().int().min(0).nullable(),
   inputTokens: z.number().int().min(0).nullable(),
   outputTokens: z.number().int().min(0).nullable(),
   cachedInputTokens: z.number().int().min(0).nullable(),
@@ -93,4 +110,6 @@ export interface LlmProvider {
   /** `observe` is registry-private: only MeteringLlmProvider passes it. Core never does. */
   generateText(request: TextRequest, observe?: UsageObserver): Promise<string>;
   generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T>;
+  /** Same answer as `generateText`, delta by delta. See `TextStream`. */
+  stream(request: TextRequest, observe?: UsageObserver): TextStream;
 }

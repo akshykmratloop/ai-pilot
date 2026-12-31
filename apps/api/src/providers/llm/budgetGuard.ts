@@ -1,4 +1,10 @@
-import type { LlmProvider, StructuredRequest, TextRequest, UsageObserver } from "./base";
+import type {
+  LlmProvider,
+  StructuredRequest,
+  TextRequest,
+  TextStream,
+  UsageObserver,
+} from "./base";
 import { LlmError } from "./errors";
 
 /**
@@ -72,6 +78,19 @@ export class BudgetGuardProvider implements LlmProvider {
     if (!this.inner.isAvailable()) return this.inner.generateStructured(request, observe);
     const stop = this.charge();
     return stop ? Promise.reject(stop) : this.inner.generateStructured(request, observe);
+  }
+
+  /**
+   * Charged once, when the stream is asked for: the ceiling counts round trips, and a stream
+   * is one. The refusal surfaces on the first `next()` because this returns an iterable, not
+   * a promise — a synchronous throw would reach a different catch from the rejections above.
+   */
+  async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    if (this.inner.isAvailable()) {
+      const stop = this.charge();
+      if (stop) throw stop;
+    }
+    yield* this.inner.stream(request, observe);
   }
 
   /**

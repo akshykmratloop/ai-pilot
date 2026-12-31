@@ -15,6 +15,24 @@ const STRUCTURED = {
   schemaDescription: "d",
 };
 
+describe("CountingLlmProvider.stream", () => {
+  it("counts one stream as one call, not one per delta", async () => {
+    const inner = new FakeLlmProvider(undefined, () => "a b c");
+    const provider = new CountingLlmProvider(inner);
+
+    for await (const delta of provider.stream({
+      tier: "planner",
+      system: "s",
+      prompt: "p",
+      maxTokens: 10,
+    })) {
+      void delta;
+    }
+
+    expect(provider.counts().planner).toBe(1);
+  });
+});
+
 describe("CountingLlmProvider", () => {
   it("counts each tier separately and starts at zero", async () => {
     const counting = new CountingLlmProvider(new FakeLlmProvider(() => ({ ok: true })));

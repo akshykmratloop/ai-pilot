@@ -1,40 +1,7 @@
-import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
-import type { LlmProvider } from "./base";
 import { InvalidModelOutputError, UpstreamError } from "./errors";
 import { RetryingLlmProvider } from "./retrying";
-
-const PlanSchema = z.object({ title: z.string() });
-
-function apiError(status: number): Error {
-  return Object.assign(new Error(`HTTP ${status}`), { status });
-}
-
-type StructuredFn = LlmProvider["generateStructured"];
-
-/** `generateStructured` is generic, so a plain mock needs the interface's own signature. */
-function asStructured(mock: () => Promise<unknown>): StructuredFn {
-  return mock as StructuredFn;
-}
-
-function stub(overrides: Partial<LlmProvider>): LlmProvider {
-  return {
-    name: "stub",
-    isAvailable: () => true,
-    generateText: () => Promise.resolve("text"),
-    generateStructured: asStructured(() => Promise.resolve({ title: "plan" })),
-    ...overrides,
-  };
-}
-
-const textRequest = { tier: "visual" as const, system: "s", prompt: "p", maxTokens: 100 };
-const structuredRequest = {
-  ...textRequest,
-  tier: "planner" as const,
-  schema: PlanSchema,
-  schemaName: "lesson_plan",
-  schemaDescription: "a plan",
-};
+import { apiError, asStructured, stub, structuredRequest, textRequest } from "./retrying.testkit";
 
 describe("RetryingLlmProvider", () => {
   it("passes the inner provider's identity and availability through", () => {

@@ -20,6 +20,34 @@ const STRUCTURED = {
 
 const ok = () => new FakeLlmProvider(() => ({ ok: true }));
 
+describe("BudgetGuardProvider.stream", () => {
+  const drain = async (stream: AsyncIterable<string>) => {
+    for await (const delta of stream) void delta;
+  };
+
+  it("charges a stream once, however many deltas it carries", async () => {
+    const provider = new BudgetGuardProvider(new FakeLlmProvider(undefined, () => "a b c"), {
+      maxCalls: 1,
+    });
+
+    // Asserted through behaviour rather than a getter, so the class gains no public surface
+    // that exists only for a test. A ceiling of 1 pins the charge from both sides: a
+    // per-delta charge would blow it inside this first stream...
+    await expect(drain(provider.stream(TEXT))).resolves.toBeUndefined();
+    // ...and charging nothing would leave the next call allowed.
+    await expect(provider.generateText(TEXT)).rejects.toThrow(BudgetExceededError);
+  });
+
+  it("refuses on the first next() once the ceiling is spent, not at the call site", async () => {
+    const provider = new BudgetGuardProvider(ok(), { maxCalls: 1 });
+    await provider.generateText(TEXT);
+
+    // Calling stream() must not throw synchronously: callers catch one way, not two.
+    const stream = provider.stream(TEXT);
+    await expect(drain(stream)).rejects.toThrow(BudgetExceededError);
+  });
+});
+
 describe("BudgetGuardProvider", () => {
   it("passes a call straight through while there is budget left", async () => {
     const guard = new BudgetGuardProvider(ok(), { maxCalls: 2 });

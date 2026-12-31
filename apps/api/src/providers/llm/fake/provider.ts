@@ -3,6 +3,7 @@ import type {
   ModelUsage,
   StructuredRequest,
   TextRequest,
+  TextStream,
   UsageObserver,
 } from "../base";
 import { InvalidModelOutputError } from "../errors";
@@ -48,6 +49,24 @@ export class FakeLlmProvider implements LlmProvider {
     this.calls.push(request);
     observe?.({ ...NO_USAGE, ...this.usage(request) });
     return this.text(request);
+  }
+
+  /**
+   * The same answer as `generateText`, cut into deltas, so a streaming consumer can be tested
+   * without a network. Split per word rather than per character: a one-delta stream would let
+   * a consumer that only ever reads the first delta pass.
+   */
+  async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    // Checked before the call is recorded, because an aborted request is not a call. The
+    // contract suite caught that this double answered an already-cancelled stream happily,
+    // which would have let every abort test pass against the fake while proving nothing.
+    request.signal?.throwIfAborted();
+    this.calls.push(request);
+    const text = this.text(request);
+    for (const piece of text.split(/(?<=\s)/)) {
+      if (piece.length > 0) yield piece;
+    }
+    observe?.({ ...NO_USAGE, ...this.usage(request) });
   }
 
   async generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {

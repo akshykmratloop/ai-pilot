@@ -12,6 +12,7 @@ const record = (over: Partial<ModelCallRecord> = {}): ModelCallRecord => ({
   tier: "visual",
   model: "fake-model",
   latencyMs: 10,
+  firstDeltaMs: null,
   inputTokens: 1,
   outputTokens: 2,
   cachedInputTokens: 0,

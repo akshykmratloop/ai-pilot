@@ -1,4 +1,6 @@
-import type Anthropic from "@anthropic-ai/sdk";
+// A value import, not a type-only one: the stub throws the SDK's real `APIUserAbortError`
+// so the provider's "rethrow an abort unwrapped" branch is actually exercised.
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runLlmProviderContract } from "../contract";
@@ -21,6 +23,29 @@ function stubClient(
       create: async (params) => {
         seen.push(params);
         return onCreate(params);
+      },
+      // Streams the same message `onCreate` would have returned, one text delta per word,
+      // so the shared contract suite exercises the real event-filtering path above.
+      stream: (params, options) => {
+        const message = onCreate(params as Anthropic.MessageCreateParamsNonStreaming);
+        const text = message.content
+          .map((block) => (block.type === "text" ? block.text : ""))
+          .join("");
+        return {
+          async *[Symbol.asyncIterator]() {
+            if (options?.signal?.aborted === true) throw new Anthropic.APIUserAbortError();
+            for (const piece of text.split(/(?<=\s)/)) {
+              if (piece.length > 0) {
+                yield {
+                  type: "content_block_delta",
+                  index: 0,
+                  delta: { type: "text_delta", text: piece },
+                } as Anthropic.MessageStreamEvent;
+              }
+            }
+          },
+          finalMessage: async () => message,
+        };
       },
     },
   };

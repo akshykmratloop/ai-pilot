@@ -1,5 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmProvider, StructuredRequest, TextRequest, UsageObserver } from "../base";
+import type {
+  LlmProvider,
+  StructuredRequest,
+  TextRequest,
+  TextStream,
+  UsageObserver,
+} from "../base";
 import { InvalidModelOutputError, UpstreamError } from "../errors";
 import { UnavailableLlmProvider } from "../unavailable";
 import { loadAnthropicConfig, type AnthropicConfig } from "./config";
@@ -12,12 +18,26 @@ import {
   usageOf,
 } from "./mapper";
 
+/**
+ * `stream` is the SDK's `MessageStream`, narrowed to the two things this provider uses:
+ * async iteration over raw events, and the accumulated final message that carries usage.
+ * Narrowed rather than taken whole so the fake client in the tests stays small.
+ */
+export interface MessageStreamLike {
+  [Symbol.asyncIterator](): AsyncIterator<Anthropic.MessageStreamEvent>;
+  finalMessage(): Promise<Anthropic.Message>;
+}
+
 export interface MessagesClient {
   messages: {
     create(
       params: Anthropic.MessageCreateParamsNonStreaming,
       options?: { signal?: AbortSignal },
     ): Promise<Anthropic.Message>;
+    stream(
+      params: Anthropic.MessageStreamParams,
+      options?: { signal?: AbortSignal },
+    ): MessageStreamLike;
   };
 }
 
@@ -58,6 +78,37 @@ export class AnthropicLlmProvider implements LlmProvider {
       );
     }
     return parsed.data;
+  }
+
+  /**
+   * Text deltas as they arrive, then the usage from the accumulated final message. Usage is
+   * reported at the end because that is when the vendor knows it: `message_delta` carries it
+   * cumulatively and `finalMessage()` is the accumulated form.
+   *
+   * Iteration errors are wrapped in `UpstreamError` exactly as `call` wraps them, except an
+   * abort, so `classifyFailure` unwraps the same cause shape on both paths. Without the wrap
+   * a mid-stream 529 would classify as permanent and the retry policy would never see it.
+   */
+  async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    const params = buildTextParams(this.models[request.tier], request);
+    try {
+      // Opened inside the try as well, so a failure at open time is wrapped exactly like a
+      // failure mid-iteration instead of escaping unwrapped and classifying as permanent.
+      const stream = this.client.messages.stream(
+        params,
+        request.signal ? { signal: request.signal } : undefined,
+      );
+      for await (const event of stream) {
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          yield event.delta.text;
+        }
+      }
+      observe?.(usageOf(await stream.finalMessage()));
+    } catch (error) {
+      if (error instanceof Anthropic.APIUserAbortError) throw error;
+      const status = error instanceof Anthropic.APIError ? ` (HTTP ${error.status ?? "n/a"})` : "";
+      throw new UpstreamError(NAME, `Anthropic stream failed${status}`, error);
+    }
   }
 
   private async callStructured<T>(

@@ -5,6 +5,7 @@ import type {
   ModelUsage,
   StructuredRequest,
   TextRequest,
+  TextStream,
   UsageObserver,
 } from "./base";
 import { classifyFailure, type FailureKind } from "./retry";
@@ -16,6 +17,8 @@ interface MeteredCall {
   startedAt: number;
   failure: FailureKind | null;
   aborted: boolean;
+  /** Only a streamed call has a first token; an awaited one records null. */
+  firstDeltaAt?: number | undefined;
 }
 
 /**
@@ -53,6 +56,42 @@ export class MeteringLlmProvider implements LlmProvider {
     );
   }
 
+  /**
+   * One record when the stream ends, whatever ended it, plus the only TTFT this system can
+   * read. The usage the vendor pushes back arrives at the end too, so a partial answer the
+   * owner was still charged for is reported exactly as a rejected schema already is.
+   */
+  async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    let usage: ModelUsage | undefined;
+    const seen: UsageObserver = (value) => {
+      usage = value;
+      observe?.(value);
+    };
+    const startedAt = this.now();
+    let firstDeltaAt: number | undefined;
+    try {
+      for await (const delta of this.inner.stream(request, seen)) {
+        firstDeltaAt ??= this.now();
+        yield delta;
+      }
+      this.emit({
+        request,
+        schemaName: null,
+        usage,
+        startedAt,
+        failure: null,
+        aborted: false,
+        firstDeltaAt,
+      });
+    } catch (error) {
+      // Same abort reasoning as `run`: a cancelled lesson is not a failed call.
+      const aborted = request.signal?.aborted === true;
+      const failure = aborted ? null : classifyFailure(error);
+      this.emit({ request, schemaName: null, usage, startedAt, failure, aborted, firstDeltaAt });
+      throw error;
+    }
+  }
+
   private async run<T>(
     request: TextRequest,
     schemaName: string | null,
@@ -88,6 +127,8 @@ export class MeteringLlmProvider implements LlmProvider {
       tier: request.tier,
       model: usage?.model ?? null,
       latencyMs: Math.round(this.now() - call.startedAt),
+      firstDeltaMs:
+        call.firstDeltaAt === undefined ? null : Math.round(call.firstDeltaAt - call.startedAt),
       inputTokens: usage?.inputTokens ?? null,
       outputTokens: usage?.outputTokens ?? null,
       cachedInputTokens: usage?.cachedInputTokens ?? null,

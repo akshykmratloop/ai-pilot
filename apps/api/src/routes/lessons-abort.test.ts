@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import type { LlmProvider, StructuredRequest } from "../providers/llm/base";
+import type { LlmProvider, StructuredRequest, TextStream } from "../providers/llm/base";
 import { LessonStore } from "../services/lessonStore";
 import { startApp } from "../test/http";
 
@@ -29,6 +29,11 @@ class HangingPlannerProvider implements LlmProvider {
 
   async generateText(): Promise<string> {
     throw new Error("no text expected");
+  }
+
+  stream(): TextStream {
+    const fail = () => Promise.reject(new Error("no stream expected"));
+    return { [Symbol.asyncIterator]: () => ({ next: fail }) };
   }
 
   async generateStructured<T>(request: StructuredRequest<T>): Promise<T> {

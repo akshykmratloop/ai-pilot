@@ -1,7 +1,9 @@
 import type {
   LlmProvider,
+  ModelTier,
   StructuredRequest,
   TextRequest,
+  TextStream,
   UsageObserver,
 } from "../providers/llm/base";
 import { InvalidModelOutputError, LlmError, UpstreamError } from "../providers/llm/errors";
@@ -12,12 +14,31 @@ import type { FailureKind } from "../providers/llm/retry";
 export const TEXT_KEY = "text";
 
 /**
+ * Streams key by tier, not by `TEXT_KEY`: once the planner streams NDJSON and the visual
+ * tier streams HTML, a single shared key would make a planner stream and a picture stream
+ * indistinguishable, and a script aimed at one would be consumed by the other.
+ *
+ * Typed against `ModelTier` so adding a tier is a compile error here rather than a stream
+ * that silently has no key.
+ */
+export const STREAM_KEYS = {
+  planner: "stream:planner",
+  visual: "stream:visual",
+  tutor: "stream:tutor",
+} as const satisfies Record<ModelTier, string>;
+
+/**
  * A CLOSED key space. An open `Record<string, …>` was the design's worst defect: a typo
  * or a stale name returned `{}`, the provider answered instantly, the lesson reached
  * `done`, and the test passed green while proving nothing — the exact failure this double
  * exists to catch.
  */
-export type ScriptKey = typeof TEXT_KEY | "moderation_verdict" | "lesson_plan" | "teacher_answer";
+export type ScriptKey =
+  | typeof TEXT_KEY
+  | "moderation_verdict"
+  | "lesson_plan"
+  | "teacher_answer"
+  | (typeof STREAM_KEYS)[keyof typeof STREAM_KEYS];
 
 export class UnscriptedKeyError extends Error {
   constructor(readonly key: string) {
@@ -31,6 +52,13 @@ export interface ScriptedOutcome {
   readonly until?: Promise<unknown>;
   readonly delayMs?: number;
   readonly fail?: FailureKind;
+  /**
+   * Streams only: fail after this many deltas have reached the consumer, instead of before
+   * the first. This is the mid-stream kill the plan asks for on day one — it is the case
+   * that must NOT be retried, and no other control here can produce it, because `fail`
+   * alone always lands before any output.
+   */
+  readonly failAfterDeltas?: number;
 }
 
 /** Outcomes per key, consumed in arrival order; the last entry repeats forever. */
@@ -148,6 +176,26 @@ export class ScriptedLlmProvider implements LlmProvider {
     return this.inner.generateStructured(request, observe);
   }
 
+  /**
+   * The scripted controls apply before the first delta, exactly where a stream is still
+   * retryable. `failAfterDeltas` is the one that applies later, and it is deliberately the
+   * only way to produce a mid-stream kill.
+   */
+  async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    const { failAfterDeltas: failAfter } = await this.run(
+      STREAM_KEYS[request.tier],
+      request.signal,
+    );
+    let delivered = 0;
+    for await (const delta of this.inner.stream(request, observe)) {
+      if (failAfter !== undefined && delivered >= failAfter) {
+        throw failureFor("upstream_5xx", this.inner.name);
+      }
+      delivered += 1;
+      yield delta;
+    }
+  }
+
   /** Never falls through to a default: an unknown schema name is a broken test, loudly. */
   private keyFor(schemaName: string): ScriptKey {
     const known: readonly ScriptKey[] = [
@@ -161,7 +209,9 @@ export class ScriptedLlmProvider implements LlmProvider {
     return key;
   }
 
-  private async run(key: ScriptKey, signal?: AbortSignal): Promise<void> {
+  /** Returns the outcome it consumed, so a streaming caller reads `failAfterDeltas` from the
+   * same entry rather than consuming a second one by peeking. */
+  private async run(key: ScriptKey, signal?: AbortSignal): Promise<ScriptedOutcome> {
     const outcome = this.next(key);
     const attempt = this.consumed.get(key) ?? 1;
     const startSeq = (this.seq += 1);
@@ -180,6 +230,7 @@ export class ScriptedLlmProvider implements LlmProvider {
         endSeq: (this.seq += 1),
         outcome: "answered",
       });
+      return outcome;
     } catch (error) {
       this.timeline.push({
         key,

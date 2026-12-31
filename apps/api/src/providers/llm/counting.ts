@@ -1,4 +1,11 @@
-import type { LlmProvider, ModelTier, StructuredRequest, TextRequest, UsageObserver } from "./base";
+import type {
+  LlmProvider,
+  ModelTier,
+  StructuredRequest,
+  TextRequest,
+  TextStream,
+  UsageObserver,
+} from "./base";
 
 /** How many calls each tier was asked for. Not billable requests — see the class comment. */
 export type ModelCallCounts = Record<ModelTier, number>;
@@ -42,6 +49,12 @@ export class CountingLlmProvider implements LlmProvider {
   generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {
     this.tally[request.tier] += 1;
     return this.inner.generateStructured(request, observe);
+  }
+
+  /** One stream is one logical call, counted when it is asked for, not per delta. */
+  stream(request: TextRequest, observe?: UsageObserver): TextStream {
+    this.tally[request.tier] += 1;
+    return this.inner.stream(request, observe);
   }
 
   /** A copy, so a caller holding a snapshot cannot watch it change underneath them. */
