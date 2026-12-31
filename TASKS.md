@@ -49,7 +49,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta          | B3, G5             | 5d1474f |
 | ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan    | B2, B4, K2         | dc6641e |
 | ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined | B2, B3, G5, K1, K2 | 6d12f3f |
-| ⬜ TODO | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff    | G5, K1             | —       |
+| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff    | G5, K1             | 03c7814 |
 | ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)      | C2, C3, G1         | 9ae2c1b |
 | ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary         | C1–C5, A6, G4      | —       |
 | 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                  | E1–E3, E5          | 6673b6d |
