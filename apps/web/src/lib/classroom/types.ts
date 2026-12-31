@@ -1,7 +1,10 @@
 import type { ErrorCode, LessonPlan, Level, StepVisual } from "@aipilot/protocol";
 
+/** `repaired` marks a picture that was already regenerated once after a runtime crash; it is never retried. */
 export type VisualSlot =
-  { state: "pending" } | { state: "ready"; visual: StepVisual } | { state: "failed" };
+  | { state: "pending" }
+  | { state: "ready"; visual: StepVisual; repaired?: boolean }
+  | { state: "failed" };
 
 export type ClassroomPhase =
   | "idle" // nothing started
@@ -59,6 +62,8 @@ export interface ClassroomActions {
   resume(): void;
   /** The player calls this when the answer narration has finished: clears `answer`, returns to "teaching". */
   finishAnswer(): void;
+  /** The picture on the board crashed in the browser: redraw it once, else fall back to narration only. */
+  repairVisual(stepIndex: number, errorMessage: string): Promise<void>;
   /** Aborts streams and returns to the initial idle state. */
   reset(): void;
 }

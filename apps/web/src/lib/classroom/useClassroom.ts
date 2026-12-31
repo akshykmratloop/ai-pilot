@@ -7,6 +7,7 @@ import { streamLessonEvents, type LessonEvent } from "../sse/stream";
 import type { ClassroomAction } from "./reducer.actions";
 import { actions, classroomReducer, initialClassroomState } from "./reducer";
 import type { ClassroomState, UseClassroom } from "./types";
+import { useVisualRepair } from "./useVisualRepair";
 
 type StreamRef = MutableRefObject<AbortController | null>;
 
@@ -41,6 +42,8 @@ export const useClassroom: UseClassroom = () => {
   useEffect(() => {
     stateRef.current = state;
   });
+
+  const { repairVisual, abortRepairs } = useVisualRepair(stateRef, dispatch);
 
   useEffect(() => {
     return () => {
@@ -137,8 +140,9 @@ export const useClassroom: UseClassroom = () => {
     answerStreamRef.current?.abort();
     lessonStreamRef.current = null;
     answerStreamRef.current = null;
+    abortRepairs();
     dispatch(actions.reset());
-  }, []);
+  }, [abortRepairs]);
 
   const goToStep = useCallback((index: number) => dispatch(actions.goto(index)), []);
   const next = useCallback(() => dispatch(actions.next()), []);
@@ -157,6 +161,7 @@ export const useClassroom: UseClassroom = () => {
     pause,
     resume,
     finishAnswer,
+    repairVisual,
     reset,
   };
 };

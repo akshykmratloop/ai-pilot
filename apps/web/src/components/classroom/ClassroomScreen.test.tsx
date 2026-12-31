@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NetworkError } from "@/lib/api/errors";
 import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
@@ -9,7 +9,22 @@ import { LESSON, makeStt, makeTts } from "./usePlayer.testkit";
 vi.mock("@/lib/sse/stream", () => ({ streamLessonEvents: vi.fn() }));
 vi.mock("@/lib/voice", () => ({ useTts: vi.fn(), useStt: vi.fn() }));
 vi.mock("./BlackboardStage", () => ({
-  BlackboardStage: ({ caption }: { caption: string | null }) => <div>Board: {caption}</div>,
+  BlackboardStage: ({
+    slot,
+    caption,
+    onRuntimeError,
+  }: {
+    slot: { state: string } | null;
+    caption: string | null;
+    onRuntimeError?: (message: string) => void;
+  }) => (
+    <div>
+      Board: {caption}
+      {slot?.state === "ready" && (
+        <button onClick={() => onRuntimeError?.("ReferenceError: boom")}>Crash picture</button>
+      )}
+    </div>
+  ),
 }));
 
 function streamOf(...events: LessonEvent[]) {
@@ -75,5 +90,30 @@ describe("ClassroomScreen", () => {
     streamOf({ type: "plan", plan: LESSON });
     fireEvent.click(retry);
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+  });
+
+  it("asks the API to redraw a picture that crashed in the browser", async () => {
+    const visual = { stepIndex: 0, kind: "svg" as const, html: "<svg></svg>" };
+    vi.mocked(streamLessonEvents).mockImplementation(({ path }) =>
+      (async function* (): AsyncGenerator<LessonEvent> {
+        if (path === "/v1/lessons") {
+          yield { type: "plan", plan: LESSON };
+          yield { type: "step_visual", visual };
+        }
+        yield { type: "done" };
+      })(),
+    );
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Crash picture" }));
+
+    await waitFor(() =>
+      expect(streamLessonEvents).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: `/v1/lessons/${LESSON.lessonId}/steps/0/repair`,
+          body: { errorMessage: "ReferenceError: boom" },
+        }),
+      ),
+    );
   });
 });

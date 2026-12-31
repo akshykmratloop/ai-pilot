@@ -1,6 +1,6 @@
 "use client";
 
-import type { Level } from "@aipilot/protocol";
+import { ANSWER_VISUAL_INDEX, type Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useClassroom } from "@/lib/classroom/useClassroom";
@@ -20,7 +20,7 @@ export interface ClassroomScreenProps {
 export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const classroom = useClassroom();
   const player = usePlayer(classroom);
-  const { state, startLesson, reset, goToStep, next, previous } = classroom;
+  const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
   const { phase, lesson, currentStep, visuals, answer, chat, error } = state;
 
   useEffect(() => {
@@ -36,6 +36,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
   const stageSlot = answer?.visual ?? (lesson ? (visuals[currentStep] ?? null) : null);
   const stageCaption = answer?.caption ?? step?.caption ?? null;
   const lastStep = lesson ? lesson.steps.length - 1 : 0;
+  const stageIndex = answer?.visual ? ANSWER_VISUAL_INDEX : currentStep;
 
   return (
     <>
@@ -68,6 +69,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
                     slot={stageSlot}
                     caption={stageCaption}
                     paused={phase === "paused" || player.isListening}
+                    onRuntimeError={(message) => void repairVisual(stageIndex, message)}
                   />
                 </div>
                 <ControlBar
