@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   ANSWER_VISUAL_INDEX,
+  strings,
   type AskQuestionRequest,
   type LangCode,
   type Level,
@@ -14,9 +15,6 @@ import { moderateText } from "./teacher/moderation";
 import { replyToQuestion } from "./teacher/tutorReply";
 import { generateVisual } from "./teacher/visualGenerator";
 
-const DECLINE_NARRATION =
-  "That is not something we can talk about in class. Let's get back to our lesson, and ask me anything about it!";
-
 /** Streams the teacher's answer to a raised hand, plus an optional extra picture. */
 export async function* answerQuestionEvents(
   deps: LessonDeps,
@@ -27,8 +25,17 @@ export async function* answerQuestionEvents(
   const work = new AbortController();
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
+  /**
+   * Hoisted so the catch below can answer in the lesson's language. The `en` seed is reachable
+   * only when the store lookup itself threw — in which case there is no lesson whose language
+   * could have been used, and the message is `lesson_not_found`.
+   */
+  let lang: LangCode = "en";
   try {
-    const { plan, level, lang, history } = deps.store.get(lessonId);
+    const stored = deps.store.get(lessonId);
+    const { plan, level, history } = stored;
+    lang = stored.lang;
+    const copy = strings(lang).api;
     const moderation = moderateText(
       deps.llm,
       "question",
@@ -55,8 +62,8 @@ export async function* answerQuestionEvents(
     if (!(await moderation).allowed) {
       yield {
         type: "answer",
-        narration: DECLINE_NARRATION,
-        caption: "Back to our lesson",
+        narration: copy.declineNarration,
+        caption: copy.declineCaption,
         insertAfterStep: null,
         hasVisual: false,
       };
@@ -76,7 +83,7 @@ export async function* answerQuestionEvents(
     if (newVisual) {
       const step: LessonStep = {
         index: ANSWER_VISUAL_INDEX,
-        title: "Answer",
+        title: copy.answerTitle,
         narration: answer.narration,
         caption: answer.caption,
         visualBrief: newVisual.brief,
@@ -91,7 +98,7 @@ export async function* answerQuestionEvents(
   } catch (error) {
     if (signal.aborted) return;
     deps.log.warn({ err: error }, "answer generation failed");
-    yield errorEvent(errorCodeFor(error));
+    yield errorEvent(errorCodeFor(error), lang);
   } finally {
     signal.removeEventListener("abort", stop);
     work.abort();
@@ -122,6 +129,6 @@ async function answerVisualEvent(
     return { type: "board_item", item };
   } catch (error) {
     deps.log.warn({ err: error, visualId: identity.visualId }, "answer visual failed");
-    return { type: "board_item_failed", ...identity, reason: "Could not draw this picture" };
+    return { type: "board_item_failed", ...identity, reason: strings(lang).api.visualFailed };
   }
 }

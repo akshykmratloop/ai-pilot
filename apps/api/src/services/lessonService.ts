@@ -151,7 +151,7 @@ export async function* createLessonEvents(
     // parallel, so a blocked topic is refused before anything is spoken or drawn.
     const moderation = await verdict;
     if (!moderation.allowed) {
-      yield errorEvent("topic_not_allowed", moderation.reason);
+      yield errorEvent("topic_not_allowed", request.lang, moderation.reason);
       return;
     }
 
@@ -170,7 +170,7 @@ export async function* createLessonEvents(
   } catch (error) {
     if (signal.aborted) return;
     deps.log.warn({ err: error }, "lesson generation failed");
-    yield errorEvent(errorCodeFor(error));
+    yield errorEvent(errorCodeFor(error), request.lang);
   } finally {
     signal.removeEventListener("abort", stop);
     work.abort();

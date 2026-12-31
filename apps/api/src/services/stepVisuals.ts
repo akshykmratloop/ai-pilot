@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { CreateLessonRequest, LessonEvent, LessonStep } from "@aipilot/protocol";
+import {
+  strings,
+  type CreateLessonRequest,
+  type LessonEvent,
+  type LessonStep,
+} from "@aipilot/protocol";
 import type { LessonDeps } from "./lessonService";
 import { generateVisual } from "./teacher/visualGenerator";
 import { createLimiter, inCompletionOrder } from "./visualEvents";
@@ -47,7 +52,7 @@ export function drawStep(
         visualId,
         stepIndex: step.index,
         origin: "plan",
-        reason: "Could not draw this step",
+        reason: strings(request.lang).api.stepVisualFailed,
       };
     }
   };

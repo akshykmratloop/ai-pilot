@@ -1,16 +1,6 @@
-import type { ErrorCode, LessonEvent } from "@aipilot/protocol";
+import { strings, type ErrorCode, type LangCode, type LessonEvent } from "@aipilot/protocol";
 import { LlmError, ProviderUnavailableError } from "../providers/llm/errors";
 import { LessonNotFoundError } from "./lessonStore";
-
-const KID_SAFE_MESSAGE: Record<ErrorCode, string> = {
-  invalid_request: "That request was not valid.",
-  rate_limited: "Too many requests right now. Please wait a moment and try again.",
-  topic_not_allowed: "Let's pick a different topic that is great for class.",
-  lesson_not_found: "That class has ended. Please start a new one.",
-  provider_unavailable: "The teacher is not available right now. Please try again soon.",
-  upstream_error: "The teacher had trouble thinking that through. Please try again.",
-  internal_error: "Something went wrong on our side. Please try again.",
-};
 
 export function errorCodeFor(error: unknown): ErrorCode {
   if (error instanceof ProviderUnavailableError) return "provider_unavailable";
@@ -19,6 +9,17 @@ export function errorCodeFor(error: unknown): ErrorCode {
   return "internal_error";
 }
 
-export function errorEvent(code: ErrorCode, message?: string): LessonEvent {
-  return { type: "error", code, message: message ?? KID_SAFE_MESSAGE[code] };
+/**
+ * The one error event every stream ends with on failure.
+ *
+ * `lang` is required rather than defaulted, deliberately: this is the last thing a student hears,
+ * and a default would let a new call site ship English into a Hindi lesson silently. Every caller
+ * has the language in hand — from the request on the create route, from the stored lesson on the
+ * others.
+ *
+ * `message` still wins when given, because the only thing that passes one is the moderation
+ * verdict's own reason, which the model already wrote in the lesson's language.
+ */
+export function errorEvent(code: ErrorCode, lang: LangCode, message?: string): LessonEvent {
+  return { type: "error", code, message: message ?? strings(lang).api.kidSafe[code] };
 }

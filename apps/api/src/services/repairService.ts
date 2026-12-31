@@ -1,4 +1,12 @@
-import type { LessonEvent, LessonPlan, LessonStep, RepairVisualRequest } from "@aipilot/protocol";
+import {
+  strings,
+  type ApiStrings,
+  type LangCode,
+  type LessonEvent,
+  type LessonPlan,
+  type LessonStep,
+  type RepairVisualRequest,
+} from "@aipilot/protocol";
 import { errorCodeFor, errorEvent } from "./errorMapping";
 import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
@@ -22,16 +30,17 @@ function stepToRedraw(
   history: readonly ExchangeTurn[],
   stepIndex: number,
   origin: RepairVisualRequest["origin"],
+  copy: ApiStrings,
 ): LessonStep | undefined {
   if (origin === "talk") {
     const lastExchange = history[history.length - 1];
     if (!lastExchange) return undefined;
     return {
       index: stepIndex,
-      title: "Answer",
+      title: copy.answerTitle,
       narration: lastExchange.answer,
-      caption: "Answer visual",
-      visualBrief: "An illustration of the answer",
+      caption: copy.answerCaption,
+      visualBrief: copy.answerBrief,
       visualKind: "svg",
     };
   }
@@ -59,11 +68,15 @@ export async function* repairVisualEvents(
     ...identity,
     reason,
   });
+  /** Hoisted for the catch, exactly as in `questionService` — see the note there. */
+  let lang: LangCode = "en";
   try {
-    const { plan, level, lang, history } = deps.store.get(lessonId);
-    const step = stepToRedraw(plan, history, stepIndex, request.origin);
+    const stored = deps.store.get(lessonId);
+    const { plan, level, history } = stored;
+    lang = stored.lang;
+    const step = stepToRedraw(plan, history, stepIndex, request.origin, strings(lang).api);
     if (!step) {
-      yield* withLegacy(failed("Could not redraw this picture"), deps.eventsLegacy);
+      yield* withLegacy(failed(strings(lang).api.repairFailed), deps.eventsLegacy);
       yield { type: "done" };
       return;
     }
@@ -82,13 +95,13 @@ export async function* repairVisualEvents(
       yield* withLegacy({ type: "board_item", item }, deps.eventsLegacy);
     } catch (error) {
       deps.log.warn({ err: error, stepIndex, visualId: identity.visualId }, "repair visual failed");
-      yield* withLegacy(failed("Could not redraw this picture"), deps.eventsLegacy);
+      yield* withLegacy(failed(strings(lang).api.repairFailed), deps.eventsLegacy);
     }
     yield { type: "done" };
   } catch (error) {
     if (signal.aborted) return;
     deps.log.warn({ err: error }, "repair stream failed");
-    yield errorEvent(errorCodeFor(error));
+    yield errorEvent(errorCodeFor(error), lang);
   } finally {
     signal.removeEventListener("abort", stop);
     work.abort();
