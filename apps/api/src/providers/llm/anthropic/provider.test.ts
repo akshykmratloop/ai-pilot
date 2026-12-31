@@ -8,10 +8,19 @@ import { InvalidModelOutputError, UpstreamError } from "../errors";
 import { AnthropicLlmProvider, type MessagesClient } from "./provider";
 
 const MODELS = {
-  planner: "plan-model",
-  opener: "opener-model",
-  visual: "visual-model",
-  tutor: "tutor-model",
+  primary: {
+    planner: "plan-model",
+    opener: "opener-model",
+    visual: "visual-model",
+    tutor: "tutor-model",
+  },
+  // Distinct ids, so a test can tell which map the provider read rather than inferring it.
+  fallback: {
+    planner: "plan-model-old",
+    opener: "opener-model-old",
+    visual: "visual-model-old",
+    tutor: "tutor-model-old",
+  },
 };
 
 function message(content: unknown[]): Anthropic.Message {
@@ -84,6 +93,29 @@ describe("AnthropicLlmProvider", () => {
     await new AnthropicLlmProvider(client, MODELS).generateStructured(request);
     expect(client.seen[0]?.model).toBe("plan-model");
     expect(client.seen[0]?.tool_choice).toEqual({ type: "tool", name: "answer_tool" });
+  });
+
+  /**
+   * The other half of the fallback hop. Core asks for `attempt: "fallback"` — a domain word
+   * — and this is the only place it becomes a model id, which is what keeps Anthropic's ids
+   * out of `retrying.ts`.
+   */
+  it("serves the fallback attempt from the second model map", async () => {
+    const client = okClient();
+    const provider = new AnthropicLlmProvider(client, MODELS);
+    await provider.generateStructured({ ...request, attempt: "fallback" });
+    await provider.generateText({ ...request, tier: "visual", attempt: "fallback" });
+
+    expect(client.seen.map((params) => params.model)).toEqual([
+      "plan-model-old",
+      "visual-model-old",
+    ]);
+  });
+
+  it("treats an unset attempt as the primary model", async () => {
+    const client = okClient();
+    await new AnthropicLlmProvider(client, MODELS).generateText({ ...request, tier: "tutor" });
+    expect(client.seen[0]?.model).toBe("tutor-model");
   });
 
   describe("a model that rejects forced tool use", () => {

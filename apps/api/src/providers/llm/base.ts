@@ -23,12 +23,26 @@ export interface ModelCallTrace {
   stepIndex?: number;
 }
 
+/**
+ * Which generation of model this attempt wants, in DOMAIN words.
+ *
+ * Deliberately not a model id. The retry policy lives in core and the model is chosen inside
+ * the vendor module; core has to be able to say WHAT IT WANTS without knowing WHAT IT GETS,
+ * or the fallback hop would put Anthropic model ids in `retrying.ts` and break the seam rule
+ * that keeps every vendor inside `providers/<capability>/<vendor>/`.
+ *
+ * A provider with only one model per tier ignores it. Unset means `primary`.
+ */
+export const ModelAttemptSchema = z.enum(["primary", "fallback"]);
+export type ModelAttempt = z.infer<typeof ModelAttemptSchema>;
+
 export interface TextRequest {
   tier: ModelTier;
   system: string;
   prompt: string;
   maxTokens: number;
   reasoning?: ReasoningEffort;
+  attempt?: ModelAttempt;
   signal?: AbortSignal;
   trace?: ModelCallTrace;
 }

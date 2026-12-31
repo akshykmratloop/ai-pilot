@@ -73,7 +73,12 @@ describe("withRetry", () => {
       "plan",
     );
     expect(task).toHaveBeenCalledTimes(2);
-    expect(onRetry).toHaveBeenCalledWith({ attempt: 1, kind: "overloaded", delayMs: 400 });
+    expect(onRetry).toHaveBeenCalledWith({
+      attempt: 1,
+      kind: "overloaded",
+      delayMs: 400,
+      isFallback: false,
+    });
   });
 
   it("does not retry a permanent failure", async () => {

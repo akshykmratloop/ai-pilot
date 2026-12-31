@@ -56,8 +56,16 @@ export class AnthropicLlmProvider implements LlmProvider {
     return true;
   }
 
+  /**
+   * The one place a domain `attempt` becomes a concrete model id. Core asks for "fallback"
+   * and never learns what it got; the ids stay inside this folder, which is the seam rule.
+   */
+  private modelFor(request: TextRequest): string {
+    return this.models[request.attempt ?? "primary"][request.tier];
+  }
+
   async generateText(request: TextRequest, observe?: UsageObserver): Promise<string> {
-    const params = buildTextParams(this.models[request.tier], request);
+    const params = buildTextParams(this.modelFor(request), request);
     const message = await this.call(params, request.signal);
     observe?.(usageOf(message)); // before the throw below: rejected output was still paid for
     const text = extractText(message);
@@ -66,7 +74,7 @@ export class AnthropicLlmProvider implements LlmProvider {
   }
 
   async generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {
-    const message = await this.callStructured(this.models[request.tier], request);
+    const message = await this.callStructured(this.modelFor(request), request);
     observe?.(usageOf(message)); // before safeParse: a schema failure still cost output tokens
     const raw = extractToolInput(message, request.schemaName);
     const parsed = request.schema.safeParse(raw);
@@ -90,7 +98,7 @@ export class AnthropicLlmProvider implements LlmProvider {
    * a mid-stream 529 would classify as permanent and the retry policy would never see it.
    */
   async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
-    const params = buildTextParams(this.models[request.tier], request);
+    const params = buildTextParams(this.modelFor(request), request);
     try {
       // Opened inside the try as well, so a failure at open time is wrapped exactly like a
       // failure mid-iteration instead of escaping unwrapped and classifying as permanent.

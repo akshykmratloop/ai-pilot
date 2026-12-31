@@ -5,11 +5,26 @@ import type {
   TextStream,
   UsageObserver,
 } from "./base";
-import { withRetry, type FailureKind, type RetryOptions } from "./retry";
+import { withRetry, type FailureKind, type RetryAttemptInfo, type RetryOptions } from "./retry";
+
+/**
+ * Asks for the fallback model on the one extra attempt, and changes nothing otherwise.
+ *
+ * The returned request still carries a tier and never a model id: the vendor resolves
+ * `attempt` to a concrete model inside its own folder, which is what lets a core decorator
+ * drive a model switch without importing a vendor's ids.
+ */
+function forAttempt<R extends TextRequest>(request: R, info: RetryAttemptInfo): R {
+  return info.isFallback ? { ...request, attempt: "fallback" } : request;
+}
 
 export interface RetryLogger {
   warn(details: Record<string, unknown>, message: string): void;
 }
+
+export const RETRYING_LOG = "retrying model call";
+/** Its own message, because `delayMs: 0` on a "retrying" line reads like a bug otherwise. */
+export const FALLBACK_MESSAGE = "falling back to the second model";
 
 export interface RetryingOptions {
   attempts?: number;
@@ -38,14 +53,14 @@ export class RetryingLlmProvider implements LlmProvider {
 
   generateText(request: TextRequest, observe?: UsageObserver): Promise<string> {
     return withRetry(
-      () => this.inner.generateText(request, observe),
+      (info) => this.inner.generateText(forAttempt(request, info), observe),
       this.optionsFor(request, false),
     );
   }
 
   generateStructured<T>(request: StructuredRequest<T>, observe?: UsageObserver): Promise<T> {
     return withRetry(
-      () => this.inner.generateStructured(request, observe),
+      (info) => this.inner.generateStructured(forAttempt(request, info), observe),
       this.optionsFor(request, true),
     );
   }
@@ -61,11 +76,15 @@ export class RetryingLlmProvider implements LlmProvider {
    * the retry log cannot drift apart between the awaited and the streamed path. The guard
    * matters here in particular: `classifyFailure` maps `AbortError` to the transient
    * `timeout`, so without it an aborted slow stream would be retried.
+   *
+   * The fallback hop rides the same loop and so obeys the same rule: a different model is
+   * tried only while nothing has been yielded, never after the student has seen a word.
    */
   async *stream(request: TextRequest, observe?: UsageObserver): TextStream {
     const started = await withRetry(
-      async () => {
-        const iterator = this.inner.stream(request, observe)[Symbol.asyncIterator]();
+      async (info) => {
+        const attempted = forAttempt(request, info);
+        const iterator = this.inner.stream(attempted, observe)[Symbol.asyncIterator]();
         try {
           return { iterator, first: await iterator.next() };
         } catch (error) {
@@ -92,18 +111,23 @@ export class RetryingLlmProvider implements LlmProvider {
       ...(baseDelayMs === undefined ? {} : { baseDelayMs }),
       ...(request.signal ? { signal: request.signal } : {}),
       retryInvalidOutput,
+      // Always on. §3.3's policy is retry → fallback → reduced plan, and a lesson that dies
+      // while a second model was available is the failure this whole chain exists to remove.
+      fallbackAttempt: true,
       onRetry: ({
         attempt,
         kind,
         delayMs,
+        isFallback,
       }: {
         attempt: number;
         kind: FailureKind;
         delayMs: number;
+        isFallback: boolean;
       }) =>
         log?.warn(
-          { provider: this.inner.name, tier: request.tier, attempt, kind, delayMs },
-          "retrying model call",
+          { provider: this.inner.name, tier: request.tier, attempt, kind, delayMs, isFallback },
+          isFallback ? FALLBACK_MESSAGE : RETRYING_LOG,
         ),
     };
   }

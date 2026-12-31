@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ModelTier } from "../base";
+import type { ModelAttempt, ModelTier } from "../base";
 
 /** A blank key means "not configured", so the provider registers unavailable instead of crashing. */
 const OptionalApiKey = z
@@ -20,6 +20,13 @@ const AnthropicEnvSchema = z.object({
   OPENER_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   VISUAL_MODEL: z.string().min(3).default("claude-haiku-5-5"),
   TUTOR_MODEL: z.string().min(3).default("claude-haiku-5-5"),
+  // The second model, tried once after the retries are spent and only after a transient
+  // failure. The previous generation of each tier: known-good, available on the same key,
+  // and a genuinely different endpoint rather than the same one under another name.
+  PLANNER_MODEL_FALLBACK: z.string().min(3).default("claude-fable-5-1"),
+  OPENER_MODEL_FALLBACK: z.string().min(3).default("claude-haiku-4-5-20251001"),
+  VISUAL_MODEL_FALLBACK: z.string().min(3).default("claude-haiku-4-5-20251001"),
+  TUTOR_MODEL_FALLBACK: z.string().min(3).default("claude-haiku-4-5-20251001"),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(120_000),
   // 0 by default so every retry is the core policy's and shows up as its own record.
   // SDK-internal retries hide one to three HTTP calls inside a single latency number and
@@ -31,8 +38,11 @@ const AnthropicEnvSchema = z.object({
 
 export interface AnthropicConfig {
   apiKey: string | undefined;
-  /** Keyed by the tier enum, so a new tier cannot be added without a model to serve it. */
-  models: Record<ModelTier, string>;
+  /**
+   * Keyed by the attempt enum and then the tier enum, so neither a new tier nor a new
+   * attempt kind can be added without a model to serve it.
+   */
+  models: Record<ModelAttempt, Record<ModelTier, string>>;
   timeoutMs: number;
   maxRetries: number;
 }
@@ -42,10 +52,18 @@ export function loadAnthropicConfig(env: Record<string, string | undefined>): An
   return {
     apiKey: parsed.ANTHROPIC_API_KEY,
     models: {
-      planner: parsed.PLANNER_MODEL,
-      opener: parsed.OPENER_MODEL,
-      visual: parsed.VISUAL_MODEL,
-      tutor: parsed.TUTOR_MODEL,
+      primary: {
+        planner: parsed.PLANNER_MODEL,
+        opener: parsed.OPENER_MODEL,
+        visual: parsed.VISUAL_MODEL,
+        tutor: parsed.TUTOR_MODEL,
+      },
+      fallback: {
+        planner: parsed.PLANNER_MODEL_FALLBACK,
+        opener: parsed.OPENER_MODEL_FALLBACK,
+        visual: parsed.VISUAL_MODEL_FALLBACK,
+        tutor: parsed.TUTOR_MODEL_FALLBACK,
+      },
     },
     timeoutMs: parsed.ANTHROPIC_TIMEOUT_MS,
     maxRetries: parsed.ANTHROPIC_MAX_RETRIES,

@@ -100,12 +100,37 @@ describe("loadAnthropicConfig", () => {
       TUTOR_MODEL: "tutor-x",
     });
     expect(config.apiKey).toBeUndefined();
-    expect(config.models).toEqual({
+    expect(config.models.primary).toEqual({
       planner: "plan-x",
       opener: "opener-x",
       visual: "visual-x",
       tutor: "tutor-x",
     });
+  });
+
+  /**
+   * The fallback map must be complete without being configured: a tier whose second model
+   * is missing would only be discovered on the hop, which is the worst moment to discover it.
+   */
+  it("defaults every tier's fallback model to the previous generation", () => {
+    const config = loadAnthropicConfig({});
+    expect(config.models.fallback).toEqual({
+      planner: "claude-fable-5-1",
+      opener: "claude-haiku-4-5-20251001",
+      visual: "claude-haiku-4-5-20251001",
+      tutor: "claude-haiku-4-5-20251001",
+    });
+  });
+
+  it("takes each tier's fallback model from its own variable", () => {
+    const config = loadAnthropicConfig({
+      PLANNER_MODEL_FALLBACK: "plan-old",
+      TUTOR_MODEL_FALLBACK: "tutor-old",
+    });
+    expect(config.models.fallback.planner).toBe("plan-old");
+    expect(config.models.fallback.tutor).toBe("tutor-old");
+    // Untouched tiers keep their defaults rather than inheriting the one that was set.
+    expect(config.models.fallback.visual).toBe("claude-haiku-4-5-20251001");
   });
 
   // Copying .env.example verbatim leaves `ANTHROPIC_API_KEY=`, which used to abort startup
