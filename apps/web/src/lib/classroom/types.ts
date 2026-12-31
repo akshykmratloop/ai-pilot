@@ -40,6 +40,8 @@ export interface ClassroomState {
   visuals: Record<number, VisualSlot>;
   currentStep: number;
   answer: AnswerState | null;
+  /** Where to return once an answer has been given (a question can arrive after the lesson ended). */
+  resumePhase: "teaching" | "finished";
   chat: ChatMessage[];
   error: ClassroomError | null;
   /** True while an SSE request is open. */

@@ -12,6 +12,7 @@ export function initialClassroomState(): ClassroomState {
     visuals: {},
     currentStep: 0,
     answer: null,
+    resumePhase: "teaching",
     chat: [],
     error: null,
     streaming: false,
@@ -20,6 +21,11 @@ export function initialClassroomState(): ClassroomState {
 
 // Re-export actions for convenience
 export { actions } from "./reducer.actions";
+
+function resumePhaseFor(state: ClassroomState): ClassroomState["resumePhase"] {
+  if (state.phase === "answering") return state.resumePhase;
+  return state.phase === "finished" ? "finished" : "teaching";
+}
 
 export function classroomReducer(state: ClassroomState, action: ClassroomAction): ClassroomState {
   switch (action.type) {
@@ -101,7 +107,7 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
       return {
         ...state,
         answer: null,
-        phase: state.phase === "answering" ? "teaching" : state.phase,
+        phase: state.phase === "answering" ? state.resumePhase : state.phase,
         chat: chatWith(state.chat, "teacher", action.message),
       };
     }
@@ -110,13 +116,15 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
       return {
         ...state,
         phase: state.lesson ? "answering" : state.phase,
+        resumePhase: resumePhaseFor(state),
         chat: chatWith(state.chat, "student", action.question),
       };
 
     case "goto": {
       if (!state.lesson) return state;
       const clamped = Math.max(0, Math.min(action.index, state.lesson.steps.length - 1));
-      return { ...state, currentStep: clamped };
+      const phase = state.phase === "finished" ? "teaching" : state.phase;
+      return { ...state, currentStep: clamped, phase };
     }
 
     case "next": {
@@ -146,7 +154,7 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
     }
 
     case "answer_finished": {
-      return { ...state, answer: null, phase: "teaching" };
+      return { ...state, answer: null, phase: state.resumePhase };
     }
 
     case "request_failed": {
@@ -160,7 +168,7 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
       return {
         ...state,
         answer: null,
-        phase: state.phase === "answering" ? "teaching" : state.phase,
+        phase: state.phase === "answering" ? state.resumePhase : state.phase,
         chat: chatWith(state.chat, "teacher", action.userMessage),
       };
     }

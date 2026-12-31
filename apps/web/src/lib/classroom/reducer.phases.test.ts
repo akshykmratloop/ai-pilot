@@ -76,3 +76,34 @@ describe("classroomReducer - phases", () => {
     expect(state.phase).toBe("paused");
   });
 });
+
+describe("classroomReducer - answering after the lesson ended", () => {
+  const finished = () => classroomReducer(teaching(), actions.next());
+
+  it("returns to finished once the answer is done", () => {
+    let state = classroomReducer(finished(), actions.studentAsked("Why?"));
+    expect(state.phase).toBe("answering");
+    state = classroomReducer(state, actions.answer("Because.", "Why", null, false));
+    state = classroomReducer(state, actions.answerFinished());
+    expect(state.phase).toBe("finished");
+  });
+
+  it("returns to finished when the answer request fails", () => {
+    let state = classroomReducer(finished(), actions.studentAsked("Why?"));
+    state = classroomReducer(state, actions.error("upstream_error", "Oops"));
+    expect(state.phase).toBe("finished");
+  });
+
+  it("keeps the finished return point across a second question", () => {
+    let state = classroomReducer(finished(), actions.studentAsked("One?"));
+    state = classroomReducer(state, actions.studentAsked("Two?"));
+    state = classroomReducer(state, actions.answerFinished());
+    expect(state.phase).toBe("finished");
+  });
+
+  it("goto from finished resumes teaching at that step", () => {
+    const state = classroomReducer(finished(), actions.goto(0));
+    expect(state.phase).toBe("teaching");
+    expect(state.currentStep).toBe(0);
+  });
+});
