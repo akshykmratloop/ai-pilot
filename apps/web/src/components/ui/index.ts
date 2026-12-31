@@ -27,4 +27,4 @@ export {
   type ThemePreference,
 } from "./theme";
 export { ThemeToggle, type ThemeToggleProps } from "./ThemeToggle";
-export { APP_NAME, Wordmark, type WordmarkProps } from "./Wordmark";
+export { Wordmark, type WordmarkProps } from "./Wordmark";

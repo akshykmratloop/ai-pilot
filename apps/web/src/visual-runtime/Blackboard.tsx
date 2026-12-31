@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { BOARD_TOKENS } from "@/design/tokens";
+import { useStrings } from "@/lib/i18n";
 import { createBridge, type Bridge } from "./bridge";
 import { prepareVisual, type PreparedVisual } from "./prepareVisual";
 import type { BlackboardProps } from "./types";
@@ -61,6 +62,7 @@ export function Blackboard({
   className,
 }: BlackboardProps) {
   const isClient = useIsClient();
+  const copy = useStrings().classroom;
   const bridgeRef = useRef<Bridge | null>(null);
   const pausedRef = useRef(paused);
   const onErrorRef = useRef(onRuntimeError);
@@ -118,7 +120,7 @@ export function Blackboard({
             ref={attachFrame}
             sandbox={SANDBOX_FLAGS}
             srcDoc={prepared.srcDoc}
-            title="Blackboard"
+            title={copy.boardTitle}
             referrerPolicy="no-referrer"
             allow=""
             loading="eager"

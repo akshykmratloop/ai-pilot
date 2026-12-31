@@ -1,5 +1,11 @@
-import { ANSWER_VISUAL_INDEX, type BoardItem, type LessonStep } from "@aipilot/protocol";
+import {
+  ANSWER_VISUAL_INDEX,
+  type BoardItem,
+  type ClassroomStrings,
+  type LessonStep,
+} from "@aipilot/protocol";
 import { useMemo } from "react";
+import { useStrings } from "@/lib/i18n";
 import type { ClassroomState, VisualSlot } from "@/lib/classroom/types";
 import type { OpeningCardProps } from "./types";
 
@@ -18,10 +24,14 @@ export interface LessonControls {
 }
 
 /** The step's own title once there is a plan, the topic until then. */
-function openingFor(stepTitle: string | null, topic: string): OpeningCardProps {
+function openingFor(
+  stepTitle: string | null,
+  topic: string,
+  copy: ClassroomStrings,
+): OpeningCardProps {
   return stepTitle === null
-    ? { title: topic, note: "Aria is getting the class ready." }
-    : { title: stepTitle, note: "Aria is drawing this one." };
+    ? { title: topic, note: copy.openingPreparing }
+    : { title: stepTitle, note: copy.openingDrawing };
 }
 
 /**
@@ -36,7 +46,11 @@ function openingFor(stepTitle: string | null, topic: string): OpeningCardProps {
  * before the first `plan_started` arrives `state.topic` is still empty and the board must show
  * something.
  */
-export function deriveLessonControls(state: ClassroomState, topic: string): LessonControls {
+export function deriveLessonControls(
+  state: ClassroomState,
+  topic: string,
+  copy: ClassroomStrings,
+): LessonControls {
   const { lesson, planComplete, currentStep, visuals, answer } = state;
   const step = lesson?.steps[currentStep] ?? null;
   const stageSlot = answer?.visual ?? (lesson ? (visuals[currentStep] ?? null) : null);
@@ -65,11 +79,12 @@ export function deriveLessonControls(state: ClassroomState, topic: string): Less
      */
     stageIndex: stageItem?.origin === "talk" ? ANSWER_VISUAL_INDEX : currentStep,
     // An answer's picture has nothing to write yet; a step always has at least its topic.
-    opening: answer?.visual ? null : openingFor(step?.title ?? null, state.topic || topic),
+    opening: answer?.visual ? null : openingFor(step?.title ?? null, state.topic || topic, copy),
   };
 }
 
 /** `deriveLessonControls`, memoised against the state and topic it reads. */
 export function useLessonControls(state: ClassroomState, topic: string): LessonControls {
-  return useMemo(() => deriveLessonControls(state, topic), [state, topic]);
+  const copy = useStrings().classroom;
+  return useMemo(() => deriveLessonControls(state, topic, copy), [state, topic, copy]);
 }

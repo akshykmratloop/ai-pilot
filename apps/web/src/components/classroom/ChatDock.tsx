@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatDockProps } from "./types";
 import { TextField, cx } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 import { SendIcon } from "./classroomIcons";
 
 export function ChatDock({
@@ -13,6 +14,7 @@ export function ChatDock({
   onSend,
   className,
 }: ChatDockProps) {
+  const copy = useStrings().classroom;
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,12 +44,12 @@ export function ChatDock({
         ref={listRef}
         role="log"
         aria-live="polite"
-        aria-label="Chat messages"
+        aria-label={copy.chatLogLabel}
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 p-4 flex flex-col"
       >
         {showEmpty && (
           <div className="flex items-center justify-center h-full text-center text-text-dim">
-            <p className="text-sm max-w-xs">Raise your hand or type a question any time.</p>
+            <p className="text-sm max-w-xs">{copy.chatEmpty}</p>
           </div>
         )}
 
@@ -100,9 +102,9 @@ export function ChatDock({
       <form onSubmit={handleSubmit} noValidate className="border-t border-border p-4 flex gap-2">
         <TextField
           ref={inputRef}
-          label="Message"
+          label={copy.messageLabel}
           hideLabel
-          placeholder="Ask Aria a question..."
+          placeholder={copy.chatPlaceholder}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={disabled}
@@ -119,7 +121,7 @@ export function ChatDock({
               ? "bg-brand text-brand-contrast hover:opacity-90"
               : "bg-surface-2 text-text-dim opacity-60 cursor-not-allowed",
           )}
-          aria-label="Send message"
+          aria-label={copy.sendMessage}
         >
           <SendIcon className="w-5 h-5" />
         </button>

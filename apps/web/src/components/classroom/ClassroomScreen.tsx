@@ -3,6 +3,7 @@
 import type { Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 import { useClassroom } from "@/lib/classroom/useClassroom";
 import { ClassroomAside } from "./ClassroomAside";
 import { ErrorState } from "./ClassroomStates";
@@ -16,6 +17,7 @@ export interface ClassroomScreenProps {
 }
 
 export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
+  const copy = useStrings().classroom;
   const classroom = useClassroom();
   const player = usePlayer(classroom);
   const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
@@ -42,7 +44,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
         actions={
           <>
             <ButtonLink href="/" variant="secondary" size="sm">
-              New topic
+              {copy.newTopic}
             </ButtonLink>
             <ThemeToggle />
           </>

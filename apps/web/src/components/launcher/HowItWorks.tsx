@@ -1,5 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { HandIcon, MessageIcon, PencilIcon } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 
 interface Step {
   title: string;
@@ -8,35 +11,36 @@ interface Step {
   color: string;
 }
 
-const STEPS: readonly Step[] = [
-  {
-    title: "Ask",
-    text: "Type any topic or question, big or small.",
-    icon: <MessageIcon />,
-    color: "bg-accent-2/25 text-text",
-  },
-  {
-    title: "Watch Aria draw",
-    text: "She sketches live pictures and explains out loud.",
-    icon: <PencilIcon />,
-    color: "bg-accent-1/30 text-text",
-  },
-  {
-    title: "Raise your hand",
-    text: "Interrupt any time. Aria answers — and draws that too.",
-    icon: <HandIcon />,
-    color: "bg-accent-3/30 text-text",
-  },
-];
-
 export function HowItWorks() {
+  const copy = useStrings().launcher;
+  const steps: readonly Step[] = [
+    {
+      title: copy.howAskTitle,
+      text: copy.howAskText,
+      icon: <MessageIcon />,
+      color: "bg-accent-2/25 text-text",
+    },
+    {
+      title: copy.howDrawTitle,
+      text: copy.howDrawText,
+      icon: <PencilIcon />,
+      color: "bg-accent-1/30 text-text",
+    },
+    {
+      title: copy.howHandTitle,
+      text: copy.howHandText,
+      icon: <HandIcon />,
+      color: "bg-accent-3/30 text-text",
+    },
+  ];
+
   return (
     <section aria-labelledby="how-title" className="flex flex-col gap-4">
       <h2 id="how-title" className="text-2xl text-text">
-        How class works
+        {copy.howTitle}
       </h2>
       <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {STEPS.map((step, index) => (
+        {steps.map((step, index) => (
           <li
             key={step.title}
             className="flex items-start gap-3 rounded-lg border border-border bg-surface p-4"

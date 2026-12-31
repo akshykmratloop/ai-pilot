@@ -3,6 +3,7 @@
 import { Skeleton } from "boneyard-js/react";
 import type { StepRailProps } from "./types";
 import { cx } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 import { SpinnerIcon } from "@/components/ui";
 
 /** Matches the real rows: a status dot and a title line, three times over. */
@@ -20,6 +21,7 @@ function StepRailFixture() {
 }
 
 export function StepRail({ steps, visuals, currentStep, onSelect, className }: StepRailProps) {
+  const copy = useStrings().classroom;
   /**
    * The rail is empty between `plan_started` and the first `plan_step`. Since 1.4c streams the plan
    * a step at a time that window is visible, so it gets a skeleton rather than a collapsed nav.
@@ -30,7 +32,7 @@ export function StepRail({ steps, visuals, currentStep, onSelect, className }: S
    */
   if (steps.length === 0) {
     return (
-      <nav aria-label="Lesson steps" className={cx("flex flex-col", className)}>
+      <nav aria-label={copy.stepRailLabel} className={cx("flex flex-col", className)}>
         <Skeleton
           name="step-rail"
           loading
@@ -41,14 +43,14 @@ export function StepRail({ steps, visuals, currentStep, onSelect, className }: S
           <div className="h-full w-full" />
         </Skeleton>
         <div role="status" className="sr-only">
-          Aria is planning the lesson
+          {copy.planningStatus}
         </div>
       </nav>
     );
   }
 
   return (
-    <nav aria-label="Lesson steps" className={cx("flex flex-col", className)}>
+    <nav aria-label={copy.stepRailLabel} className={cx("flex flex-col", className)}>
       <ol className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1 p-3">
         {steps.map((step) => {
           const isCurrent = step.index === currentStep;

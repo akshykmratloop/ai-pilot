@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2, Mukta, Nunito } from "next/font/google";
 import type { ReactNode } from "react";
-import { APP_NAME, BoneyardRegistry, THEME_INIT_SCRIPT } from "@/components/ui";
+import { strings } from "@aipilot/protocol";
+import { BoneyardRegistry, THEME_INIT_SCRIPT } from "@/components/ui";
 import { PAPER_TOKENS_DARK, PAPER_TOKENS_LIGHT } from "@/design/tokens";
 import "./globals.css";
 
@@ -38,11 +39,18 @@ const bodyHi = Mukta({
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
+/**
+ * The root layout cannot know the lesson language: reading the cookie here would opt the entire
+ * app out of static prerendering, which §2.4 avoided by reading it in `app/page.tsx` instead. So
+ * the document title and description are English, and a per-language `generateMetadata` is a
+ * separate decision recorded for 1.13.
+ */
+const SHELL = strings("en").shell;
+
 export const metadata: Metadata = {
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description:
-    "An AI teacher for kids and students. Ask anything — Aria draws it live, explains it out loud, and answers your questions.",
-  applicationName: APP_NAME,
+  title: { default: SHELL.appName, template: `%s · ${SHELL.appName}` },
+  description: SHELL.appDescription,
+  applicationName: SHELL.appName,
 };
 
 export const viewport: Viewport = {

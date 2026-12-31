@@ -2,6 +2,7 @@
 
 import type { ClassroomError } from "@/lib/classroom/types";
 import { Button, ButtonLink, Card } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 
 export interface ErrorStateProps {
   error: ClassroomError | null;
@@ -9,11 +10,14 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
+  const copy = useStrings().classroom;
   const isRefused = error?.code === "topic_not_allowed";
-  const title = isRefused ? "Aria can't teach that one" : "Oops, something went wrong";
-  const detail = isRefused
-    ? "Let's pick another topic!"
-    : (error?.message ?? "Please try again in a moment.");
+  const title = isRefused ? copy.errorRefusedTitle : copy.errorGenericTitle;
+  /**
+   * `error.message` is the API's own kid-safe copy, already in the lesson's language since task
+   * 1.6 commit 3, so it is preferred over the generic line rather than translated again here.
+   */
+  const detail = isRefused ? copy.errorRefusedDetail : (error?.message ?? copy.errorGenericDetail);
 
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
@@ -22,11 +26,11 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
         <p className="text-text-dim">{detail}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <ButtonLink href="/" variant="primary" className="flex-1">
-            Try another topic
+            {copy.tryAnotherTopic}
           </ButtonLink>
           {!isRefused && (
             <Button variant="secondary" className="flex-1" onClick={onRetry}>
-              Try again
+              {copy.tryAgain}
             </Button>
           )}
         </div>
@@ -40,20 +44,20 @@ export interface FinishedBannerProps {
 }
 
 export function FinishedBanner({ onReplay }: FinishedBannerProps) {
+  const copy = useStrings().classroom;
+
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 className="font-display font-bold text-text">Lesson complete!</h2>
-        <p className="text-sm text-text-dim">
-          Ask Aria anything, replay it, or learn something new.
-        </p>
+        <h2 className="font-display font-bold text-text">{copy.finishedTitle}</h2>
+        <p className="text-sm text-text-dim">{copy.finishedText}</p>
       </div>
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" onClick={onReplay}>
-          Replay
+          {copy.replay}
         </Button>
         <ButtonLink href="/" variant="primary" size="sm">
-          New topic
+          {copy.newTopic}
         </ButtonLink>
       </div>
     </div>

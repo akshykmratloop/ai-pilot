@@ -3,6 +3,7 @@
 import type { Level } from "@aipilot/protocol";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useStrings } from "@/lib/i18n";
 import { buildClassroomHref } from "./classroomHref";
 import { DEFAULT_LEVEL } from "./constants";
 import { HeroBoard } from "./HeroBoard";
@@ -14,6 +15,7 @@ import { validateTopic } from "./validateTopic";
 /** The `/` screen body: hero board, topic form, how-it-works and the trust line. */
 export function TopicLauncher() {
   const router = useRouter();
+  const copy = useStrings().launcher;
   const inputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
@@ -24,7 +26,7 @@ export function TopicLauncher() {
     setTopic(next);
     // Once a mistake has been shown, re-check live so the message clears as soon as it's fixed.
     if (error !== null) {
-      const check = validateTopic(next, level);
+      const check = validateTopic(next, level, copy);
       setError(check.ok ? null : check.message);
     }
   }
@@ -36,7 +38,7 @@ export function TopicLauncher() {
   }
 
   function handleSubmit() {
-    const check = validateTopic(topic, level);
+    const check = validateTopic(topic, level, copy);
     if (!check.ok) {
       setError(check.message);
       inputRef.current?.focus();

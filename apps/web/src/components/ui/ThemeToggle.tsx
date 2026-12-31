@@ -1,6 +1,8 @@
 "use client";
 
+import type { ShellStrings } from "@aipilot/protocol";
 import { useSyncExternalStore } from "react";
+import { useStrings } from "@/lib/i18n";
 import { IconButton, type IconButtonProps } from "./IconButton";
 import { MonitorIcon, MoonIcon, SunIcon, type IconProps } from "./icons";
 import {
@@ -12,11 +14,9 @@ import {
   type ThemePreference,
 } from "./theme";
 
-const LABEL: Record<ThemePreference, string> = {
-  system: "system",
-  light: "light",
-  dark: "dark",
-};
+function themeNames(copy: ShellStrings): Record<ThemePreference, string> {
+  return { system: copy.themeSystem, light: copy.themeLight, dark: copy.themeDark };
+}
 
 const ICON: Record<ThemePreference, (props: IconProps) => React.JSX.Element> = {
   system: MonitorIcon,
@@ -33,12 +33,14 @@ export function ThemeToggle(props: ThemeToggleProps) {
     getThemePreference,
     getServerThemePreference,
   );
+  const copy = useStrings().shell;
+  const names = themeNames(copy);
   const next = nextThemePreference(preference);
   const Icon = ICON[preference];
 
   return (
     <IconButton
-      label={`Theme: ${LABEL[preference]}. Switch to ${LABEL[next]}`}
+      label={copy.themeLabel(names[preference], names[next])}
       onClick={() => setThemePreference(next)}
       data-theme-preference={preference}
       {...props}

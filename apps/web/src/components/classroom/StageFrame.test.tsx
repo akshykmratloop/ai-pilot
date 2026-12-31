@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { strings } from "@aipilot/protocol";
 import { initialClassroomState } from "@/lib/classroom/reducer";
 import type { ClassroomPhase } from "@/lib/classroom/types";
 import { boardItem } from "@/test/board.testkit";
@@ -18,7 +19,8 @@ vi.mock("./BlackboardStage", () => ({
 
 afterEach(cleanup);
 
-const CONTROLS = deriveLessonControls(initialClassroomState(), "Photosynthesis");
+const COPY = strings("en").classroom;
+const CONTROLS = deriveLessonControls(initialClassroomState(), "Photosynthesis", COPY);
 
 function renderFrame(props: Partial<StageFrameProps> = {}) {
   return render(

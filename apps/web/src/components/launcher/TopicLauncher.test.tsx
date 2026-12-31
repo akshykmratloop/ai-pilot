@@ -1,7 +1,11 @@
+import { strings } from "@aipilot/protocol";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TopicLauncher } from "./TopicLauncher";
-import { TOPIC_MESSAGES } from "./validateTopic";
+import { topicMessages } from "./validateTopic";
+
+/** Rendered without a `LangProvider`, so the context default applies: English. */
+const MESSAGES = topicMessages(strings("en").launcher);
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: pushMock }) }));
@@ -25,7 +29,7 @@ describe("TopicLauncher", () => {
   it("rejects a topic that is too short and keeps focus on the field", () => {
     const { input, submit } = setup();
     submitTopic(input, submit, "a");
-    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.tooShort);
+    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGES.tooShort);
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveFocus();
     expect(pushMock).not.toHaveBeenCalled();
@@ -34,7 +38,7 @@ describe("TopicLauncher", () => {
   it("rejects a topic longer than 200 characters", () => {
     const { input, submit } = setup();
     submitTopic(input, submit, "x".repeat(201));
-    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.tooLong);
+    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGES.tooLong);
     expect(pushMock).not.toHaveBeenCalled();
   });
 
@@ -43,7 +47,7 @@ describe("TopicLauncher", () => {
   it("rejects a topic with nothing visible in it", () => {
     const { input, submit } = setup();
     submitTopic(input, submit, "\u200B\uFEFF\u00AD");
-    expect(screen.getByRole("alert")).toHaveTextContent(TOPIC_MESSAGES.nothingVisible);
+    expect(screen.getByRole("alert")).toHaveTextContent(MESSAGES.nothingVisible);
     expect(pushMock).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 import { AriaAvatar } from "./AriaAvatar";
 import type { TeacherPanelProps } from "./types";
 
@@ -11,14 +12,15 @@ export function TeacherPanel({
   isPlanning,
   className,
 }: TeacherPanelProps) {
-  const captionText = isPlanning ? "Aria is planning your lesson..." : speech || "Aria is ready";
+  const copy = useStrings().classroom;
+  const captionText = isPlanning ? copy.teacherPlanning : speech || copy.teacherReady;
 
   return (
     <Card tone="board" padding="md" className={`flex flex-col gap-3 ${className || ""}`}>
       <div className="flex gap-3">
         <AriaAvatar mood={mood} size={64} className="shrink-0" />
         <div className="flex flex-1 flex-col justify-center min-w-0">
-          <h2 className="font-display text-lg font-bold text-chalk">Aria</h2>
+          <h2 className="font-display text-lg font-bold text-chalk">{copy.teacherName}</h2>
           {stepTitle && <p className="truncate text-sm text-chalk-dim">{stepTitle}</p>}
         </div>
       </div>

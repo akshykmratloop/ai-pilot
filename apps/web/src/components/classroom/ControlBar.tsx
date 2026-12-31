@@ -1,8 +1,10 @@
 "use client";
 
+import type { ClassroomStrings } from "@aipilot/protocol";
 import type { ClassroomPhase } from "@/lib/classroom/types";
 import type { ControlBarProps } from "./types";
 import { Button, Chip, IconButton, cx } from "@/components/ui";
+import { useStrings } from "@/lib/i18n";
 import {
   PlayIcon,
   PauseIcon,
@@ -14,15 +16,17 @@ import {
   SparklesIcon,
 } from "./classroomIcons";
 
-const PHASE_LABEL: Record<ClassroomPhase, string> = {
-  idle: "Idle",
-  planning: "Planning",
-  teaching: "Teaching",
-  paused: "Paused",
-  answering: "Answering",
-  finished: "Finished",
-  error: "Error",
-};
+function phaseLabels(copy: ClassroomStrings): Record<ClassroomPhase, string> {
+  return {
+    idle: copy.phaseIdle,
+    planning: copy.phasePlanning,
+    teaching: copy.phaseTeaching,
+    paused: copy.phasePaused,
+    answering: copy.phaseAnswering,
+    finished: copy.phaseFinished,
+    error: copy.phaseError,
+  };
+}
 
 export function ControlBar({
   phase,
@@ -42,17 +46,19 @@ export function ControlBar({
   onExplainDeeper,
   className,
 }: ControlBarProps) {
+  const copy = useStrings().classroom;
+
   return (
     <div
       role="toolbar"
-      aria-label="Lesson controls"
+      aria-label={copy.controlsLabel}
       className={cx(
         "flex flex-wrap items-center gap-2 border-t border-border bg-surface p-3",
         className,
       )}
     >
       <IconButton
-        label="Previous step"
+        label={copy.previousStep}
         variant="secondary"
         size="lg"
         disabled={disabled || !canPrevious}
@@ -70,11 +76,11 @@ export function ControlBar({
           isPlaying ? <PauseIcon className="w-5 h-5" /> : <PlayIcon className="w-5 h-5" />
         }
       >
-        {isPlaying ? "Pause" : "Play"}
+        {isPlaying ? copy.pause : copy.play}
       </Button>
 
       <IconButton
-        label="Next step"
+        label={copy.nextStep}
         variant="secondary"
         size="lg"
         disabled={disabled || !canNext}
@@ -84,16 +90,12 @@ export function ControlBar({
       </IconButton>
 
       <IconButton
-        label={isListening ? "Stop listening" : "Raise hand"}
+        label={isListening ? copy.stopListening : copy.raiseHand}
         variant="secondary"
         size="lg"
         pressed={isListening}
         disabled={disabled || !canListen}
-        title={
-          !canListen
-            ? "Voice input isn't supported in this browser - type your question instead"
-            : undefined
-        }
+        title={!canListen ? copy.micUnsupportedTitle : undefined}
         onClick={onRaiseHand}
       >
         <MicIcon className="w-5 h-5" />
@@ -106,11 +108,11 @@ export function ControlBar({
         onClick={onExplainDeeper}
         leadingIcon={<SparklesIcon className="w-5 h-5" />}
       >
-        Explain deeper
+        {copy.explainDeeper}
       </Button>
 
       <IconButton
-        label={isMuted ? "Unmute" : "Mute"}
+        label={isMuted ? copy.unmute : copy.mute}
         variant="secondary"
         size="lg"
         pressed={isMuted}
@@ -121,7 +123,7 @@ export function ControlBar({
       </IconButton>
 
       <div className="ml-auto flex items-center">
-        <Chip>{PHASE_LABEL[phase]}</Chip>
+        <Chip>{phaseLabels(copy)[phase]}</Chip>
       </div>
     </div>
   );

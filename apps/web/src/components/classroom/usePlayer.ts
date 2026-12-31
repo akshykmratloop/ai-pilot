@@ -3,6 +3,7 @@
 import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
 import { useCallback, useEffect, useState } from "react";
 import type { UseClassroom } from "@/lib/classroom/types";
+import { useStrings } from "@/lib/i18n";
 import { mark, stepScope } from "@/lib/perf/marks";
 import { useStt } from "@/lib/voice";
 import { micMessageFor } from "./micMessage";
@@ -29,11 +30,10 @@ export interface PlayerApi {
   sendQuestion: (question: string) => void;
 }
 
-const DEEPER_PROMPT = "Please explain this step in more depth, with a simple example.";
-
 export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const { state, askQuestion, goToStep, next, pause, resume, finishAnswer } = classroom;
   const { phase, lesson, currentStep, answer } = state;
+  const copy = useStrings();
 
   const [isMuted, setIsMuted] = useState(false);
   const { speech, canSpeak, narrate, cancelSpeech } = useNarrator(isMuted);
@@ -84,8 +84,8 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   );
 
   const explainDeeper = useCallback(() => {
-    void askQuestion(DEEPER_PROMPT, { deeper: true });
-  }, [askQuestion]);
+    void askQuestion(copy.classroom.deeperPrompt, { deeper: true });
+  }, [askQuestion, copy.classroom.deeperPrompt]);
 
   const isThinking = phase === "planning" || (phase === "answering" && answer === null);
   const mood: TeacherMood = listening
@@ -103,7 +103,7 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     canListen: supported,
     isListening: listening,
     interim,
-    micError: micMessageFor(error),
+    micError: micMessageFor(error, copy.voice),
     speech,
     mood,
     togglePlay,
