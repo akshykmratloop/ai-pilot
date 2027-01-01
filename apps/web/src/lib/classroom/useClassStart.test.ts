@@ -191,6 +191,45 @@ describe("remembering where the student is", () => {
   });
 
   /**
+   * The defect the runner caught on `3148279`, and the reason every field of the point is read
+   * from the state.
+   *
+   * While the screen's topic prop changes, `lessonId` still names the PREVIOUS class for one
+   * render. Stamping the prop's topic onto it wrote "this Volcanoes class is lesson <the
+   * Photosynthesis one>", and the next decision matched its own mistake and resumed it — handing
+   * the student the old class under the new title. A dev server answering 404 hid it locally.
+   */
+  it("does not stamp a new topic onto the class the student is leaving", async () => {
+    vi.mocked(streamModule.streamLessonEvents).mockImplementation(() =>
+      (async function* () {
+        yield {
+          type: "plan_started" as const,
+          lessonId: mockPlan.lessonId,
+          topic: "Photosynthesis",
+          level: "primary" as const,
+          lang: "en" as const,
+          style: "auto" as const,
+        };
+        yield { type: "done" as const };
+      })(),
+    );
+    const { rerender } = renderHook(
+      (options: ClassStartOptions) => {
+        const classroom = useClassroom();
+        useClassStart(classroom, options);
+        return classroom;
+      },
+      { initialProps: OPTIONS },
+    );
+    await waitFor(() => expect(recallLesson()?.topic).toBe("Photosynthesis"));
+
+    rerender({ ...OPTIONS, topic: "Volcanoes" });
+
+    await waitFor(() => expect(lessonPosts()).toHaveLength(2));
+    expect(snapshot).not.toHaveBeenCalled();
+  });
+
+  /**
    * An effect on `currentStep`, not a write inside `goToStep`: `next`, `previous` and the
    * player's own advance at the end of a step all move the position, and only the effect sees
    * all of them.

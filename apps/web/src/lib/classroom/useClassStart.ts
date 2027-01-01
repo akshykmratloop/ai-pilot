@@ -34,11 +34,25 @@ type Classroom = ReturnType<UseClassroom>;
  *
  * An effect rather than a write inside `goToStep`, because `next`, `previous` and the player's
  * own advance at the end of a step ALL move the position and only the effect sees all of them.
+ *
+ * **Every field comes from the state, never from the screen's props**, and that is what makes the
+ * point describe the class it actually names. Two faults came from taking the topic from the prop:
+ *
+ * - A prop topic change re-stamped the OLD lesson's id with the NEW topic, because `lessonId` is
+ *   still the old class for the moment before the new one starts. The next decision then matched
+ *   its own mistake and resumed Photosynthesis inside a screen headed Volcanoes. Caught by the
+ *   runner on `3148279`, where it had been hidden by a dev server answering 404.
+ * - `matchesLesson` compares against `cleanText(topic)`, so the stored value has to be the
+ *   sanitized one. `state.topic` is the server's `plan_started.topic`, which has already been
+ *   through `boundedText`; the prop is the raw URL value.
+ *
+ * An empty `state.topic` means no `plan_started` has arrived, so the class has not named itself
+ * yet and there is nothing honest to write down.
  */
-function useRemember(state: ClassroomState, topic: string, level: Level): void {
-  const { lessonId, currentStep } = state;
+function useRemember(state: ClassroomState): void {
+  const { lessonId, currentStep, topic, level } = state;
   useEffect(() => {
-    if (!lessonId) return;
+    if (!lessonId || !topic) return;
     rememberLesson({ lessonId, step: currentStep, topic, level });
   }, [lessonId, currentStep, topic, level]);
 }
@@ -46,7 +60,7 @@ function useRemember(state: ClassroomState, topic: string, level: Level): void {
 export function useClassStart(classroom: Classroom, options: ClassStartOptions): void {
   const { topic, level, lang, awaitingStart } = options;
   const { state, startLesson, resumeLesson, reset } = classroom;
-  useRemember(state, topic, level);
+  useRemember(state);
 
   useEffect(() => {
     if (awaitingStart) return;
