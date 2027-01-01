@@ -1,5 +1,4 @@
-import type { LangCode } from "@aipilot/protocol";
-import { splitSentences } from "./sentences";
+import { type LangCode, splitSentences } from "@aipilot/protocol";
 import { speechText } from "./spokenForm";
 import { wordStarts } from "./wordClock";
 

@@ -195,6 +195,16 @@ const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   VIEWBOX_HEIGHT: "module constant, a number",
   THREE_DEVANAGARI: "module constant, English technique rules",
   "step.labels.length": "number; the labels themselves go through plain() one line below",
+  // The pacing budget. Every value is PACING[level][lang] — our own table in
+  // packages/protocol/src/pacing.ts, reached through two enum keys — so neither a student nor a
+  // model can influence any of them, and `subject`/`plural` are chosen from this file's literals.
+  "caps.sentenceCap": "number from PACING[level][lang]",
+  "caps.hardCap": "number from PACING[level][lang]",
+  "caps.stepWords[0]": "number from PACING[level][lang]",
+  "caps.stepWords[1]": "number from PACING[level][lang]",
+  "caps.newTerms": "number from PACING[level][lang]",
+  subject: "one of two English literals in this module, chosen by the PaceUnit union",
+  plural: "'' or 's', from caps.newTerms",
 };
 
 describe("prompt source", () => {

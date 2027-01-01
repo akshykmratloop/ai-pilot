@@ -1,5 +1,6 @@
 export * from "./sanitize";
 export * from "./language";
+export * from "./sentences";
 export * from "./i18n";
 export * from "./styles";
 export * from "./glossary";

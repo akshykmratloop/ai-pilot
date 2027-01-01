@@ -6,6 +6,7 @@ import {
   SPOKEN_STYLE,
   TEACHER_PERSONA,
   fence,
+  paceBlock,
   styleBlock,
 } from "./shared";
 
@@ -29,7 +30,7 @@ Rules for the opening beat:
 - It is a hook: a question, a surprising fact, or a familiar everyday situation that makes the student curious about the topic.
 - It raises the question the lesson will answer. It does NOT summarise, enumerate what is coming, or say how many parts there are.
 - ${SPOKEN_STYLE}
-- narration is 2 to 4 sentences (about 25 to 70 words). Refer to the picture directly ("look at the big yellow circle") so voice and visual feel connected.
+- narration stays within the NARRATION LENGTH budget below. Refer to the picture directly ("look at the big yellow circle") so voice and visual feel connected.
 - caption: the single chalk line written on the board, at most 12 words.
 - visualBrief: a precise instruction for an illustrator who will code the picture. Say exactly what to draw, the labels to show, and what should move. Mention colours by role (the sun is warm yellow). Do not include code.
 - visualKind: "svg" for labelled diagrams and gentle animation, "canvas" for graphs and simulations, "three" only when real 3D depth genuinely helps. Prefer "svg" when unsure: this is the first picture the student sees and it must arrive fast.
@@ -46,6 +47,7 @@ export function openerPrompt(
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
     `Language: ${LANGUAGE_GUIDE[lang]}`,
+    paceBlock(level, lang),
     styleBlock(style),
     fence("topic", topic),
     "Write the opening beat now by calling the tool.",

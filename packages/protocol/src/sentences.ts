@@ -1,4 +1,4 @@
-import { LANGUAGES, type LangCode } from "@aipilot/protocol";
+import { LANGUAGES, type LangCode } from "./language";
 
 /**
  * Split narration into sentences, so Aria can speak one at a time (task 1.10).
@@ -7,6 +7,12 @@ import { LANGUAGES, type LangCode } from "@aipilot/protocol";
  * returns the whole string untouched under 180 characters and exists only for Chrome's ~15-second
  * truncation bug. Per-sentence utterances are what make an inter-sentence gap, a mid-step speed
  * change and a caption that follows the voice possible at all.
+ *
+ * **It lives in the protocol, not in the web voice layer, because two sides count sentences.**
+ * The voice speaks them; `pacingCheck.ts` on the server measures a written step against the same
+ * `PACING` table the voice paces itself from. A second splitter on the server would measure
+ * something other than what the student hears, which is the precise drift the pacing table exists
+ * to prevent.
  *
  * The boundary characters come from `LanguageCore.sentenceEnd` and are compared with `includes`
  * rather than compiled into a pattern — the same convention `findBreakPoint` states: a language

@@ -1,4 +1,5 @@
 import {
+  PACING,
   STYLE_CATALOG,
   styleHintsForPlanner,
   type LangCode,
@@ -72,6 +73,45 @@ export function styleBlock(choice: StyleChoice): string {
 export const SPOKEN_STYLE =
   "Narration is spoken aloud by a text-to-speech voice: write plain conversational sentences, no markdown, no emoji, no bullet points, " +
   "no symbols that are awkward to read aloud (write 'plus', 'squared', 'percent' in words), and never read out code.";
+
+/** Which spoken unit the budget is being stated for: a planned step, or an answer to a question. */
+export type PaceUnit = "step" | "answer";
+
+/**
+ * How long a step's narration may be, for THIS level in THIS language (requirements D2, D3).
+ *
+ * Per-call for the same reason as the language and style blocks: the `*_SYSTEM` constants are the
+ * cached prefix, and a cap that varies by level and language cannot live in one. Until this block
+ * existed the caps were literals inside those constants — "2 to 5 sentences, about 25 to 80 words"
+ * was handed to a four-year-old and to a sixth-former alike, which is precisely what D3 says must
+ * not happen. The numbers are `PACING[level][lang]`, the same table the voice paces itself from,
+ * so what the model is asked to write and what the student actually hears cannot drift apart.
+ *
+ * Hindi carries its own word budget because Hindi says the same idea in fewer, longer words; the
+ * table's `stepWords` is measured per language rather than translated from the English one.
+ *
+ * `newTerms` is the cap the class's *difficulty* actually turns on, and the one a model breaks
+ * first: three new terms in one step is how a step that reads beautifully teaches nothing.
+ *
+ * `unit` exists because the tutor is spoken by the same voice at the same pace but does not
+ * write steps: told "each step's narration", it answers a raised hand with a lesson plan. The
+ * numbers are identical; only the noun changes.
+ */
+export function paceBlock(level: Level, lang: LangCode, unit: PaceUnit = "step"): string {
+  const caps = PACING[level][lang];
+  const subject = unit === "step" ? "Each step's narration" : "Your spoken answer";
+  const plural = caps.newTerms === 1 ? "" : "s";
+  const oneIdea =
+    unit === "step"
+      ? "- One idea per step. A step that needs two ideas is two steps."
+      : "- One idea at a time: answer what was asked, and stop.";
+  return [
+    "NARRATION LENGTH — this class's level and language, not a general guideline:",
+    `- ${subject} is ${caps.sentenceCap} sentences at most, never more than ${caps.hardCap}, and about ${caps.stepWords[0]} to ${caps.stepWords[1]} words.`,
+    `- Introduce at most ${caps.newTerms} new term${plural} here, and define each one the first time it is said.`,
+    oneIdea,
+  ].join("\n");
+}
 
 /**
  * What the lesson's language asks of every tier, as a per-call block rather than a system one.

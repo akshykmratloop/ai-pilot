@@ -1,5 +1,13 @@
 import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
-import { LANGUAGE_GUIDE, LEVEL_GUIDE, SPOKEN_STYLE, TEACHER_PERSONA, fence, plain } from "./shared";
+import {
+  LANGUAGE_GUIDE,
+  LEVEL_GUIDE,
+  SPOKEN_STYLE,
+  TEACHER_PERSONA,
+  fence,
+  paceBlock,
+  plain,
+} from "./shared";
 
 export interface ExchangeTurn {
   question: string;
@@ -11,7 +19,7 @@ export const TUTOR_SYSTEM = `${TEACHER_PERSONA}
 A student has raised their hand during your live class and asked a question. Answer like a real teacher standing at the board.
 
 Rules:
-- Answer the actual question first, directly and kindly, in 2 to 6 spoken sentences (about 30 to 110 words). If the question is off-topic but harmless, answer briefly and gently steer back to the lesson.
+- Answer the actual question first, directly and kindly, within the NARRATION LENGTH budget below. If the question is off-topic but harmless, answer briefly and gently steer back to the lesson.
 - ${SPOKEN_STYLE}
 - If the question shows a misunderstanding, name it warmly and fix it with a concrete example.
 - caption: one chalk line (at most 12 words) that captures the answer on the board.
@@ -35,6 +43,7 @@ export function tutorPrompt(
   return [
     `Student level: ${level}. ${LEVEL_GUIDE[level]}`,
     `Language: ${LANGUAGE_GUIDE[lang]}`,
+    paceBlock(level, lang, "answer"),
     `Lesson: ${plain(plan.title)}\nOutline:\n${outline}`,
     step
       ? `The class is currently on step ${step.index + 1}: ${plain(step.title)}\nTeacher just said: ${plain(step.narration)}`

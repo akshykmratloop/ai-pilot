@@ -13,6 +13,7 @@ import { assemblePlan, startLesson } from "./lessonStart";
 import type { LessonStore } from "./lessonStore";
 import { drawOpenerVisual } from "./step0Hedge";
 import { drawAsStepsArrive, streamVisuals } from "./stepVisuals";
+import { reportPacing } from "./teacher/pacingCheck";
 import type { PlannerStream, PlannerStreamResult } from "./teacher/plannerStream";
 import { buildReducedPlan } from "./teacher/reducedPlan";
 import type { Logger } from "./visualEvents";
@@ -87,6 +88,9 @@ async function* teachPlan(
       if (item.error !== null) deps.log.warn({ err: item.error }, PLANNER_FAILED_MESSAGE);
       deps.onPlannerLines?.(planner.result());
       plan = await finishPlan(deps, request, lessonId, step0, steps, planner, signal);
+      // Measured, not enforced: the class is already being taught by the time this runs, and
+      // `pacingCheck.ts` says why a budget miss is a prompt problem rather than a bad step.
+      reportPacing(deps.log, plan.steps, request.level, request.lang);
       deps.store.save(plan, request.level, request.lang, request.style);
       yield { type: "plan", plan };
     }
