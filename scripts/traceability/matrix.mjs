@@ -198,7 +198,11 @@ export const MATRIX = [
       "apps/api/src/routes/lessons-language.test.ts",
       "apps/web/src/lib/classroom/reducer.language.test.ts",
       "apps/web/src/components/classroom/LanguageSwitch.test.tsx",
+      "apps/web/src/lib/classroom/useClassStart.language.test.ts",
+      "apps/web/e2e/language.spec.ts",
     ],
-    owes: [{ task: "1.0b", what: "the L3 half: one live switch per direction in a browser" }],
+    owes: [
+      { task: "2.9b", what: "the voice-driven switch (Phase 2a), per the contract's V13 row" },
+    ],
   },
 ];

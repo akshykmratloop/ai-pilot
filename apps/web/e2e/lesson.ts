@@ -48,6 +48,28 @@ export function watchLessonPurchases(page: Page): PurchaseLog {
 }
 
 /**
+ * Every `POST /v1/lessons/:id/language` — the request a switch is supposed to make.
+ *
+ * A regex, because the lesson id is in the path, and anchored for the same reason
+ * `watchLessonPurchases` matches exactly: `/restyle`, `/repair` and `/questions` share the prefix.
+ * Counting matters in both directions — a switch that fires twice is a double re-plan, and one that
+ * fires zero times means the control did nothing.
+ */
+export function watchLanguageSwitches(page: Page): PurchaseLog {
+  let seen = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    if (/^\/v1\/lessons\/[^/]+\/language$/.test(new URL(request.url()).pathname)) seen += 1;
+  });
+  return {
+    count: () => seen,
+    reset: () => {
+      seen = 0;
+    },
+  };
+}
+
+/**
  * The gesture gate, which appears **or does not** — and that is a race, not a setting.
  *
  * `ClassroomScreen` decides it once in a mount effect, from `navigator.userActivation.hasBeenActive`.
