@@ -50,16 +50,17 @@ In autopilot a PASS is followed by **one** `owner-proxy` call, which stands in f
 approval. The proxy's own threshold is **90**, and a score below it is never acted on as if it had
 passed.
 
-| Task | What it planned                                        | plan-review rounds    | Final | Proxy  |
-| ---- | ------------------------------------------------------ | --------------------- | ----- | ------ |
-| 1.4  | Streaming seam, opener, NDJSON planner, failure policy | 55 → 80 → 83 → **90** | PASS  | **92** |
-| 1.5  | Sanitizer (invisible classes, grapheme bounds)         | — (see below)         | —     | **91** |
-| 1.0  | ClassroomScreen decomposition                          | 84 → **96**           | PASS  | **92** |
-| 1.0c | Design tokens, fonts, `RoomShell` route, bones         | 71 → 87 → **92**      | PASS  | **91** |
-| 1.3b | Board-item data model + event migration                | 64 → 87 → **92**      | PASS  | **91** |
-| 1.6  | Language end to end (nine commits)                     | 64 → 81 → **90**      | PASS  | **91** |
-| 1.7  | Style catalog, picker, Auto, live restyle              | 63 → 79 → 88 → **95** | PASS  | **93** |
-| 1.10 | Pacing, sequential TTS, cues, captions, audio unlock   | 71 → 82 → **90**      | PASS  | **91** |
+| Task | What it planned                                             | plan-review rounds    | Final | Proxy  |
+| ---- | ----------------------------------------------------------- | --------------------- | ----- | ------ |
+| 1.4  | Streaming seam, opener, NDJSON planner, failure policy      | 55 → 80 → 83 → **90** | PASS  | **92** |
+| 1.5  | Sanitizer (invisible classes, grapheme bounds)              | — (see below)         | —     | **91** |
+| 1.0  | ClassroomScreen decomposition                               | 84 → **96**           | PASS  | **92** |
+| 1.0c | Design tokens, fonts, `RoomShell` route, bones              | 71 → 87 → **92**      | PASS  | **91** |
+| 1.3b | Board-item data model + event migration                     | 64 → 87 → **92**      | PASS  | **91** |
+| 1.6  | Language end to end (nine commits)                          | 64 → 81 → **90**      | PASS  | **91** |
+| 1.7  | Style catalog, picker, Auto, live restyle                   | 63 → 79 → 88 → **95** | PASS  | **93** |
+| 1.10 | Pacing, sequential TTS, cues, captions, audio unlock        | 71 → 82 → **90**      | PASS  | **91** |
+| 1.0b | Gate reads the browser report + V12's enabled-contrast spec | 76 → **96**           | PASS  | **92** |
 
 **1.1b** is the one design that was scored rather than planned: the provider seam was chosen at
 **88/100**, and all four module designs came back **REVISE (62–76)** and were rewritten from the
@@ -92,6 +93,19 @@ the rounds contained:
   verified only against digit operands, where a space after `<` saves them, and it still turned the
   validation rule's own canonical example `"x<y और y>z"` into `"xz"`. A review caught the class; a
   test caught the instance.
+- **A round can catch a plan that would have shipped nothing.** 1.0b round 1 scored 76 with no HIGH
+  and four MEDIUMs, and the most valuable of them was structural: as drafted, the gate change would
+  have let a browser row pass on its file existing, because CI's `verify` job has no browser report
+  and "the e2e job already fails the build" is not the same check. A spec emptied to `test.skip`
+  would have been credited. The fix is the artifact plumbing in `ci.yml` — work the plan had
+  explicitly ruled out under "No CI change".
+- **The reviewer's own fix needed checking too.** Its artifact plumbing would have uploaded an empty
+  artifact: `upload-artifact` has excluded dotfiles by default since v4.4.0 and every vitest report
+  is a dotfile. Found by reading the action's docs (Context7) rather than by trusting either side of
+  the review. A second claim of the same kind — that omitting `name` on the download breaks it —
+  turned out to be true only in effect: the documented rule extracts into `path` while the run holds
+  exactly one artifact, so it would have worked today and broken later. Recorded as the weaker
+  claim it is.
 - **A reviewer's summary of a test is not evidence about that test.** Four citation errors of this
   class so far (1.3b ×2, 1.6 ×1, 1.10 ×1), each found by opening the file the claim was about. Plan
   claims are verified in source before being built on, which is why this line is here rather than in
@@ -105,7 +119,8 @@ the rounds contained:
 ## 4. Scores that are not in this file
 
 - **react-doctor** is a gate, not a review: `--fail-on error` must exit 0 before every push. The
-  score (90/100 today, 2 warnings) is tracked in `TASKS.md` and `AUTOPILOT.md`, not here.
+  score (**100/100, 0 issues**, reached in `fc96cc3` and re-verified over 259 files at `683b01a`) is
+  tracked in `TASKS.md` and `AUTOPILOT.md`, not here.
 - **AG1–AG9**, the accuracy ship gates, are measured against the golden set in Phase 2b and have no
   number yet. None is claimed. AG6 in particular **cannot** be claimed until a native Hindi science
   teacher curates the glossary; see `docs/manual-checks/phase1.md` §4.

@@ -33,32 +33,32 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 
 ### Phase 1a — infrastructure, measurement, no-engine speed wins, language, pacing, quality floor
 
-| Status  | Task                                                                                                                                                                                                                                | Reqs               | Commit          |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------- |
-| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                                                                 | B2, B3, K2         | —               |
-| ✅ DONE | 1.0 ClassroomScreen decomposition: typed `StartLessonOptions`/`AskOptions`, `useLessonControls`, `StageFrame` + `ClassroomAside`. Hook stubs **not** written — see D1 below                                                         | J5, I5             | c1e341a         |
-| 🔄 WIP  | 1.0b Execution infra: remote + CI (`b891eca`), traceability gate (`3ac3589`), Playwright L3 + the reload-resume case (below). **Still owed:** the gate reading Playwright output, axe contrast, Devanagari fixture, V3/V6/V13 cases | J4, J5, K10        | 3 commits below |
-| ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3).                                   | I1, I4, C3         | a5fa8aa         |
-| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                                                          | B2, B3, K2         | 8a674cd         |
-| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                                                                                            | K2                 | d3114c2         |
-| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                                                                                                      | G5, K1, K3, K6     | 26b6463         |
-| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                                                                                                       | K7                 | 562637d         |
-| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                                                                                           | B2                 | 95632ca         |
-| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                                                                                                    | B1, B6             | dad8717         |
-| ✅ DONE | 1.3b Board-item data model + event migration (`visualId`, `board_item*`), `origin` replaces the magic index 20 on the wire                                                                                                          | B6, G5, K5, K8     | 2ebf84f         |
-| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                                                                                                 | B3, G5             | 5d1474f         |
-| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                                                                                           | B2, B4, K2         | dc6641e         |
-| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                                                                                                        | B2, B3, G5, K1, K2 | 6d12f3f         |
-| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                                                           | G5, K1             | 03c7814         |
-| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                                                             | C2, C3, G1         | 9ae2c1b         |
-| ✅ DONE | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                                                                | C1–C5, A6, G4      | 9 commits below |
-| ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                                                             | E1–E3, E5          | 7 commits below |
-| 🔄 WIP  | 1.7b 35 thumbnails + `/style-sheet` built; acceptance is the owner reviewing the sheet                                                                                                                                              | E1, I5             | 5fd5d8d         |
-| ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                                                    | K4, B2, C3         | b87e7d9 b10f520 |
-| ✅ DONE | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock, `pacingCheck`                                                                                                                                       | D1–D6, B6          | 7 commits below |
-| ✅ DONE | 1.12 Persistence + resume: the store keeps pictures, `GET /v1/lessons/:id` replays, an opt-in file store, the browser resumes (3 commits below)                                                                                     | K8, B2             | 3 commits below |
-| ✅ DONE | 1.13 Repo hygiene: README, `.env.example`, `REQUIREMENTS.md`, **react-doctor 100/100**, plan scores, manual checks                                                                                                                  | K9, K10, J1, J4    | 4 commits below |
-| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                                                          | L1, J4             | —               |
+| Status  | Task                                                                                                                                                                                                                                                                                                                                                    | Reqs               | Commit          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------- |
+| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                                                                                                                                                                                     | B2, B3, K2         | —               |
+| ✅ DONE | 1.0 ClassroomScreen decomposition: typed `StartLessonOptions`/`AskOptions`, `useLessonControls`, `StageFrame` + `ClassroomAside`. Hook stubs **not** written — see D1 below                                                                                                                                                                             | J5, I5             | c1e341a         |
+| 🔄 WIP  | 1.0b Execution infra: remote + CI (`b891eca`), traceability gate (`3ac3589`), Playwright L3 + the reload-resume case, the gate reading browser output, axe contrast enabled (below). **Still owed:** Devanagari fixture (needs 1.8a's chalk face), V3 (needs an L2 harness), V6 (35 fixtures, gated on 1.7b/1.8a), V13 (needs a lang-aware canned plan) | J4, J5, K10        | 8 commits below |
+| ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3).                                                                                                                                                       | I1, I4, C3         | a5fa8aa         |
+| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                                                                                                                                                                              | B2, B3, K2         | 8a674cd         |
+| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                                                                                                                                                                                                                | K2                 | d3114c2         |
+| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                                                                                                                                                                                                                          | G5, K1, K3, K6     | 26b6463         |
+| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                                                                                                                                                                                                                           | K7                 | 562637d         |
+| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                                                                                                                                                                                                               | B2                 | 95632ca         |
+| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                                                                                                                                                                                                                        | B1, B6             | dad8717         |
+| ✅ DONE | 1.3b Board-item data model + event migration (`visualId`, `board_item*`), `origin` replaces the magic index 20 on the wire                                                                                                                                                                                                                              | B6, G5, K5, K8     | 2ebf84f         |
+| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                                                                                                                                                                                                                     | B3, G5             | 5d1474f         |
+| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                                                                                                                                                                                                               | B2, B4, K2         | dc6641e         |
+| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                                                                                                                                                                                                                            | B2, B3, G5, K1, K2 | 6d12f3f         |
+| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                                                                                                                                                                               | G5, K1             | 03c7814         |
+| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                                                                                                                                                                                 | C2, C3, G1         | 9ae2c1b         |
+| ✅ DONE | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                                                                                                                                                                                    | C1–C5, A6, G4      | 9 commits below |
+| ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                                                                                                                                                                                 | E1–E3, E5          | 7 commits below |
+| 🔄 WIP  | 1.7b 35 thumbnails + `/style-sheet` built; acceptance is the owner reviewing the sheet                                                                                                                                                                                                                                                                  | E1, I5             | 5fd5d8d         |
+| ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                                                                                                                                                                        | K4, B2, C3         | b87e7d9 b10f520 |
+| ✅ DONE | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock, `pacingCheck`                                                                                                                                                                                                                                                           | D1–D6, B6          | 7 commits below |
+| ✅ DONE | 1.12 Persistence + resume: the store keeps pictures, `GET /v1/lessons/:id` replays, an opt-in file store, the browser resumes (3 commits below)                                                                                                                                                                                                         | K8, B2             | 3 commits below |
+| ✅ DONE | 1.13 Repo hygiene: README, `.env.example`, `REQUIREMENTS.md`, **react-doctor 100/100**, plan scores, manual checks                                                                                                                                                                                                                                      | K9, K10, J1, J4    | 4 commits below |
+| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                                                                                                                                                                              | L1, J4             | —               |
 
 ### Task 1.3b — the six deviations from §3.8, and what 1.9 inherits
 
@@ -226,6 +226,47 @@ consecutive full runs. Two files looked DOM-free and were not — `tokens.drift.
 built sandbox document, webSpeech `chunking.test.ts` needs the speech globals — so the test run,
 never a grep, decides which qualify.
 
+### Task 1.0b — step 2: the gate learns to read the browser, and V12's contrast debt is paid
+
+**The first draft of this step would have delivered nothing, and the review round is what caught it.**
+A row is credited purely from the test files it names; `owes` entries never affect its state. No
+verification row's subject is resume, so `ea782ae`'s three browser cases had no row to go in, and
+teaching the gate to read browser output credited nothing by itself. It only becomes observable
+paired with the first row that can name a browser test — V12's enabled-contrast entry, which names
+this task word for word.
+
+**The second hole was worse, and also came from the review.** As drafted, CI's `verify` job has no
+browser report (it is a prerequisite of `e2e`), so browser rows would have passed on `existsSync`
+alone: a spec emptied to `test.skip` passes the `e2e` job and would have been credited by the gate.
+"No CI change" is therefore withdrawn — the three vitest reports now travel to the `e2e` job and the
+gate runs a second time with both inputs present. Two documented traps in that plumbing, both
+checked against the action's docs rather than guessed: `upload-artifact` has excluded **dotfiles** by
+default since v4.4.0 and every vitest report is one, so `include-hidden-files: true` is mandatory;
+and `download-artifact` extracts into `path` directly only while the run holds exactly one artifact,
+so the name is given rather than relied upon. Confirmed in the run log, not inferred from a green
+tick: `verify` reports "3 files uploaded" and `browser report: absent`, `e2e` reports `browser
+report: present`.
+
+**The axe run found a real defect on its first pass, which is the answer to "was this worth doing".**
+`StyleSwitch` showed the style's own name while announcing the fixed "Drawing style" — WCAG 2.5.3
+"Label in Name", Level A, and a serious axe violation. Nothing in the repo could have caught it:
+`design/a11y.test.tsx` never renders the classroom, and the token arithmetic sees no colour change.
+Fixed on its own terms in `4fded2b`, never excepted.
+
+**Two `incomplete` findings, both diagnosed in the browser.** The slower button's **U+2212 MINUS
+SIGN** is not "text" to axe, so it declined to measure — its neighbour's **U+002B ASCII PLUS** is,
+and is never reported; excepted with that observed reason. A step-rail title at 1280 reported
+"partially obscured", but `elementsFromPoint` returned only the node's own ancestors and the geometry
+showed the row straddling the fold of a `max-h-40` scroll container — clipped, not covered. Rather
+than except a positional selector, the spec now distinguishes the two mechanically, so anything
+genuinely painted over text still fails. The bar went up, not down. Full record in
+`docs/manual-checks/phase1.md` §2.
+
+**Honest limits.** Only the two surfaces that exist today were run; the style fan sheet is closed by
+default, so `StylePicker` and the 35 thumbnails are **not** covered. And the `verify` run alone still
+credits a browser row on its file existing — it is the `e2e` run that checks for a passing test, and
+`pnpm traceability` prints which mode produced its numbers so nobody has to guess.
+
 ### Task 1.0b — Playwright L3 (partial; the row stays WIP)
 
 | Commit    | What                                                                                                                                                                                 |
@@ -233,7 +274,11 @@ never a grep, decides which qualify.
 | `b891eca` | git remote + the `verify` CI job                                                                                                                                                     |
 | `3ac3589` | the V1–V13 traceability gate                                                                                                                                                         |
 | `78c585e` | `@playwright/test` pinned to 1.66.1, after the Chromium-reuse spike                                                                                                                  |
-| _below_   | `playwright.config.ts`, `e2e/lesson.ts`, `e2e/resume.spec.ts` (3 cases), the `e2e` CI job, and the scripts/ignore/tsconfig/lint/vitest changes that make a new directory first-class |
+| `ea782ae` | `playwright.config.ts`, `e2e/lesson.ts`, `e2e/resume.spec.ts` (3 cases), the `e2e` CI job, and the scripts/ignore/tsconfig/lint/vitest changes that make a new directory first-class |
+| `683b01a` | the gate reads Playwright's report (`traceability/playwright.mjs`), with `--self-check` fixtures                                                                                     |
+| `fe0d03f` | CI carries the vitest reports into the `e2e` job so the gate runs once with both inputs present                                                                                      |
+| `4fded2b` | **fix:** the style control announces the name it shows (WCAG 2.5.3, found by the axe run below)                                                                                      |
+| `234c189` | `e2e/a11y.spec.ts` + `e2e/axe.ts`: axe with colour-contrast ENABLED, 2 surfaces × 2 themes × 3 widths                                                                                |
 
 **What the browser layer proves that no unit test could.** `useClassroom.resume.test.ts` calls itself
 "the substitute for an end-to-end reload until 1.0b's Playwright case exists"; this is that case.
@@ -269,7 +314,7 @@ the owner's money.
 | Owed                                                | Why it is not here                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **The traceability gate reading Playwright output** | `scripts/traceability.mjs` reads each package's `.vitest-report.json` only, so a browser spec is invisible to it and **no L3 debt can be discharged by any spec** until the gate consumes the Playwright JSON report (already written, to `test-results/playwright-results.json`) from the `e2e` job. Next sub-step; it needs its own plan because the gate runs in `verify`, which precedes `e2e`. |
-| V12 axe with colour-contrast enabled                | Needs `@axe-core/playwright`; §3.10 maps `/dequelabs/axe-core` to task 2.9, so it gets its own Context7 step.                                                                                                                                                                                                                                                                                       |
+| ~~V12 axe with colour-contrast enabled~~ **done**   | **`apps/web/e2e/a11y.spec.ts`.** It needed **no** new package: `axe-core` was already a devDependency for the jsdom run and ships `axe.min.js` as an injectable browser bundle, so `@axe-core/playwright` was never required and §3.10's vendor rule never bit. It found a real serious defect on its first run — see the 1.0b section.                                                             |
 | V4 Devanagari tofu / clipped matras                 | The board uses the platform Devanagari stack until 1.8a embeds a chalk face, so the assertion would measure the runner's fonts.                                                                                                                                                                                                                                                                     |
 | V6 one fixture per style                            | 35 fixtures, gated on 1.7b and 1.8a.                                                                                                                                                                                                                                                                                                                                                                |
 | V3 step ordering and 60 fps                         | Needs 1.1's `ScriptedLlmProvider` driven through a real server — an L2 harness.                                                                                                                                                                                                                                                                                                                     |
@@ -284,6 +329,17 @@ coin-flip. Deliberately **not** changed here: the gate is what stops a lesson st
 (requirement D1), its docblock explains that deciding during render would be a hydration mismatch,
 and K12 — whether narration is audible at all — has still never been checked on a real device. The
 owner decides whether a gate that is occasionally skipped is acceptable.
+
+**A second line for the 1.19 agenda (A6), recorded because the proxy made it a condition.** **Ratify
+which task owns the axe work.** Three sources in the approved plan disagree: `matrix.mjs` and this
+ledger put the enabled-contrast run on **1.0b**, plan §3.10's Context7 ledger maps `axe-core` to
+**2.9**, and the plan's own V12 row puts the axe matrix in **Phase 4**. It was resolved to 1.0b on
+the authority of the repo's committed records, because "2.9" no longer exists as written — the plan
+splits it into 2.9a (L3 for talk) and 2.9b (L3 for interaction), and neither mentions accessibility
+— and because the Phase-4 matrix needs six screens that do not exist yet. Nothing in Part 1 or the
+owner's L1–L4 decisions speaks to axe task numbers, so this is an implementer's reading of a Part 2
+inconsistency and the owner should say whether it stands. **4.7 keeps its own `owes` entry** for the
+6 × 2 × 3 screen matrix either way.
 
 ### Task 1.12 — complete
 
