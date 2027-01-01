@@ -52,9 +52,9 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                         | G5, K1             | 03c7814         |
 | ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                           | C2, C3, G1         | 9ae2c1b         |
 | ✅ DONE | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                              | C1–C5, A6, G4      | 9 commits below |
-| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                                                                                                                       | E1–E3, E5          | 6673b6d         |
-| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                                                                                                                                      | E1, I5             | —               |
-| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                                                                                                                          | K4, B2, C3         | —               |
+| ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                           | E1–E3, E5          | 7 commits below |
+| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route (awaiting owner review)                                                                                                              | E1, I5             | —               |
+| ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                  | K4, B2, C3         | b87e7d9 b10f520 |
 | ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —               |
 | ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
 | 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf         |
@@ -158,6 +158,61 @@ file, now **50** files; `pool: "vmThreads"` breaks 11 SSE tests, `isolate: false
 The deadline was **not** nudged again — the file forbids it, and the assertion is duplicated by two
 fast deterministic tests (`useClassroom.repair.test.ts:81-85` for the request body,
 `StageFrame.test.tsx` for board-crash → `onRepair`). The test-pool fix belongs to **1.0b**.
+
+### Task 1.7 — the seven commits, and the deviations they carry
+
+Plan `PLAN-1.7.md` rev 4, **95/100** after four adversarial review rounds (63 → 79 → 88 → 95),
+then one owner-proxy approval at **93** with nine conditions, all discharged below.
+
+| Status | Commit | What                                                                                      | SHA       |
+| ------ | ------ | ----------------------------------------------------------------------------------------- | --------- |
+| ✅     | 0      | `SHARED_PLAN.md` scope registered alone, before the first edit                            | `10e728a` |
+| ✅     | 1      | Catalog type + `direction`: a 35-member tuple, `StyleId`, 35 art-direction lines          | `4745670` |
+| ✅     | 2      | `style` on the request, the step and the board item; `resolveStyle`                       | `aa19617` |
+| ✅     | 3      | The catalog reaches planner, opener and re-planner; `direction` reaches the visual prompt | `9db0c4a` |
+| ✅     | 4      | The launcher picker: 7 group chips opening a native `<dialog>` fan of all 35              | `ef8c397` |
+| ✅     | 5      | Live restyle (amendment E4's click path): route, dispatch, header control                 | `dc939d7` |
+| ✅     | 6      | The picture-quality floor: viewBox, font floor, closed label list, per-kind budgets       | `b87e7d9` |
+| ✅     | 7      | The in-frame audit: R4, R9, R11, R13 measured where the picture renders                   | `b10f520` |
+
+Tests **1077 → 1261** (protocol 141 / api 502 / web 618). Spend: **0** of the ~1 USD budget — no
+real model call was made, and none was needed.
+
+**Deviations from the approved plan, each with its reason.** None contradicts Part 1 or the
+owner's L1–L4 decisions.
+
+| #      | Plan text                                                                  | What shipped, and why                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **D1** | §2.3 and amendment E4: a look-level restyle is "< 50 ms, 0 calls"          | **A restyle regenerates the picture.** The only mechanism that could swap a look without a model call is the SceneScript engine's `S <preset>` header line, and the same plan places that in **1.8a** — while Part 3's own E4 row says the engine-off contingency _is_ regeneration. The owner's Part 1 words are "the picture is remade". A CSS tint would be the dummy code PART 1 forbids. Owner-proxy approved option A at **93**. The "< 50 ms" row is 1.8a's to satisfy. |
+| **D2** | V6: "click and voice produce an identical board for the same target style" | **Not asserted.** There is no voice path until Phase **2a**, so half of the equality does not exist to compare against. Moved to 2a with V2.                                                                                                                                                                                                                                                                                                                                   |
+| **D3** | §3.8: `origin` includes `"restyle"`                                        | **Never emitted.** A restyled picture carries its **source** origin, because the new item must land in the slot the old one occupies — and for an answer's picture that slot is `answer.visual`, reachable only through `origin: "talk"`. A `restyle` origin would drop a restyled answer onto the hidden step picture and blank the answer. The enum value stays unused rather than removed, for 1.8a.                                                                        |
+| **D4** | §3.8: `labels` arrives with the other `LessonStepSchema` additions         | **Pulled forward into commit 2.** The floor's "labels only from the labels line" (commit 6) and R7/R9 (commit 7) are both unwritable without the field.                                                                                                                                                                                                                                                                                                                        |
+| **D5** | §3.8: `StyleRecord` has no `direction` field                               | **Added, 35 hand-written lines.** Without it the 35 styles differ only by name and every one returns the same clean vector diagram — failing **E1** while appearing to satisfy it. `bestFor` alone is topic-matching data, not art direction.                                                                                                                                                                                                                                  |
+| **D6** | §4: the Auto prefix is "≈ 300 cached tokens"                               | **≈ 760–900 tokens, and UNCACHED.** Measured from the built prompt, not estimated. `prompts/shared.ts:40-46` requires per-call blocks to sit in the **user** prompt precisely because the system prompt is the cached prefix, so a per-choice block cannot be cached without forking that prefix per style. The pre-warm stays deferred.                                                                                                                                       |
+| **D7** | Commit 7: the frame posts `audit{violations}`                              | **The frame posts `audit{report}` — measurements, not verdicts.** Violations on the wire need a second copy of every threshold inside an untestable script string, which is how two copies of a rule drift apart. The parent already knows the level, the language and the planned labels, so it evaluates once in `audit.ts`. `useBoardAudit` still produces violations.                                                                                                      |
+
+**Three bugs the review rounds caught before any code shipped,** each now pinned by a test: a
+restyle emitting `origin:"restyle"` onto `visuals[stepIndex]` would have blanked an answer's picture;
+reusing the request's `visualId` would have set `repaired: true` and burned the one automatic
+redraw on a change the student asked for; and a failed restyle would have destroyed a working
+picture.
+
+**Two more found by reading the code rather than by review.** `runtimeErrorPrompt` never carried
+`artDirection`, so every repaired picture has been carrying a style it was never told to draw
+in — after a restyle the chosen look was lost on the first crash while the item went on claiming it
+(fixed in commit 6). And `bridge.ts`'s `handleMessage` was "error, or else ready", so the new
+`audit` message would have marked the picture ready and swallowed its own payload; it is now a
+`switch` over the union (fixed in commit 7).
+
+**Still open after 1.7.** The "< 50 ms, 0 calls" look-level restyle (**1.8a**); click-vs-voice
+equality (**2a**); acting on an audit violation — autofit, or the one repair call — which is
+**1.11**'s subject, since `useBoardAudit` only logs and counts; R11's loop-duration half, because
+`READY_TIMEOUT_MS` is 8 s and a 12 s loop outlives it (**1.11**); and the 30/38/+5 prompt figures,
+which are arithmetic over the shell's parts and are labelled unverified in the code until **1.0b**
+measures the real stage box in Chrome.
+
+**1.7b is not done and is not claimed.** Its acceptance is "the owner reviews the contact sheet",
+which cannot be self-certified; it is on the **1.19** agenda.
 
 ### Task 1.6 — the nine commits, in the order they had to land
 
