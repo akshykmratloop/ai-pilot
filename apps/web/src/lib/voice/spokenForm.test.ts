@@ -24,6 +24,50 @@ const ADVERSARIAL = [
   "सन 1947 में, 1,23,456 लोग, 3.5 लीटर पानी।",
 ];
 
+/**
+ * The same assertion on the COMPOSED function, which is what a provider actually calls.
+ *
+ * This is the gap that let a real bug ship. `cleanForSpeech` runs first, and its tag regex used to
+ * match from the first `<` to the first `>` — so "यदि 3 < 5 और 7 > 4" reached the voice as
+ * "यदि 3  4", with two whole comparisons deleted. Every test above passes `spokenForm` directly
+ * and never saw it, and the negative assertion alone could not have caught it either: deleting a
+ * `<` satisfies "no `<` survives" just as well as converting it does. So the content assertions
+ * below are the other half, and they are the ones that fail if the strip ever widens again.
+ */
+describe("V5 on the real path: speechText", () => {
+  it.each(ADVERSARIAL)("leaves no digit or symbol in %s", (text) => {
+    expect(speechText(text, "hi")).not.toMatch(FORBIDDEN);
+  });
+
+  it("converts both Hindi comparisons instead of deleting them", () => {
+    const spoken = speechText("यदि 3 < 5 और 7 > 4 तो बताओ।", "hi");
+    expect(spoken).toContain("से छोटा");
+    expect(spoken).toContain("से बड़ा");
+    expect(spoken).not.toMatch(FORBIDDEN);
+  });
+
+  it("keeps a letter-operand comparison, the shape a tag regex cannot tell apart", () => {
+    // `.claude/rules/validation.md`'s own example. The first narrowing of this regex still ate
+    // it, because it was verified on digit operands only — where the space after `<` is what
+    // saves them.
+    expect(speechText("x<y और y>z", "hi")).not.toBe("xz");
+    expect(speechText("a<b and c>d", "en")).toBe("a<b and c>d");
+  });
+
+  /**
+   * An English behaviour change from the same fix, named rather than left to be noticed: `x<y`
+   * used to be deleted in English too. English spoken form is identity, and V5 constrains Hindi
+   * only, so the operands now simply reach the voice as written.
+   */
+  it("no longer deletes an English inequality", () => {
+    expect(speechText("3 < 5 and 7 > 4", "en")).toBe("3 < 5 and 7 > 4");
+  });
+
+  it("still removes the markup it is there to remove", () => {
+    expect(speechText("hello <b>world</b> and <br/> more", "en")).toBe("hello world and more");
+  });
+});
+
 describe("V5: nothing symbolic reaches a Hindi utterance", () => {
   it.each(ADVERSARIAL)("leaves no digit or symbol in %s", (text) => {
     const spoken = spokenForm(text, "hi");

@@ -30,10 +30,19 @@ export class FakeTtsProvider implements TtsProvider {
     return true;
   }
 
+  /** Nothing to wake; recorded so a test can prove the host reached for it. */
+  primed = 0;
+
+  prime(): void {
+    this.primed += 1;
+  }
+
   speak(text: string, options?: SpeakOptions): SpeechHandle {
     // The same transform as the real provider, because `spokenTexts` is what the contract
     // suite and the V5 assertion read: a fake that skipped it would prove nothing about Hindi.
-    const cleanText = speechText(text, options?.lang ?? "en");
+    // `prepared` is honoured here too, or the contract row asserting a prepared string passes
+    // through untouched would be testing the fake rather than the contract.
+    const cleanText = options?.prepared ? text : speechText(text, options?.lang ?? "en");
     this.spokenTexts.push(cleanText);
 
     let finishResolver: (() => void) | null = null;
@@ -54,7 +63,8 @@ export class FakeTtsProvider implements TtsProvider {
       }
     });
 
-    options?.onStart?.();
+    // No real voice, so no `voiceURI` — the same value the browser reports when it found none.
+    options?.onStart?.({ voiceURI: null });
 
     if (this.autoFinish && finishResolver) {
       // Call onEnd after onStart to maintain order

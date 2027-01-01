@@ -38,6 +38,40 @@ function runContractTests(name: string, createProvider: () => TtsProvider) {
       expect(onStart).toHaveBeenCalledOnce();
     });
 
+    /**
+     * The caption's tier cache is keyed per voice, because whether a voice reports word
+     * boundaries at all is a property of that voice. The provider is the only party that knows
+     * which one it picked, so it has to say.
+     */
+    it("names the voice it is speaking with, or null when it has none", () => {
+      const onStart = vi.fn();
+      provider.speak("hello", { onStart });
+      const info: unknown = onStart.mock.calls[0]?.[0];
+      // `null` is a real answer here — both of these providers have no voice list — so the
+      // assertion has to admit it. `expect.anything()` does not match null, which is how this
+      // test failed on its first run.
+      expect(info).toHaveProperty("voiceURI");
+      const { voiceURI } = info as { voiceURI: unknown };
+      expect(voiceURI === null || typeof voiceURI === "string").toBe(true);
+    });
+
+    /**
+     * `prepared` exists because the narration sequencer needs the spoken string itself, to build
+     * the caption from it, and so has already run the transform. Running it twice is not
+     * harmless: `cleanForSpeech`'s line-marker strip takes "- - hello" to "- hello" and then to
+     * "hello", so it is not idempotent. Every provider must honour the flag or the sequencer's
+     * caption and its audio would describe different strings.
+     */
+    it("leaves a prepared string exactly as given", async () => {
+      const prepared = "तीन सौ चालीस सेमी";
+      const handle = provider.speak(prepared, { lang: "hi", prepared: true });
+      handle.cancel();
+      await handle.finished;
+      if (provider instanceof FakeTtsProvider) {
+        expect(provider.spokenTexts).toEqual([prepared]);
+      }
+    });
+
     it("calls onEnd exactly once", () => {
       const onEnd = vi.fn();
       const handle = provider.speak("hello", { onEnd });

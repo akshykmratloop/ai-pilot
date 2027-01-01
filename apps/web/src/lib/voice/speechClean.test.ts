@@ -65,6 +65,48 @@ describe("cleanForSpeech", () => {
     expect(cleanForSpeech("hello <b>world</b>")).toBe("hello world");
   });
 
+  /**
+   * A tag SHAPE, not "anything between angle brackets". The wide form deleted "< 5 और 7 >" out of
+   * "यदि 3 < 5 और 7 > 4", taking two comparisons with it before the spoken form could convert
+   * them. `.claude/rules/validation.md` predicts exactly that for any tag-name regex, which is why
+   * `cleanText` has none — and hands this path over in its own last sentence: "Reading text aloud
+   * is a different concern and stays in `speechClean`."
+   */
+  it.each([
+    ["<b>bold</b>", "bold"],
+    ["<br/>", ""],
+    ["<p>hi</p>", "hi"],
+    ["<DIV>shout</DIV>", "shout"],
+    ["<h2>head</h2>", "head"],
+  ])("removes the tag shape %s", (input, expected) => {
+    expect(cleanForSpeech(input)).toBe(expected);
+  });
+
+  it.each([
+    "x<y और y>z",
+    "a<b and c>d",
+    "3 < 5 और 7 > 4",
+    "if 3<5 then 7>4",
+    "5 <hundred and 200> 100",
+  ])("keeps the inequality in %s", (input) => {
+    expect(cleanForSpeech(input)).toBe(input);
+  });
+
+  /**
+   * The two limitations, pinned as documented behaviour so they are decisions rather than
+   * surprises. Neither is a security hole: this string reaches `speechSynthesis` and, from task
+   * 1.10, a React text node — nothing ever renders it as markup.
+   */
+  it("leaves an attribute-bearing tag in place, to be read aloud", () => {
+    expect(cleanForSpeech("<img src=x onerror=boom>")).toBe("<img src=x onerror=boom>");
+  });
+
+  it("still strips the one unspaced single-letter comparison", () => {
+    // Indistinguishable from `<y>`. `spokenForm`'s comparison rule allows spaces on both sides,
+    // so the spaced form is the norm and this is the only shape that loses.
+    expect(cleanForSpeech("x<y>z")).toBe("xz");
+  });
+
   it("handles edge cases", () => {
     expect(cleanForSpeech("")).toBe("");
     expect(cleanForSpeech("   ")).toBe("");

@@ -19,7 +19,7 @@ export class SilentTtsProvider implements TtsProvider {
   speak(text: string, options?: SpeakOptions): SpeechHandle {
     // Through the spoken form too: it is what decides the duration, and a Hindi number is
     // several words where the digits were one, so the silent estimate would otherwise run short.
-    const cleanText = speechText(text, options?.lang ?? "en");
+    const cleanText = options?.prepared ? text : speechText(text, options?.lang ?? "en");
     const wordCount = cleanText.split(/\s+/).filter((w) => w.length > 0).length;
     const rate = Math.max(0.5, Math.min(options?.rate ?? 1, 1.5));
 
@@ -31,7 +31,8 @@ export class SilentTtsProvider implements TtsProvider {
 
     const finished = new Promise<void>((resolve) => {
       finishResolver = () => resolve();
-      options?.onStart?.();
+      // This provider speaks nothing, so there is never a voice to name.
+      options?.onStart?.({ voiceURI: null });
       timeoutId = setTimeout(() => {
         options?.onEnd?.();
         finishResolver();
