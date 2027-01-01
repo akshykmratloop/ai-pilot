@@ -102,6 +102,13 @@ export default defineConfig({
          */
         LESSON_RATE_LIMIT_PER_MIN: "1000",
         RATE_LIMIT_PER_MIN: "1000",
+        /**
+         * Raised from a default of 5, for the same reason and with the same trade. The language
+         * suite switches twice per run and a rerun inside the minute would 429 — which surfaces as
+         * a class that refuses to change language, indistinguishable from the C4 defect the spec
+         * exists to detect.
+         */
+        LANGUAGE_RATE_LIMIT_PER_MIN: "1000",
         LOG_LEVEL: "warn",
       },
     },

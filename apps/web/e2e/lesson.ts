@@ -1,4 +1,4 @@
-import { strings } from "@aipilot/protocol";
+import { type LangCode, strings } from "@aipilot/protocol";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -9,10 +9,18 @@ import { expect, test, type Page } from "@playwright/test";
  * reasons recorded here.
  */
 
-const copy = strings("en").classroom;
+/**
+ * Every helper takes the language the screen is currently in, defaulting to English.
+ *
+ * Not a convenience either: a class can CHANGE language while it runs, and `onLanguageChange` calls
+ * `setUiLang`, so the whole interface flips. Every helper used after a switch must therefore be
+ * passed the NEW language — getting that wrong produces a locator timeout that reads exactly like a
+ * product bug. The default keeps the English specs unchanged at their call sites.
+ */
+const copyFor = (lang: LangCode) => strings(lang).classroom;
 
-export const classroomUrl = (topic: string, level = "primary"): string =>
-  `/classroom?topic=${encodeURIComponent(topic)}&level=${level}&lang=en`;
+export const classroomUrl = (topic: string, level = "primary", lang: LangCode = "en"): string =>
+  `/classroom?topic=${encodeURIComponent(topic)}&level=${level}&lang=${lang}`;
 
 /**
  * Every `POST /v1/lessons` — the request that costs money, and therefore the assertion.
@@ -49,8 +57,14 @@ export function watchLessonPurchases(page: Page): PurchaseLog {
  *
  * An earlier "8 of 8 loads show Start" in this task's spike was a sample of the same race taken at a
  * different moment, and was wrong to record as a measurement. No spec may assume either branch.
+ *
+ * The label is matched as a SUBSTRING, never exactly: `{ name: 'Start class', exact: true }` times
+ * out, because the accessible name carries more than the label. Taking it from the dictionary rather
+ * than hardcoding `/start class/i` is what lets a Hindi class start at all — its slate reads
+ * "कक्षा शुरू करो", which no English pattern matches.
  */
-const startButton = (page: Page) => page.getByRole("button", { name: /start class/i });
+const startButton = (page: Page, lang: LangCode) =>
+  page.getByRole("button", { name: copyFor(lang).startClass });
 
 /**
  * The earliest honest signal that a class is real.
@@ -60,8 +74,11 @@ const startButton = (page: Page) => page.getByRole("button", { name: /start clas
  * false conclusions from exactly that. `StepRail` renders a skeleton plus an sr-only `role="status"`
  * while it has no steps, and `<button>` step items only once steps exist.
  */
-const firstStep = (page: Page) =>
-  page.getByRole("navigation", { name: copy.stepRailLabel }).getByRole("button").first();
+const firstStep = (page: Page, lang: LangCode) =>
+  page
+    .getByRole("navigation", { name: copyFor(lang).stepRailLabel })
+    .getByRole("button")
+    .first();
 
 /**
  * Get into the class down whichever branch this load took.
@@ -75,12 +92,12 @@ const firstStep = (page: Page) =>
  * (`ClassroomScreen.effect.test.tsx`, `useClassStart.test.ts`); what no unit test can do is the
  * reload, which is why this file exists.
  *
- * `/start class/i` rather than an exact name: `{ name: 'Start class', exact: true }` times out,
- * because the accessible name carries more than the label.
+ * After a mid-class switch, pass the NEW language: the slate, the rail and the transport are all
+ * re-rendered from the new dictionary.
  */
-export async function enterClass(page: Page): Promise<void> {
-  const start = startButton(page);
-  const started = firstStep(page);
+export async function enterClass(page: Page, lang: LangCode = "en"): Promise<void> {
+  const start = startButton(page, lang);
+  const started = firstStep(page, lang);
   await expect(start.or(started)).toBeVisible();
 
   const gated = await start.isVisible();
@@ -99,12 +116,12 @@ export async function enterClass(page: Page): Promise<void> {
  *
  * The label only exists while the class is playing, so this also waits for `teaching` to begin.
  */
-export async function pauseClass(page: Page): Promise<void> {
-  await page.getByRole("button", { name: copy.pause }).click();
+export async function pauseClass(page: Page, lang: LangCode = "en"): Promise<void> {
+  await page.getByRole("button", { name: copyFor(lang).pause }).click();
 }
 
-export async function goToNextStep(page: Page): Promise<void> {
-  await page.getByRole("button", { name: copy.nextStep }).click();
+export async function goToNextStep(page: Page, lang: LangCode = "en"): Promise<void> {
+  await page.getByRole("button", { name: copyFor(lang).nextStep }).click();
 }
 
 /**
