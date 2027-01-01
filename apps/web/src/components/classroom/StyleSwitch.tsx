@@ -40,6 +40,17 @@ export function StyleSwitch({ item, onChange, busy }: StyleSwitchProps) {
 
   const style = item?.style ?? null;
   const label = style ? STYLE_CATALOG[style].label[lang] : "—";
+  /**
+   * One string for what is drawn and what is announced, so they cannot drift apart.
+   *
+   * WCAG 2.5.3 "Label in Name": a fixed `aria-label` of "Drawing style" does not contain the
+   * visible text, so a speech-control user saying "click Flat vector" — the only name they can see
+   * — addresses nothing. axe calls that a serious `label-content-name-mismatch`; the browser run in
+   * `e2e/a11y.spec.ts` is what found it, because jsdom never renders this screen. Deriving the
+   * label from `shown` makes containment hold in all three branches: a style name, the busy text,
+   * and the em dash when there is no picture yet.
+   */
+  const shown = busy ? copy.styleSwitchBusy : label;
 
   function pick(choice: StyleChoice) {
     setOpen(false);
@@ -52,12 +63,12 @@ export function StyleSwitch({ item, onChange, busy }: StyleSwitchProps) {
     <>
       <button
         type="button"
-        aria-label={copy.styleSwitchLabel}
+        aria-label={copy.styleSwitchLabel(shown)}
         disabled={busy || item === null}
         onClick={() => setOpen(true)}
         className="flex min-h-8 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-text-dim transition-colors hover:bg-surface-2 hover:text-text disabled:cursor-default disabled:opacity-50"
       >
-        {busy ? copy.styleSwitchBusy : label}
+        {shown}
       </button>
       <StyleFanSheet
         open={open}

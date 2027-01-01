@@ -59,7 +59,7 @@ export const EN_CLASSROOM: ClassroomStrings = {
   apiBusyIn: (seconds) => `The teacher is busy. Try again in ${seconds} seconds.`,
   apiUnavailable: "The teacher is unavailable. Try again later.",
   languageSwitchLabel: "Class language",
-  styleSwitchLabel: "Drawing style",
+  styleSwitchLabel: (shown) => `Drawing style: ${shown}`,
   styleSwitchBusy: "Drawing…",
   restyleFailed: "That style did not work. The picture you had is still here.",
   stepTaughtIn: (nativeName) => `Taught in ${nativeName}`,

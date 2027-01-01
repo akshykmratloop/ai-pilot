@@ -74,7 +74,17 @@ export interface ClassroomStrings {
   /** The group label on the classroom header's language control. */
   languageSwitchLabel: string;
   /** The style control in the classroom header, and what it says when a restyle fails. */
-  styleSwitchLabel: string;
+  /**
+   * Takes the text the control is SHOWING, because the accessible name has to contain it.
+   *
+   * WCAG 2.5.3 "Label in Name" (Level A): the control's visible text is the style's own name, so a
+   * speech-control user says "click Flat vector" and expects that to work. A fixed label of
+   * "Drawing style" does not contain the visible text, which is a serious
+   * `label-content-name-mismatch` — found by the browser axe run in `e2e/a11y.spec.ts`, and
+   * invisible to both the jsdom baseline (never renders the classroom) and the token arithmetic
+   * (no hex changes).
+   */
+  styleSwitchLabel: (shown: string) => string;
   styleSwitchBusy: string;
   restyleFailed: string;
   /**

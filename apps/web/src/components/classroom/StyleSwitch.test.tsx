@@ -18,7 +18,12 @@ function renderSwitch(
       <StyleSwitch item={item} onChange={onChange} busy={busy} />
     </LangProvider>,
   );
-  return { onChange, control: screen.getByRole("button", { name: COPY.styleSwitchLabel }) };
+  const shown = busy ? COPY.styleSwitchBusy : item ? STYLE_CATALOG[item.style].label.en : "—";
+  return {
+    onChange,
+    shown,
+    control: screen.getByRole("button", { name: COPY.styleSwitchLabel(shown) }),
+  };
 }
 
 describe("StyleSwitch", () => {
@@ -103,7 +108,31 @@ describe("StyleSwitch", () => {
       </LangProvider>,
     );
     expect(
-      screen.getByRole("button", { name: CATALOG.hi.classroom.styleSwitchLabel }),
+      screen.getByRole("button", {
+        name: CATALOG.hi.classroom.styleSwitchLabel(STYLE_CATALOG.doodle.label.hi),
+      }),
     ).toHaveTextContent(STYLE_CATALOG.doodle.label.hi);
+  });
+
+  /**
+   * WCAG 2.5.3 "Label in Name", Level A — the regression guard for a real defect.
+   *
+   * The control used to carry a fixed `aria-label` of "Drawing style" while showing the style's own
+   * name, so the only name a sighted speech-control user can see ("Flat vector") addressed nothing.
+   * axe rates that a serious `label-content-name-mismatch`, and the browser run in
+   * `e2e/a11y.spec.ts` is what caught it: `design/a11y.test.tsx` never renders this screen, and the
+   * token arithmetic cannot see it because no colour changed.
+   *
+   * Asserted over every branch, because the busy and empty states render different text and each
+   * has to stay contained in the name.
+   */
+  it.each([
+    ["a style", boardItem({ style: "doodle" }), false],
+    ["the busy state", boardItem({ style: "doodle" }), true],
+    ["no picture yet", null, false],
+  ])("announces the text it shows (%s)", (_case, item, busy) => {
+    const { control, shown } = renderSwitch(item, { busy });
+    expect(control).toHaveTextContent(shown);
+    expect(control.getAttribute("aria-label")).toContain(shown);
   });
 });
