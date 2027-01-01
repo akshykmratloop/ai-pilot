@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { CreateLessonRequest, LessonEvent, LessonPlan, LessonStep } from "@aipilot/protocol";
+import type {
+  CreateLessonRequest,
+  LessonEvent,
+  LessonPlan,
+  LessonStep,
+  VisualKind,
+} from "@aipilot/protocol";
 import type { LlmProvider } from "../providers/llm/base";
 import { errorCodeFor, errorEvent } from "./errorMapping";
 import { withLegacy } from "./legacyEvents";
@@ -20,6 +26,13 @@ export interface LessonDeps {
   store: LessonStore;
   log: Logger;
   visualConcurrency: number;
+  /**
+   * Output ceiling per picture kind, from config (§3.9).
+   *
+   * On deps rather than read where it is used, because a service that reads the environment is
+   * a service that cannot be tested at another value.
+   */
+  visualMaxTokens: Record<VisualKind, number>;
   /** Caps an unterminated planner line, so a model that emits no newline cannot grow a buffer forever. */
   plannerLineMaxBytes: number;
   /** How long after `plan_started` step 0's picture may take before a second call races it. */
@@ -34,6 +47,13 @@ export interface LessonDeps {
   eventsLegacy: boolean;
   /** Set by the timing recorder; absent when nothing is measuring this lesson. */
   onRepair?: (stepIndex: number) => void;
+  /**
+   * A picture stopped at its output ceiling instead of finishing, by kind.
+   *
+   * Ships with the per-kind ceilings it guards: lowering svg from 8000 to 3500 is only safe if
+   * hitting the new number is visible, because a truncated picture is a broken one (K3).
+   */
+  onVisualTruncated?: (kind: VisualKind) => void;
   /** Skipped lines and step-0 divergence, which no event carries. Set by the recorder. */
   onPlannerLines?: (result: PlannerStreamResult) => void;
 }

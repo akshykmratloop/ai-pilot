@@ -1,4 +1,4 @@
-import { loadConfig } from "./config";
+import { loadConfig, visualMaxTokens } from "./config";
 import { createLogger } from "./logger";
 import { createLlmProvider } from "./providers/llm/registry";
 import { buildServer } from "./server";
@@ -29,6 +29,7 @@ async function main(): Promise<void> {
     store,
     log: logger,
     visualConcurrency: config.VISUAL_CONCURRENCY,
+    visualMaxTokens: visualMaxTokens(config),
     plannerLineMaxBytes: config.PLANNER_LINE_MAX_BYTES,
     step0HedgeMs: config.STEP0_HEDGE_MS,
     eventsLegacy: config.EVENTS_LEGACY === "on",

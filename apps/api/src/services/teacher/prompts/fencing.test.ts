@@ -187,6 +187,14 @@ const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   'record?.direction ?? ""': "catalog direction, an English module constant",
   "record.label.en": "catalog label, a module constant",
   'record.bestFor.join(", ")': "catalog topic hints, English module constants",
+  // The picture-quality floor. All five are arithmetic over this module's own constants — there
+  // is no path by which a student or a model can reach any of them.
+  units: "number, derived from this file's FONT_FLOOR_* constants",
+  percent: "number, units/VIEWBOX_WIDTH formatted to 2 places",
+  VIEWBOX_WIDTH: "module constant, a number",
+  VIEWBOX_HEIGHT: "module constant, a number",
+  THREE_DEVANAGARI: "module constant, English technique rules",
+  "step.labels.length": "number; the labels themselves go through plain() one line below",
 };
 
 describe("prompt source", () => {

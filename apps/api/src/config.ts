@@ -1,6 +1,9 @@
+import type { VisualKind } from "@aipilot/protocol";
 import { z } from "zod";
 
 const RouteLimit = z.coerce.number().int().min(1).max(10_000);
+/** A picture's output ceiling. The floor is low enough to be wrong and fail loudly, not silently. */
+const VisualTokens = z.coerce.number().int().min(500).max(16_000);
 
 const AppEnvSchema = z.object({
   LLM_PROVIDER: z.string().min(1).default("anthropic"),
@@ -29,6 +32,17 @@ const AppEnvSchema = z.object({
   // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no
   // second wave. A lower number makes the last steps wait for the first ones to finish.
   VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(8),
+  /*
+   * One ceiling per picture kind, because 8000 for all three was a number chosen for the
+   * largest and then paid for by every svg. The figures are §3.9's.
+   *
+   * Lowering svg from 8000 to 3500 is the single riskiest change in the quality floor: a
+   * picture cut off at the ceiling is a broken picture, which is K3 exactly. That is why a
+   * truncation is counted per kind rather than trusted not to happen.
+   */
+  VISUAL_MAX_TOKENS_SVG: VisualTokens.default(3500),
+  VISUAL_MAX_TOKENS_CANVAS: VisualTokens.default(5000),
+  VISUAL_MAX_TOKENS_THREE: VisualTokens.default(6000),
   // A planner line is one JSON step. 8000 leaves room for a long Devanagari narration while
   // still bounding a model that emits no newline at all, which would otherwise grow the
   // read buffer until the process died.
@@ -58,6 +72,15 @@ export interface RouteLimits {
   language: number;
   restyle: number;
   windowMs: number;
+}
+
+/** Output ceilings per picture kind, so no service file reads the whole app config. */
+export function visualMaxTokens(config: AppConfig): Record<VisualKind, number> {
+  return {
+    svg: config.VISUAL_MAX_TOKENS_SVG,
+    canvas: config.VISUAL_MAX_TOKENS_CANVAS,
+    three: config.VISUAL_MAX_TOKENS_THREE,
+  };
 }
 
 export function routeLimits(config: AppConfig): RouteLimits {

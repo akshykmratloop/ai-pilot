@@ -120,6 +120,8 @@ export function makeDeps(
       info: (context, message) => void infos.push({ context, message }),
     },
     visualConcurrency,
+    // The shipped defaults, so a test asserting a budget asserts the real one.
+    visualMaxTokens: { svg: 3500, canvas: 5000, three: 6000 },
     plannerLineMaxBytes: 8_000,
     // Long enough that no test hedges by accident, and tests about the hedge set it low.
     step0HedgeMs: 60_000,

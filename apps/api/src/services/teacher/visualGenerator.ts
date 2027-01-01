@@ -1,9 +1,7 @@
-import type { LangCode, BoardItem, Level, LessonStep } from "@aipilot/protocol";
+import type { LangCode, BoardItem, Level, LessonStep, VisualKind } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
 import { VISUAL_SYSTEM, repairPrompt, runtimeErrorPrompt, visualPrompt } from "./prompts/visual";
 import { extractHtml, lintVisual } from "./visualLint";
-
-const VISUAL_MAX_TOKENS = 8000;
 
 export class VisualRejectedError extends Error {
   constructor(readonly problems: string[]) {
@@ -12,16 +10,59 @@ export class VisualRejectedError extends Error {
   }
 }
 
-async function generate(llm: LlmProvider, prompt: string, signal?: AbortSignal): Promise<string> {
-  const raw = await llm.generateText({
-    tier: "visual",
-    system: VISUAL_SYSTEM,
-    prompt,
-    maxTokens: VISUAL_MAX_TOKENS,
-    // A picture is drawing, not deliberation; thinking here is pure waiting.
-    reasoning: "none",
-    ...(signal ? { signal } : {}),
-  });
+/**
+ * The ceiling a picture may spend, and the report that it was hit.
+ *
+ * The two travel together because the second is what makes the first safe to lower. The old
+ * single 8000 was chosen for the largest kind and paid for by every svg; per-kind ceilings cut
+ * that, but a picture cut off at its ceiling is a BROKEN picture — K3 exactly — so a truncation
+ * has to be counted rather than assumed not to happen.
+ */
+export interface VisualBudget {
+  maxTokens: Record<VisualKind, number>;
+  /** Fired when the model stopped at the ceiling instead of finishing. */
+  onTruncated?: (kind: VisualKind) => void;
+}
+
+/**
+ * The budget as the lesson's dependencies carry it.
+ *
+ * Structurally typed rather than taking `LessonDeps`, so this file stays a leaf: `lessonService`
+ * already imports from here, and naming its type here would close the cycle.
+ */
+export function visualBudget(deps: {
+  visualMaxTokens: Record<VisualKind, number>;
+  onVisualTruncated?: (kind: VisualKind) => void;
+}): VisualBudget {
+  return {
+    maxTokens: deps.visualMaxTokens,
+    ...(deps.onVisualTruncated ? { onTruncated: deps.onVisualTruncated } : {}),
+  };
+}
+
+async function generate(
+  llm: LlmProvider,
+  prompt: string,
+  kind: VisualKind,
+  budget: VisualBudget,
+  signal?: AbortSignal,
+): Promise<string> {
+  const raw = await llm.generateText(
+    {
+      tier: "visual",
+      system: VISUAL_SYSTEM,
+      prompt,
+      maxTokens: budget.maxTokens[kind],
+      // A picture is drawing, not deliberation; thinking here is pure waiting.
+      reasoning: "none",
+      ...(signal ? { signal } : {}),
+    },
+    /* `truncated` is already `stop_reason === "max_tokens"` in the vendor mapper, so this reads
+       the real reason the model stopped rather than guessing from the output's shape. */
+    (usage) => {
+      if (usage.truncated) budget.onTruncated?.(kind);
+    },
+  );
   return extractHtml(raw);
 }
 
@@ -38,6 +79,7 @@ export type VisualIdentity = Pick<BoardItem, "visualId" | "stepIndex" | "origin"
 /** Generates one step's picture; one automatic repair attempt when static lint finds problems. */
 export async function generateVisual(
   llm: LlmProvider,
+  budget: VisualBudget,
   topic: string,
   level: Level,
   lang: LangCode,
@@ -48,14 +90,15 @@ export async function generateVisual(
   /** A repair is a second full visual call: the timing record needs it per step, not inferred. */
   onRepair?: (stepIndex: number) => void,
 ): Promise<BoardItem> {
+  const kind = step.visualKind;
   const prompt = runtimeError
     ? runtimeErrorPrompt(topic, level, lang, step, runtimeError)
     : visualPrompt(topic, level, lang, step);
-  let html = await generate(llm, prompt, signal);
+  let html = await generate(llm, prompt, kind, budget, signal);
   let problems = lintVisual(html);
   if (problems.length > 0) {
     onRepair?.(identity.stepIndex);
-    html = await generate(llm, repairPrompt(prompt, html, problems), signal);
+    html = await generate(llm, repairPrompt(prompt, html, problems), kind, budget, signal);
     problems = lintVisual(html);
   }
   if (problems.length > 0) throw new VisualRejectedError(problems);

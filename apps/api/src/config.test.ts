@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadConfig, routeLimits } from "./config";
+import { loadConfig, routeLimits, visualMaxTokens } from "./config";
 
 describe("loadConfig", () => {
   it("applies defaults", () => {
@@ -45,6 +45,31 @@ describe("loadConfig", () => {
   it("keeps the retired events off unless they are asked for by name", () => {
     expect(loadConfig({}).EVENTS_LEGACY).toBe("off");
     expect(loadConfig({ EVENTS_LEGACY: "on" }).EVENTS_LEGACY).toBe("on");
+  });
+});
+
+describe("visualMaxTokens", () => {
+  /**
+   * One ceiling per kind, because 8000 for all three was chosen for the largest and paid for by
+   * every svg. Pinned because lowering svg to 3500 is the riskiest part of the quality floor: a
+   * picture cut off at its ceiling is a broken picture (K3).
+   */
+  it("gives each picture kind its own ceiling", () => {
+    expect(visualMaxTokens(loadConfig({}))).toEqual({ svg: 3500, canvas: 5000, three: 6000 });
+  });
+
+  it("takes every ceiling from the environment", () => {
+    const config = loadConfig({
+      VISUAL_MAX_TOKENS_SVG: "2000",
+      VISUAL_MAX_TOKENS_CANVAS: "2500",
+      VISUAL_MAX_TOKENS_THREE: "3000",
+    });
+    expect(visualMaxTokens(config)).toEqual({ svg: 2000, canvas: 2500, three: 3000 });
+  });
+
+  /** A floor low enough to be obviously wrong, so a typo fails at startup, not at draw time. */
+  it("refuses a ceiling too small to draw anything with", () => {
+    expect(() => loadConfig({ VISUAL_MAX_TOKENS_SVG: "100" })).toThrow();
   });
 });
 

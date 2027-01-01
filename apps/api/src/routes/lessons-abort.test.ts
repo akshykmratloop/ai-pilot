@@ -87,6 +87,7 @@ describe("client disconnect", () => {
       store: new LessonStore(60_000),
       log: { warn: () => undefined, info: () => undefined },
       visualConcurrency: 2,
+      visualMaxTokens: { svg: 3500, canvas: 5000, three: 6000 },
       plannerLineMaxBytes: 8_000,
       step0HedgeMs: 60_000,
       eventsLegacy: false,

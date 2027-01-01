@@ -15,7 +15,7 @@ import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
 import { moderateText } from "./teacher/moderation";
 import { replyToQuestion } from "./teacher/tutorReply";
-import { generateVisual } from "./teacher/visualGenerator";
+import { generateVisual, visualBudget } from "./teacher/visualGenerator";
 
 /** Streams the teacher's answer to a raised hand, plus an optional extra picture. */
 export async function* answerQuestionEvents(
@@ -131,7 +131,16 @@ async function answerVisualEvent(
     origin: "talk" as const,
   };
   try {
-    const item = await generateVisual(deps.llm, topic, level, lang, step, identity, signal);
+    const item = await generateVisual(
+      deps.llm,
+      visualBudget(deps),
+      topic,
+      level,
+      lang,
+      step,
+      identity,
+      signal,
+    );
     return { type: "board_item", item };
   } catch (error) {
     deps.log.warn({ err: error, visualId: identity.visualId }, "answer visual failed");

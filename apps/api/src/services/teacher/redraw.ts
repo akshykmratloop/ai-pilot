@@ -13,7 +13,7 @@ import { withLegacy } from "../legacyEvents";
 import type { LessonDeps } from "../lessonService";
 import type { ExchangeTurn } from "./prompts/tutor";
 import { resolveStyle } from "./styles/registry";
-import { generateVisual } from "./visualGenerator";
+import { generateVisual, visualBudget } from "./visualGenerator";
 
 /**
  * Drawing a step's picture again — the shell a repair and a restyle both use.
@@ -126,6 +126,7 @@ export async function* redrawVisualEvents(
     try {
       const item = await generateVisual(
         deps.llm,
+        visualBudget(deps),
         plan.topic,
         level,
         lang,
