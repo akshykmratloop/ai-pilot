@@ -55,7 +55,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                           | E1–E3, E5          | 7 commits below |
 | 🔄 WIP  | 1.7b 35 thumbnails + `/style-sheet` built; acceptance is the owner reviewing the sheet                                                                                                            | E1, I5             | 5fd5d8d         |
 | ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                  | K4, B2, C3         | b87e7d9 b10f520 |
-| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —               |
+| 🔄 WIP  | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock (4 of 7 commits)                                                                                                   | D1–D6, B6          | 4 commits below |
 | ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
 | 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf         |
 | ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —               |
@@ -225,6 +225,48 @@ neither had considered: **25 of the 67 web test files need no DOM** and now decl
 consecutive full runs. Two files looked DOM-free and were not — `tokens.drift.test.ts` parses the
 built sandbox document, webSpeech `chunking.test.ts` needs the speech globals — so the test run,
 never a grep, decides which qualify.
+
+### Task 1.10 — seven commits; four have landed
+
+The owner-proxy approved the plan at 91 with five conditions, all binding: the commits land strictly
+in order, each independently green with react-doctor exit 0 before its push and pushed only over
+green CI; the caption stays a single seam so D1 can be reverted in one place; and the three items
+below reach this ledger and the **1.19** agenda.
+
+| #   | Commit    | What                                                                                                |
+| --- | --------- | --------------------------------------------------------------------------------------------------- |
+| 1   | `5f4863d` | `pacing.ts`: the per-level, per-language table, `tempo()`, the rate floor absorbed by longer gaps   |
+| 2   | `564ee03` | The synthesiser reports position: `onBoundary`, `onStart`, `prime()`, `prepared`                    |
+| 3   | `7c407fc` | `sequencer.ts` — one sentence per utterance, gaps between them, the think pause after a question    |
+| 4   | `d6e3a3b` | Tiered captions A/B/C, the announced/decorative split, the word clock                               |
+| 5–7 | —         | Cue grammar `[[pause:]]`/`[[em:]]`/`[[cue:name@word]]`; speed control + audio unlock; `pacingCheck` |
+
+**Three things this task carries to 1.19, recorded here because the proxy made it a condition.**
+
+| ID     | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **D1** | Captions are built from the **spoken** strings, not from the narration as the model wrote it. A word boundary indexes the string the synthesiser was given, and the spoken-form transform changes word counts (1.6 L1 measured this), so mapping back would need an alignment map across a lossy transform. English is identity, so the difference is Hindi-only — where the spoken words are what a child should be reading anyway. Reverting it is one place: the array `useNarrator` hands `begin()`. **1.19 asks a Hindi reader whether the spoken form reads correctly on screen.**                                                         |
+| **D7** | `SPEED_FACTORS` is `[0.7, 0.85, 1.0, 1.25]`. Part 4 names `1.0 → 0.85 → 0.7, floor 0.7` for "slower", which reads as the complete tuple and is how I first built it — deleting the speed-up rung. `REQUIREMENTS.md:53` carries **"'Slower' / 'faster'"** in the owner's own words, so the rung is restored. **1.19 confirms 1.25 is the right ceiling for a child.**                                                                                                                                                                                                                                                                             |
+| **G**  | **An unrecorded gap in closed task 1.6**, found by running the code rather than reading it: `speechClean`'s tag strip (`/<[^>]+>/g`) deleted Hindi comparisons from spoken narration — `"यदि 3 < 5 और 7 > 4 और x ≤ 10"` was read aloud as `"यदि 3  4 और x ≤ 10"`. Narrowed to `/<\/?[a-zA-Z][a-zA-Z0-9]*\s*\/?>/g` in commit 2, with tests on the composed `speechText(...)` rather than only on `spokenForm`. Two limitations pinned in the tests: a real tag with attributes survives as text, and `"<b>"` in prose is still removed. `.claude/rules/validation.md`'s last line is the ground for fixing it here rather than in the sanitizer. |
+
+**Deviations and defects, each found by execution rather than by review.**
+
+- **The plan review cost three rounds (71 → 82 → 90) before any code was written**, and every HIGH
+  it raised was true. Two of the five in round 1 were self-contradictions inside my own draft; two
+  of the round-2 HIGHs were introduced by my fix to round 1. The regex above is the clearest case:
+  I verified the narrowed form only against digit operands, where the space after `<` saves them,
+  and it still turned the validation rule's own canonical example `"x<y और y>z"` into `"xz"`.
+- **The real Web Speech provider had no test at all** (commit 2). `contract.test.ts:92` reads "Run
+  contract against all implementations" above a list of two — Fake and Silent. `provider.test.ts`
+  is new and runs the real one against a fake `SpeechSynthesis`.
+- **`charLength` is not usable** (`/mdn/content`): the engine returns 0 when it cannot determine
+  the length, so the word clock indexes from `charIndex` alone.
+- **Two bugs in `usePlayer` fixed in commit 4**, both found by writing caption tests. The narration
+  effect watched the identity of the `next` callback and the `lesson` object, so a caller that
+  rebuilt its classroom on every render cancelled and restarted the narration forever — previously
+  masked because `setSpeech(sameString)` made React bail out, which a caption object can never do.
+  And a reading timer's duration was being recorded as the selected voice's measured pace, so
+  muting mid-lesson taught the word clock a speed the voice never had.
 
 ### Task 1.6 — the nine commits, in the order they had to land
 
