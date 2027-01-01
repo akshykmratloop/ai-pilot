@@ -1,4 +1,11 @@
-import type { LangCode, LessonPlan, LessonStep, Level, PlanHeader } from "@aipilot/protocol";
+import type {
+  LangCode,
+  LessonPlan,
+  LessonStep,
+  Level,
+  PlanHeader,
+  StyleChoice,
+} from "@aipilot/protocol";
 import { LessonPlanSchema } from "@aipilot/protocol";
 import type { LessonDeps } from "./lessonService";
 import { moderateText } from "./teacher/moderation";
@@ -32,16 +39,18 @@ export function startLesson(
   topic: string,
   level: Level,
   lang: LangCode,
+  style: StyleChoice,
   signal: AbortSignal,
 ): LessonStartHandles {
   const verdict = moderateText(deps.llm, "topic", topic, level, lang, signal);
-  const opener = writeOpener(deps.llm, topic, level, lang, signal);
+  const opener = writeOpener(deps.llm, topic, level, lang, style, signal);
   opener.catch(() => undefined);
   const planner = streamPlanSteps({
     llm: deps.llm,
     topic,
     level,
     lang,
+    style,
     log: deps.log,
     maxLineBytes: deps.plannerLineMaxBytes,
     signal,

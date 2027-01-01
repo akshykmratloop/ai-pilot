@@ -64,15 +64,17 @@ const plan = (payload: string): LessonPlan => ({
 
 /** Every builder, with the payload in every field a model or a student can set. */
 const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = [
-  ["plannerPrompt", (p) => plannerPrompt(p, "primary", "en")],
-  ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", "en", p, p)],
+  ["plannerPrompt", (p) => plannerPrompt(p, "primary", "en", "auto")],
+  ["plannerPrompt(named style)", (p) => plannerPrompt(p, "primary", "en", "whiteboard")],
+  ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", "en", p, p, "auto")],
   ["plannerLengthRetryPrompt", (p) => plannerLengthRetryPrompt(p, "middle", "en", ["narration"])],
   // The taught step titles are model-written text arriving from the store, so the payload goes
   // in there as well as in the topic.
-  ["replanPrompt", (p) => replanPrompt(p, "primary", "en", [p, p], 2, 3)],
-  ["replanPrompt(nothing taught yet)", (p) => replanPrompt(p, "primary", "en", [], 0, 3)],
-  ["openerPrompt", (p) => openerPrompt(p, "primary", "en")],
-  ["openerPrompt(early)", (p) => openerPrompt(p, "early", "en")],
+  ["replanPrompt", (p) => replanPrompt(p, "primary", "en", [p, p], 2, 3, "auto")],
+  ["replanPrompt(nothing taught yet)", (p) => replanPrompt(p, "primary", "en", [], 0, 3, "auto")],
+  ["openerPrompt", (p) => openerPrompt(p, "primary", "en", "auto")],
+  ["openerPrompt(named style)", (p) => openerPrompt(p, "primary", "en", "isometric")],
+  ["openerPrompt(early)", (p) => openerPrompt(p, "early", "en", "auto")],
   ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary", "en")],
   ["moderationPrompt(question)", (p) => moderationPrompt("question", p, "early", "en")],
   ["visualPrompt", (p) => visualPrompt(p, "primary", "en", step(p))],
@@ -88,9 +90,10 @@ const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = 
   // Every builder again in Hindi. The guard is about the INPUT's brackets, which the language
   // cannot change — but the Hindi block is the longest module constant any of these splice in,
   // and a per-language fork of a builder would show up here as a divergence between the pairs.
-  ["plannerPrompt(hi)", (p) => plannerPrompt(p, "primary", "hi")],
-  ["replanPrompt(hi)", (p) => replanPrompt(p, "primary", "hi", [p], 1, 2)],
-  ["openerPrompt(hi)", (p) => openerPrompt(p, "primary", "hi")],
+  ["plannerPrompt(hi)", (p) => plannerPrompt(p, "primary", "hi", "auto")],
+  ["plannerPrompt(hi, named style)", (p) => plannerPrompt(p, "primary", "hi", "doodle")],
+  ["replanPrompt(hi)", (p) => replanPrompt(p, "primary", "hi", [p], 1, 2, "auto")],
+  ["openerPrompt(hi)", (p) => openerPrompt(p, "primary", "hi", "auto")],
   ["moderationPrompt(topic, hi)", (p) => moderationPrompt("topic", p, "primary", "hi")],
   ["visualPrompt(hi)", (p) => visualPrompt(p, "primary", "hi", step(p))],
   ["runtimeErrorPrompt(hi)", (p) => runtimeErrorPrompt(p, "senior", "hi", step(p), p)],
@@ -173,6 +176,17 @@ const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   recent: "built one line above from fence(student)/fence(teacher)",
   error: "assigned from plain(runtimeError.slice(...)) one line above",
   problem: "one of visualLint's fixed problem strings, never model or student text",
+  // The style catalog. Every one of these is OUR data, not the student's and not the model's:
+  // `choice` and `style` are validated against StyleIdSchema at the request boundary, and
+  // `label`/`direction`/`bestFor` are English module constants in packages/protocol/src/styles.
+  // A model CAN write a style id into a plan line, but `LessonStepSchema` parses it through the
+  // enum first, so by the time it reaches a prompt it is one of 35 known literals.
+  choice: "StyleChoice: 'auto' or one of 35 catalog ids, enum-validated",
+  style: "StyleId, enum-validated; never free text",
+  "record?.label.en ?? choice": "catalog label (module constant) or an enum-validated id",
+  'record?.direction ?? ""': "catalog direction, an English module constant",
+  "record.label.en": "catalog label, a module constant",
+  'record.bestFor.join(", ")': "catalog topic hints, English module constants",
 };
 
 describe("prompt source", () => {

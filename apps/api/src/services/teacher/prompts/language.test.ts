@@ -29,8 +29,8 @@ const plan = {
 
 /** Every builder that takes a language, so none can be threaded and then forgotten. */
 const BUILDERS: ReadonlyArray<readonly [string, (lang: LangCode) => string]> = [
-  ["plannerPrompt", (lang) => plannerPrompt("Photosynthesis", "primary", lang)],
-  ["openerPrompt", (lang) => openerPrompt("Photosynthesis", "primary", lang)],
+  ["plannerPrompt", (lang) => plannerPrompt("Photosynthesis", "primary", lang, "auto")],
+  ["openerPrompt", (lang) => openerPrompt("Photosynthesis", "primary", lang, "auto")],
   ["moderationPrompt", (lang) => moderationPrompt("topic", "Photosynthesis", "primary", lang)],
   ["visualPrompt", (lang) => visualPrompt("Photosynthesis", "primary", lang, step)],
   [

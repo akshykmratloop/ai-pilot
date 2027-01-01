@@ -113,6 +113,7 @@ function finishPlan(
     request.level,
     request.lang,
     step0,
+    request.style,
     signal,
   );
 }
@@ -145,6 +146,7 @@ export async function* createLessonEvents(
       request.topic,
       request.level,
       request.lang,
+      request.style,
       work.signal,
     );
 

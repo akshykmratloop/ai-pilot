@@ -6,6 +6,7 @@ import {
   type LessonPlan,
   type LessonStep,
   type Level,
+  type StyleChoice,
 } from "@aipilot/protocol";
 import { z } from "zod";
 import type { LlmProvider } from "../../providers/llm/base";
@@ -37,12 +38,13 @@ export async function buildReducedPlan(
   level: Level,
   lang: LangCode,
   opener: LessonStep,
+  style: StyleChoice,
   signal?: AbortSignal,
 ): Promise<LessonPlan> {
   const output = await llm.generateStructured({
     tier: "opener",
     system: REDUCED_SYSTEM,
-    prompt: plannerReducedPrompt(topic, level, lang, opener.narration, opener.title),
+    prompt: plannerReducedPrompt(topic, level, lang, opener.narration, opener.title, style),
     // Small on purpose: this call only runs when the student is already waiting.
     maxTokens: 600,
     reasoning: "none",

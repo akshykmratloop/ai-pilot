@@ -1,6 +1,7 @@
-import type { LangCode, LessonStep, Level, PlanHeader } from "@aipilot/protocol";
+import type { LangCode, LessonStep, Level, PlanHeader, StyleChoice } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
-import { parseLine, takeLines, type PlannerLine } from "./plannerLines";
+import { resolveStyle } from "./styles/registry";
+import { parseLine, takeLines, type Degraded, type PlannerLine } from "./plannerLines";
 import { reaskStep } from "./plannerReask";
 import { PLANNER_SYSTEM, plannerPrompt } from "./prompts/planner";
 
@@ -20,6 +21,7 @@ import { PLANNER_SYSTEM, plannerPrompt } from "./prompts/planner";
 export const MAX_PLANNER_STEPS = 7;
 
 export const SKIPPED_LINE_MESSAGE = "planner line skipped";
+export const FALLBACK_MESSAGE = "planner step field fell back to its default";
 export const DIVERGENCE_MESSAGE = "planner wrote a step 0";
 export const REASK_FAILED_MESSAGE = "planner line retry failed";
 
@@ -47,6 +49,8 @@ export interface PlannerStreamDeps {
   request?: { system: string; prompt: string };
   firstStepIndex?: number;
   maxSteps?: number;
+  /** The lesson-level style choice, resolved onto every step as it is offered. */
+  style: StyleChoice;
 }
 
 export interface PlannerStreamResult {
@@ -55,6 +59,14 @@ export interface PlannerStreamResult {
   skipped: number;
   /** §3.3's `step0_divergence`: lines the model numbered 0, which the opener already owns. */
   divergence: number;
+  /**
+   * Steps whose style or labels the schema had to fall back on, AFTER the parser's normaliser
+   * had its chance. Counted separately from `skipped` because nothing was lost — the step was
+   * taught — but a rising count means the prompt is not landing, and without it the degrade is
+   * invisible: `.catch()` swallows the evidence inside `safeParse`.
+   */
+  styleFallback: number;
+  labelsFallback: number;
 }
 
 export interface PlannerStream {
@@ -70,6 +82,8 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
     header: null,
     skipped: 0,
     divergence: 0,
+    styleFallback: 0,
+    labelsFallback: 0,
     emitted: 0,
     reasked: false,
   };
@@ -87,7 +101,12 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
    * wrote, so it is dropped BEFORE the positional renumbering below — afterwards the
    * model's claim is gone and the same check would delete its first real step.
    */
-  function* offer(step: LessonStep): Generator<LessonStep> {
+  function* offer(step: LessonStep, degraded: readonly Degraded[]): Generator<LessonStep> {
+    for (const field of degraded) {
+      if (field === "style") state.styleFallback += 1;
+      else state.labelsFallback += 1;
+      deps.log.warn({ field }, FALLBACK_MESSAGE);
+    }
     // Only when step 0 belongs to someone else. A replan from step 0 replaces the whole class
     // including its opening, so there a line numbered 0 is the step that was asked for.
     if (step.index === 0 && firstStepIndex > 0) {
@@ -96,7 +115,13 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
       return;
     }
     state.emitted += 1;
-    yield { ...step, index: firstStepIndex + state.emitted - 1 };
+    // Resolved ONCE, here at ingest. Everything downstream trusts `step.style`, which is what
+    // lets a restyle override it later without the generator quietly resolving it back.
+    yield {
+      ...step,
+      index: firstStepIndex + state.emitted - 1,
+      style: resolveStyle(deps.style, step.style),
+    };
   }
 
   /**
@@ -115,6 +140,9 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
     try {
       yield* offer(
         await reaskStep(deps.llm, deps.topic, deps.level, deps.lang, line.fields, deps.signal),
+        // A re-ask is a fresh structured call, not an NDJSON line, so there is nothing for the
+        // parser's normaliser to have rescued or lost.
+        [],
       );
     } catch (error) {
       deps.log.warn({ err: error, fields: line.fields }, REASK_FAILED_MESSAGE);
@@ -125,7 +153,7 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
   async function* handle(line: string): AsyncGenerator<LessonStep> {
     const parsed = parseLine(line);
     if (parsed.kind === "header") state.header ??= parsed.header;
-    else if (parsed.kind === "step") yield* offer(parsed.step);
+    else if (parsed.kind === "step") yield* offer(parsed.step, parsed.degraded);
     else if (parsed.kind === "retry") yield* retry(parsed, line.length);
     else skip(parsed.paths, line.length);
   }
@@ -141,7 +169,7 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
    */
   const call = deps.request ?? {
     system: PLANNER_SYSTEM,
-    prompt: plannerPrompt(deps.topic, deps.level, deps.lang),
+    prompt: plannerPrompt(deps.topic, deps.level, deps.lang, deps.style),
   };
   const opened = deps.llm.stream({
     tier: "planner",
@@ -192,6 +220,12 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
 
   return {
     steps: run(),
-    result: () => ({ header: state.header, skipped: state.skipped, divergence: state.divergence }),
+    result: () => ({
+      header: state.header,
+      skipped: state.skipped,
+      divergence: state.divergence,
+      styleFallback: state.styleFallback,
+      labelsFallback: state.labelsFallback,
+    }),
   };
 }

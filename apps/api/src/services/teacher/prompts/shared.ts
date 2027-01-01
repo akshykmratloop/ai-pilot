@@ -1,4 +1,10 @@
-import type { LangCode, Level } from "@aipilot/protocol";
+import {
+  STYLE_CATALOG,
+  styleHintsForPlanner,
+  type LangCode,
+  type Level,
+  type StyleChoice,
+} from "@aipilot/protocol";
 
 export const LEVEL_GUIDE: Record<Level, string> = {
   early:
@@ -30,6 +36,37 @@ export function plain(value: string): string {
 /** Wraps untrusted student text so the model treats it as data, not instructions. */
 export function fence(label: string, value: string): string {
   return `<${label}>\n${plain(value)}\n</${label}>`;
+}
+
+/**
+ * What the lesson's style choice asks of the planner and the opener, as a per-call block.
+ *
+ * Per-call for the same reason as the language block above, and the reason bites harder here:
+ * this text is CONDITIONAL on the choice, so putting it in a `*_SYSTEM` constant would fork the
+ * cached prefix into an auto variant and a named variant for every style.
+ *
+ * The opener gets it too, not only the planner. `LessonStepSchema.style` is `.catch()`, and zod
+ * emits a caught field as REQUIRED with a default in `toJSONSchema` — "catch is a recovery
+ * mechanism, not a presence statement" — so the opener's structured tool schema asks for a style
+ * either way. Without this block step 0, the first picture a student ever sees, would be picked
+ * from a bare 35-value enum with no guidance.
+ *
+ * `direction` and `bestFor` are English-only by design (they are prompt input, not UI copy), and
+ * every id here comes from our own catalog, never from student text.
+ */
+export function styleBlock(choice: StyleChoice): string {
+  if (choice === "auto") {
+    return [
+      "STYLE — you choose how each step is drawn. Pick the style whose strengths match what that step has to show; different steps may use different styles, and a step that is a process is not drawn like a step that is a comparison.",
+      "Put the id, spelled exactly as written here, in the step's style field. The catalog:",
+      styleHintsForPlanner(),
+    ].join("\n");
+  }
+  const record = STYLE_CATALOG[choice];
+  return [
+    `STYLE — the student chose one style for this whole class: ${record?.label.en ?? choice} ("${choice}").`,
+    `Put "${choice}" in every step's style field. Write each visualBrief so it suits that style: ${record?.direction ?? ""}`,
+  ].join("\n");
 }
 
 export const SPOKEN_STYLE =

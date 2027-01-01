@@ -1,9 +1,10 @@
-import type { LessonStep } from "@aipilot/protocol";
+import type { LessonStep, StyleChoice } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { FakeLlmProvider } from "../../providers/llm/fake/provider";
 import { structuredByName, type LogLine } from "../../test/fixtures";
 import {
   DIVERGENCE_MESSAGE,
+  FALLBACK_MESSAGE,
   MAX_PLANNER_STEPS,
   SKIPPED_LINE_MESSAGE,
   streamPlanSteps,
@@ -23,13 +24,14 @@ const line = (index: number, title: string) =>
 
 const HEADER = JSON.stringify({ title: "A class", summary: "A summary." });
 
-function run(ndjson: string, maxLineBytes = 8_000) {
+function run(ndjson: string, maxLineBytes = 8_000, style: StyleChoice = "auto") {
   const warnings: LogLine[] = [];
   const llm = new FakeLlmProvider(structuredByName(), () => ndjson);
   const planner = streamPlanSteps({
     llm,
     topic: "Photosynthesis",
     level: "primary",
+    style,
     lang: "en",
     log: { warn: (context, message) => void warnings.push({ context, message }) },
     maxLineBytes,
@@ -165,5 +167,78 @@ describe("streamPlanSteps length retry", () => {
       llm.calls.filter((call) => "schemaName" in call && call.schemaName === "lesson_step_retry"),
     ).toHaveLength(1);
     expect(planner.result().skipped).toBe(2);
+  });
+});
+
+/**
+ * Style resolution happens HERE, once, as each step is offered — and nowhere downstream. If the
+ * visual generator resolved it a second time, a restyle would hand its chosen style in as the
+ * step's own and an explicit lesson style would overrule it, so the student would click, wait,
+ * pay for a call and get the same picture back.
+ */
+describe("streamPlanSteps resolves the style at ingest", () => {
+  it("keeps the model's per-step pick when the lesson says auto", async () => {
+    const ndjson = [HEADER, line(1, "One"), line(2, "Two")].join("\n");
+    const steps = await run(ndjson).collect();
+    expect(steps.map((step) => step.style)).toEqual(["flat_vector", "flat_vector"]);
+  });
+
+  it("lets an explicit lesson style override every step the model picked", async () => {
+    const ndjson = [HEADER, line(1, "One"), line(2, "Two")].join("\n");
+    const steps = await run(ndjson, 8_000, "whiteboard").collect();
+    expect(steps.map((step) => step.style)).toEqual(["whiteboard", "whiteboard"]);
+  });
+
+  it("stamps a style even on a line that never named one", async () => {
+    const bare = JSON.stringify({
+      index: 1,
+      title: "One",
+      narration: "Narration for One.",
+      caption: "One",
+      visualBrief: "Draw One",
+      visualKind: "svg",
+    });
+    const steps = await run([HEADER, bare].join("\n"), 8_000, "isometric").collect();
+    expect(steps[0]?.style).toBe("isometric");
+    expect(steps[0]?.labels).toEqual([]);
+  });
+});
+
+describe("streamPlanSteps counts what a step's fields cost", () => {
+  it("reports a style it could not rescue, without losing the step", async () => {
+    const bad = JSON.stringify({
+      index: 1,
+      title: "One",
+      narration: "Narration for One.",
+      caption: "One",
+      visualBrief: "Draw One",
+      visualKind: "svg",
+      style: "watercolour_wash",
+      labels: [],
+    });
+    const { planner, collect, warnings } = run([HEADER, bad].join("\n"));
+    const steps = await collect();
+    expect(steps).toHaveLength(1);
+    expect(planner.result().styleFallback).toBe(1);
+    expect(planner.result().skipped).toBe(0);
+    expect(messages(warnings)).toContain(FALLBACK_MESSAGE);
+  });
+
+  it("reports nothing when a near-miss was rescued", async () => {
+    const nearMiss = JSON.stringify({
+      index: 1,
+      title: "One",
+      narration: "Narration for One.",
+      caption: "One",
+      visualBrief: "Draw One",
+      visualKind: "svg",
+      style: "flat-vector",
+      labels: [],
+    });
+    const { planner, collect } = run([HEADER, nearMiss].join("\n"));
+    const steps = await collect();
+    expect(steps[0]?.style).toBe("flat_vector");
+    expect(planner.result().styleFallback).toBe(0);
+    expect(planner.result().labelsFallback).toBe(0);
   });
 });
