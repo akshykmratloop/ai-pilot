@@ -93,11 +93,110 @@ both themes, at 375/768/1280. Pass bar: 0 serious or critical violations.
 
 ## 3. Audible narration and Hindi voice (K12)
 
-**Status: OWED — Phase 1a exit criterion.**
+**Status: OWED — Phase 1a exit criterion. Everything it measures now exists (task 1.10).**
 
-One Hindi and one English lesson listened end to end on Chrome and Edge, with measured words-per-minute
-within ±10 % of the `pacing.ts` target on three voices. Nothing automated can tell whether a voice is
-pleasant or a rate is comfortable for a child.
+One Hindi and one English lesson listened end to end on Chrome and Edge, with measured
+words-per-minute within ±10 % of the `pacing.ts` target on three voices. Nothing automated can tell
+whether a voice is pleasant or a rate is comfortable for a child.
+
+**No value in the pacing table has ever been heard aloud.** The plan says so in `pacing.ts`'s own
+docblock. This check is what turns four columns of estimates into measurements, so a number that
+comes back wrong is a success for the check, not a failure of the product — the table is data and
+changing it touches no code.
+
+### Before you start
+
+1. `LLM_PROVIDER=fake` is enough for the English half and costs nothing: the fake provider serves a
+   real lesson with real narration. Use a real model only if you also want to judge the writing.
+2. Turn the mute control **off** and press **Start class** when the slate asks — narration will not
+   begin without that press (the gesture gate, task 1.10 commit 6).
+3. Note which voice you are on. Chrome and Edge pick different defaults, and Edge's Hindi voices
+   (Swara, Madhur) are **network** voices while Chrome's are a mix.
+
+### Measuring the rate
+
+The app already computes this internally — `pacedWpm(voiceURI)` in `lib/voice/voiceCalibration.ts`
+keeps a per-voice running average fed by every sentence — but it is module state with no readout, so
+measure it by hand. Exposing it on `window` in development is a one-line hook if you would rather
+read a number than hold a stopwatch; it is not built today and this procedure does not assume it.
+
+Per step, per voice:
+
+1. Start timing on the **first** spoken word, stop on the **last**. The caption highlights the word
+   being said, so the start and end are visible as well as audible.
+2. Count the words of that step's narration. The announced caption region holds the exact spoken
+   text; copy it out and count rather than estimating.
+3. `wpm = words ÷ (seconds ÷ 60)`. Do **not** include the gaps between sentences — they are paced
+   separately (`gapMs`, `thinkMs`) and including them measures the lesson's tempo, not the voice's
+   rate. Time sentences individually and sum, or time one long sentence.
+4. Three steps per voice is enough for an average; one step is noise.
+
+### What to compare against
+
+`PACING[level][lang]` in `packages/protocol/src/pacing.ts`. The two languages are **not** measured
+the same way, and this is deliberate:
+
+| Language | Target                                                                                            | How to judge it                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| English  | an absolute `wpmTarget` — 112 `early` · 128 `primary` · 142 `middle` · 152 `senior`               | measured wpm within **±10 %** of that number                                                                                                                              |
+| Hindi    | a `band` as a **fraction of the voice's own native pace**, 0.80–0.89 `early` → 1.00–1.09 `senior` | there is no wpm to hit. Record the measured wpm, then judge by ear whether it is a teacher's pace, and compare it with the same voice reading the same text at `rate = 1` |
+
+Hindi is a fraction because no measured native wpm exists for these voices; the rate the app asks for
+is the **midpoint** of the band (`midRate`), and task 2.10c's per-voice calibration is what moves
+within it. Recording the measured Hindi wpm here is what gives 2.10c a starting number.
+
+### The coverage that satisfies the criterion
+
+Six sittings. `primary` is the product default, so it carries both browsers; `early` and `senior` are
+there to prove the table **adapts** rather than that any one row is right — if `early` does not sound
+slower than `senior` to you, the adaptation is broken however close the numbers land.
+
+| #   | Browser | Language | Level   | Voice                                    |
+| --- | ------- | -------- | ------- | ---------------------------------------- |
+| 1   | Chrome  | English  | primary | default                                  |
+| 2   | Chrome  | English  | early   | default                                  |
+| 3   | Chrome  | Hindi    | primary | default (Google हिन्दी)                   |
+| 4   | Edge    | English  | primary | default                                  |
+| 5   | Edge    | Hindi    | primary | Swara or Madhur                          |
+| 6   | either  | English  | senior  | a third voice, whichever the list offers |
+
+Enumerate what is available with `speechSynthesis.getVoices()` in the console. If a Hindi voice is
+absent the app shows the no-voice banner (task 1.6) and reads the lesson on screen instead — that is
+the designed fallback, and seeing it is itself a pass for that path.
+
+### Also judge, while listening
+
+These have no number and are the reason a human does this at all:
+
+- **The gaps.** Does the pause after a question feel like time to think (`thinkMs`, 3–4 s) or like
+  the app has hung? Does the gap between two ordinary sentences feel like breathing or like lag?
+- **The speed control.** Press slower once mid-step: the **next** sentence should be slower and the
+  **current** one must not restart. Every gap should lengthen at once, including the one already
+  scheduled. Press faster to the ceiling (1.25×) and confirm it is still comprehensible — the 1.19
+  agenda asks whether 1.25 is the right ceiling for a child.
+- **The caption.** Does the highlighted word match the word you are hearing? Note the drift: on a
+  voice that emits `boundary` events it should be exact (tier A); on one that does not, it is a
+  character-proportional estimate re-snapped each sentence (tier B) and a small lead or lag is
+  expected. On a step that was read rather than spoken there is no word highlight at all (tier C).
+- **Hindi spoken form.** Numbers, units and symbols must arrive as words — "तीन सौ चालीस सेंटीमीटर",
+  never a digit read by the engine. If you hear a digit read in English inside a Hindi sentence, the
+  spoken-form transform missed a case; note the exact sentence.
+
+### Results
+
+| #   | Date | Browser | Lang | Level | Voice (`voiceURI`) | Target | Measured wpm | Within ±10 %? | Caption tier | Notes |
+| --- | ---- | ------- | ---- | ----- | ------------------ | ------ | ------------ | ------------- | ------------ | ----- |
+| 1   |      |         |      |       |                    |        |              |               |              |       |
+| 2   |      |         |      |       |                    |        |              |               |              |       |
+| 3   |      |         |      |       |                    |        |              |               |              |       |
+| 4   |      |         |      |       |                    |        |              |               |              |       |
+| 5   |      |         |      |       |                    |        |              |               |              |       |
+| 6   |      |         |      |       |                    |        |              |               |              |       |
+
+**Pass bar:** both English lessons (one per browser) listened end to end with no dead air and no
+truncated sentence; English wpm within ±10 % on three voices; `early` audibly slower than `senior`;
+one Hindi lesson end to end per browser with no digit or symbol read aloud; the speed control
+behaving as described above.
 
 ---
 
@@ -130,6 +229,29 @@ rather than discovering it later:
   hook nobody calls pre-commits a signature before its caller exists. The screen is decomposed and
   both halves are tested; what is absent is the empty scaffolding. The owner may want the stubs
   anyway, as a visible map of what is coming.
+
+- **Captions show the words Aria SPEAKS, not the words the model wrote (task 1.10, D1).** In Hindi
+  those differ: the narration says "340 सेंटीमीटर" and the voice is given "तीन सौ चालीस सेंटीमीटर",
+  so the caption reads the second. Mapping back to the written form would need an alignment map
+  across a transform that changes the word count, and the spoken words are what a child should be
+  reading along with anyway. English is unaffected — the transform is identity there.
+  **The decision asked for: a Hindi reader says whether the spoken form reads correctly on screen.**
+  Reverting it is one place — the array `useNarrator` hands to `begin()`.
+
+- **The speed control goes up as well as down: `[0.7, 0.85, 1.0, 1.25]` (task 1.10, D7).** Part 4 of
+  the plan names only `1.0 → 0.85 → 0.7, floor 0.7`, which reads as the complete set and is how it
+  was first built — with no way to speed Aria up. `REQUIREMENTS.md:53` carries **"'Slower' /
+  'faster'"** in your own words, so the fourth rung was restored against the amendment's literal
+  text. **Confirm 1.25× is the right ceiling for a child**; it is one array in `pacing.ts`.
+
+- **A defect in closed task 1.6, found by running the code rather than reading it (task 1.10, G).**
+  `speechClean`'s tag strip deleted Hindi comparisons from spoken narration: `"यदि 3 < 5 और 7 > 4 और
+x ≤ 10"` was read aloud as `"यदि 3  4 और x ≤ 10"` — the child heard a sentence with its middle
+  removed. Narrowed to a real tag shape and pinned with tests on the composed `speechText(...)`
+  rather than only on `spokenForm`. Two limitations remain pinned in those tests: a real tag with
+  attributes survives as spoken text, and a literal `"<b>"` written in prose is still removed. It is
+  listed here because it was a **silent** fault in a task already marked done, and the only reason it
+  surfaced is that 1.10 put the composed output under test.
 
 - **English speech is tagged `en-IN`, not `en-US` — confirm on your own microphone, on Chrome and
   on Edge.** Task 1.6 changed the English locale for both recognition and synthesis. The reasoning:
