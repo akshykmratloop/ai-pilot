@@ -8,27 +8,27 @@ describe("useStt hook", () => {
   });
 
   it("initializes with supported=true for fake provider", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
     expect(result.current.supported).toBe(true);
   });
 
   it("initializes with listening=false", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
     expect(result.current.listening).toBe(false);
   });
 
   it("initializes with empty interim", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
     expect(result.current.interim).toBe("");
   });
 
   it("initializes with no error", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
     expect(result.current.error).toBeNull();
   });
 
   it("starts listening", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
 
     act(() => {
       result.current.start(() => {});
@@ -38,7 +38,7 @@ describe("useStt hook", () => {
   });
 
   it("calls onFinal callback", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
     const onFinal = vi.fn();
 
     act(() => {
@@ -50,7 +50,7 @@ describe("useStt hook", () => {
   });
 
   it("stop ends listening", () => {
-    const { result } = renderHook(() => useStt("fake"));
+    const { result } = renderHook(() => useStt("en", "fake"));
 
     act(() => {
       result.current.start(() => {});
@@ -66,7 +66,7 @@ describe("useStt hook", () => {
   });
 
   it("stops listening on unmount", () => {
-    const { result, unmount } = renderHook(() => useStt("fake"));
+    const { result, unmount } = renderHook(() => useStt("en", "fake"));
 
     act(() => {
       result.current.start(() => {});
@@ -80,7 +80,7 @@ describe("useStt hook", () => {
   });
 
   it("supports provider switching", () => {
-    const { rerender } = renderHook(({ provider }) => useStt(provider), {
+    const { rerender } = renderHook(({ provider }) => useStt("en", provider), {
       initialProps: { provider: "fake" },
     });
 

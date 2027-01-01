@@ -19,6 +19,8 @@ export interface ClassroomAsideProps {
    * shows the sentence, so a test drives it by passing one.
    */
   micError: string | null;
+  /** Same rule as `micError`: the player owns the synthesiser, this component only reports it. */
+  voiceMissing: boolean;
   onSelectStep: ClassroomActions["goToStep"];
   onSend: (question: string) => void;
 }
@@ -39,6 +41,7 @@ export function ClassroomAside({
   speech,
   interim,
   micError,
+  voiceMissing,
   onSelectStep,
   onSend,
 }: ClassroomAsideProps) {
@@ -51,6 +54,7 @@ export function ClassroomAside({
         speech={speech}
         stepTitle={stepTitle}
         isPlanning={phase === "planning" || phase === "idle"}
+        voiceMissing={voiceMissing}
         className="shrink-0"
       />
       {/* Unconditional: `lesson` is null until the first `plan_step`, so gating on it

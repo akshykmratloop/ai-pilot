@@ -32,6 +32,14 @@ export interface TeacherPanelProps {
   stepTitle: string | null;
   /** Shown instead of speech while the plan is loading. */
   isPlanning: boolean;
+  /**
+   * The browser has no voice for this lesson's language, so Aria is read, not heard.
+   *
+   * Required rather than optional-with-a-false-default on purpose: a future surface that renders
+   * this panel and forgets the flag would silently drop the one sentence explaining why a Hindi
+   * lesson makes no sound, and silence is exactly what the student is already confused by.
+   */
+  voiceMissing: boolean;
   className?: string;
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
+import { LANGUAGES } from "@aipilot/protocol";
 import { Card } from "@/components/ui";
-import { useStrings } from "@/lib/i18n";
+import { useLang, useStrings } from "@/lib/i18n";
 import { AriaAvatar } from "./AriaAvatar";
 import type { TeacherPanelProps } from "./types";
 
@@ -10,9 +11,12 @@ export function TeacherPanel({
   speech,
   stepTitle,
   isPlanning,
+  voiceMissing,
   className,
 }: TeacherPanelProps) {
-  const copy = useStrings().classroom;
+  const strings = useStrings();
+  const copy = strings.classroom;
+  const lang = useLang();
   const captionText = isPlanning ? copy.teacherPlanning : speech || copy.teacherReady;
 
   return (
@@ -33,6 +37,18 @@ export function TeacherPanel({
       >
         <p className="text-sm text-chalk leading-relaxed">{captionText}</p>
       </div>
+
+      {/* The notice sits under the caption because that is where a student looks when no sound
+          comes. It carries `aria-live` but deliberately NOT `role="status"`: the caption above
+          already owns that role in this panel, and two status regions announce over each other. */}
+      {voiceMissing && (
+        <p
+          aria-live="polite"
+          className="shrink-0 rounded-sm border border-chalk-dim/30 px-2 py-1 text-xs text-chalk-dim"
+        >
+          {strings.voice.noVoiceForLanguage(LANGUAGES[lang].nativeName)}
+        </p>
+      )}
     </Card>
   );
 }

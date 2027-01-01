@@ -29,6 +29,7 @@ function renderAside(
       speech={null}
       interim=""
       micError={null}
+      voiceMissing={false}
       onSelectStep={vi.fn()}
       onSend={vi.fn()}
       {...props}
@@ -66,6 +67,7 @@ describe("ClassroomAside", () => {
         speech={null}
         interim=""
         micError={MIC_MESSAGE}
+        voiceMissing={false}
         onSelectStep={vi.fn()}
         onSend={vi.fn()}
       />,

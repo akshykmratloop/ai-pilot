@@ -67,6 +67,7 @@ export function makeTts(overrides: Partial<UseTtsResult> = {}): UseTtsResult {
   return {
     supported: true,
     speaking: false,
+    voiceMissing: false,
     speak: vi.fn(() => ({
       cancel: vi.fn(),
       pause: vi.fn(),
@@ -93,6 +94,7 @@ export function makePlayer(overrides: Partial<PlayerApi> = {}): PlayerApi {
     isMuted: false,
     canSpeak: true,
     canListen: true,
+    voiceMissing: false,
     isListening: false,
     interim: "",
     micError: null,

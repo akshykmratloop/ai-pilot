@@ -2,19 +2,23 @@
  * Fake STT provider for testing: simulates user input, deterministic.
  */
 
-import type { SttHandlers, SttProvider, SttSession } from "../../types";
+import type { LangCode } from "@aipilot/protocol";
+import type { SttHandlers, SttProvider, SttSession, SttStartOptions } from "../../types";
 
 export class FakeSttProvider implements SttProvider {
   readonly name = "fake";
   private currentHandlers: SttHandlers | null = null;
   private currentSession: FakeSttSession | null = null;
+  /** What the last `start()` was asked to recognise, so a test can assert the tag reached it. */
+  lastLang: LangCode = "en";
 
   isSupported(): boolean {
     return true;
   }
 
-  start(handlers: SttHandlers): SttSession {
+  start(handlers: SttHandlers, options?: SttStartOptions): SttSession {
     this.currentHandlers = handlers;
+    this.lastLang = options?.lang ?? "en";
     this.currentSession = new FakeSttSession(() => {
       handlers.onEnd();
       this.currentHandlers = null;

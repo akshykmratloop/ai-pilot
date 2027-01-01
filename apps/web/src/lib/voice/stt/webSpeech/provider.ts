@@ -3,8 +3,9 @@
  * Handles speech recognition for student input (raised hand/question).
  */
 
+import { LANGUAGES } from "@aipilot/protocol";
 import { VoiceError } from "../../types";
-import type { SttHandlers, SttProvider, SttSession } from "../../types";
+import type { SttHandlers, SttProvider, SttSession, SttStartOptions } from "../../types";
 
 // Minimal type definitions for Web Speech API (not in standard DOM types)
 interface ISpeechRecognitionEvent extends Event {
@@ -67,7 +68,7 @@ export class WebSpeechSttProvider implements SttProvider {
     return recognitionConstructor() !== null;
   }
 
-  start(handlers: SttHandlers): SttSession {
+  start(handlers: SttHandlers, options?: SttStartOptions): SttSession {
     if (!this.isSupported()) {
       handlers.onError(new VoiceError("unsupported", "Speech recognition not supported"));
       handlers.onEnd();
@@ -79,6 +80,11 @@ export class WebSpeechSttProvider implements SttProvider {
     }
 
     const recognition = this.recognition;
+    // Set per start, not at creation: the instance above is cached and reused, so a tag assigned
+    // once would keep the session in whatever language the student first picked. Never a literal
+    // and never derived from `htmlLang` — a document tag and a recogniser tag are different
+    // fields with different right answers (`language.ts`).
+    recognition.lang = LANGUAGES[options?.lang ?? "en"].speechLang;
     const isAlreadyListening = this.currentSession !== null;
 
     // Reset state
@@ -134,7 +140,6 @@ export class WebSpeechSttProvider implements SttProvider {
     if (!Recognition) throw new VoiceError("unsupported", "Speech recognition not supported");
     const recognition = new Recognition();
 
-    recognition.lang = "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 1;

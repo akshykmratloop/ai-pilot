@@ -106,6 +106,25 @@ describe("usePlayer - step narration", () => {
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
 
+  /**
+   * The other half of the no-voice banner: when the browser has no voice for this language the
+   * player must not call `speak` at all. A missing voice leaves `utterance.voice` null, so the
+   * engine either says nothing or reads Devanagari through an English voice, and in neither case
+   * is `onEnd` dependable — the lesson would sit on step 0 forever.
+   */
+  it("reads on screen instead of speaking when there is no voice for the language", () => {
+    const tts = makeTts({ voiceMissing: true });
+    vi.mocked(useTts).mockReturnValue(tts);
+    const classroom = makeClassroom(teachingState());
+    const { result } = renderHook(() => usePlayer(classroom));
+
+    expect(tts.speak).not.toHaveBeenCalled();
+    expect(result.current.voiceMissing).toBe(true);
+    expect(result.current.speech).toBe(STEP_ONE);
+    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE)));
+    expect(classroom.next).toHaveBeenCalledTimes(1);
+  });
+
   it("switches to silent reading when muted mid-sentence", () => {
     const tts = makeTts();
     vi.mocked(useTts).mockReturnValue(tts);

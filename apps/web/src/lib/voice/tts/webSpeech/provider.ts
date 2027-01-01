@@ -1,16 +1,16 @@
 /**
  * Web Speech API TTS provider.
  * Chunks long text to avoid Chrome's ~15s truncation bug.
- * Picks best English voice; queues chunks; handles errors.
+ * Picks the best voice for the lesson's language; queues chunks; handles errors.
  */
 
+import { LANGUAGES, type LangCode } from "@aipilot/protocol";
 import { VoiceError } from "../../types";
 import type { SpeakOptions, SpeechHandle, TtsProvider } from "../../types";
 import { cleanForSpeech } from "../../speechClean";
+import { chunkText } from "./chunking";
 import { createSpeechHandle } from "./helpers";
 import { getVoices, selectVoice } from "./voiceSelection";
-
-const MAX_CHUNK_LENGTH = 180; // Chrome truncates long utterances
 
 export class WebSpeechTtsProvider implements TtsProvider {
   readonly name = "webspeech";
@@ -32,7 +32,12 @@ export class WebSpeechTtsProvider implements TtsProvider {
     const cleanText = cleanForSpeech(text);
     const rate = Math.max(0.5, Math.min(options?.rate ?? 1, 1.5));
 
-    return this.queueSpeech(cleanText, rate, options);
+    return this.queueSpeech(cleanText, rate, options?.lang ?? "en", options);
+  }
+
+  async hasVoiceFor(lang: LangCode): Promise<boolean> {
+    if (!this.isSupported()) return false;
+    return selectVoice(await getVoices(this.getSynthesis()), lang) !== undefined;
   }
 
   cancelAll(): void {
@@ -48,8 +53,13 @@ export class WebSpeechTtsProvider implements TtsProvider {
     return this.speechSynthesis;
   }
 
-  private queueSpeech(text: string, rate: number, options?: SpeakOptions): SpeechHandle {
-    const chunks = this.chunkText(text);
+  private queueSpeech(
+    text: string,
+    rate: number,
+    lang: LangCode,
+    options?: SpeakOptions,
+  ): SpeechHandle {
+    const chunks = chunkText(text, lang);
     const synth = this.getSynthesis();
     let finished = false;
     let finishResolver: () => void = () => {};
@@ -64,12 +74,12 @@ export class WebSpeechTtsProvider implements TtsProvider {
     // Start voice selection in background
     getVoices(this.getSynthesis())
       .then((voices) => {
-        const voice = selectVoice(voices);
-        this.speakChunks(chunks, rate, voice, options, finishResolver);
+        const voice = selectVoice(voices, lang);
+        this.speakChunks(chunks, rate, lang, voice, options, finishResolver);
       })
       .catch(() => {
         // If voice selection fails, still try to speak
-        this.speakChunks(chunks, rate, undefined, options, finishResolver);
+        this.speakChunks(chunks, rate, lang, undefined, options, finishResolver);
       });
 
     return createSpeechHandle(finishedPromise, () => {
@@ -80,6 +90,7 @@ export class WebSpeechTtsProvider implements TtsProvider {
   private speakChunks(
     chunks: string[],
     rate: number,
+    lang: LangCode,
     voice: SpeechSynthesisVoice | undefined,
     options?: SpeakOptions,
     onFinish?: () => void,
@@ -90,6 +101,10 @@ export class WebSpeechTtsProvider implements TtsProvider {
     chunks.forEach((chunk, idx) => {
       const utterance = new SpeechSynthesisUtterance(chunk);
       utterance.rate = rate;
+      // Set even when a voice was found: with no voice the tag is the only thing telling the
+      // engine which language this is, and it is the difference between Devanagari read as
+      // Hindi and Devanagari read as nothing at all.
+      utterance.lang = LANGUAGES[lang].speechLang;
       if (voice) utterance.voice = voice;
 
       if (idx === 0) {
@@ -121,50 +136,6 @@ export class WebSpeechTtsProvider implements TtsProvider {
 
     // Speak all chunks
     utterances.forEach((u) => synth.speak(u));
-  }
-
-  private chunkText(text: string): string[] {
-    if (text.length <= MAX_CHUNK_LENGTH) {
-      return [text];
-    }
-
-    const chunks: string[] = [];
-    let remaining = text;
-
-    while (remaining.length > 0) {
-      let chunk: string;
-      if (remaining.length <= MAX_CHUNK_LENGTH) {
-        chunk = remaining;
-        remaining = "";
-      } else {
-        // Find a good break point (space or punctuation)
-        const breakPoint = this.findBreakPoint(remaining, MAX_CHUNK_LENGTH);
-        chunk = remaining.slice(0, breakPoint).trim();
-        remaining = remaining.slice(breakPoint).trim();
-      }
-
-      if (chunk) chunks.push(chunk);
-    }
-
-    return chunks.length > 0 ? chunks : [text];
-  }
-
-  private findBreakPoint(text: string, maxLen: number): number {
-    // Try to break at sentence boundary
-    for (let i = maxLen; i >= maxLen - 50 && i > 0; i--) {
-      const char = text[i - 1];
-      if (char && /[.!?]/.test(char)) {
-        return i;
-      }
-    }
-    // Fall back to space
-    for (let i = maxLen; i >= maxLen - 50 && i > 0; i--) {
-      const char = text[i];
-      if (char && /\s/.test(char)) {
-        return i;
-      }
-    }
-    return maxLen;
   }
 }
 

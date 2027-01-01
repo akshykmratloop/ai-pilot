@@ -8,19 +8,19 @@ describe("useTts hook", () => {
   });
 
   it("initializes with supported=false for fake provider", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
 
     // Supported should be true for fake
     expect(result.current.supported).toBe(true);
   });
 
   it("initializes with speaking=false", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
     expect(result.current.speaking).toBe(false);
   });
 
   it("speaks and returns a handle", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
 
     let handle;
     act(() => {
@@ -35,7 +35,7 @@ describe("useTts hook", () => {
   });
 
   it("sets speaking=true when speaking", async () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
 
     act(() => {
       result.current.speak("hello");
@@ -45,7 +45,7 @@ describe("useTts hook", () => {
   });
 
   it("calls onStart callback", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
     const onStart = vi.fn();
 
     act(() => {
@@ -56,7 +56,7 @@ describe("useTts hook", () => {
   });
 
   it("cancel stops speech", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
 
     act(() => {
       result.current.speak("hello");
@@ -70,7 +70,7 @@ describe("useTts hook", () => {
   });
 
   it("pause and resume work without error", () => {
-    const { result } = renderHook(() => useTts("fake"));
+    const { result } = renderHook(() => useTts("en", "fake"));
 
     act(() => {
       result.current.speak("hello");
@@ -85,7 +85,7 @@ describe("useTts hook", () => {
   });
 
   it("cancels speech on unmount", () => {
-    const { result, unmount } = renderHook(() => useTts("fake"));
+    const { result, unmount } = renderHook(() => useTts("en", "fake"));
 
     act(() => {
       result.current.speak("hello");
@@ -97,7 +97,7 @@ describe("useTts hook", () => {
   });
 
   it("supports provider switching", () => {
-    const { rerender } = renderHook(({ provider }) => useTts(provider), {
+    const { rerender } = renderHook(({ provider }) => useTts("en", provider), {
       initialProps: { provider: "fake" },
     });
 

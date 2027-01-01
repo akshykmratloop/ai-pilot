@@ -3,7 +3,7 @@
 import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
 import { useCallback, useEffect, useState } from "react";
 import type { UseClassroom } from "@/lib/classroom/types";
-import { useStrings } from "@/lib/i18n";
+import { useLang, useStrings } from "@/lib/i18n";
 import { mark, stepScope } from "@/lib/perf/marks";
 import { useStt } from "@/lib/voice";
 import { micMessageFor } from "./micMessage";
@@ -20,6 +20,8 @@ export interface PlayerApi {
   isListening: boolean;
   interim: string;
   micError: string | null;
+  /** No voice exists for this lesson's language; the narration is shown, not spoken. */
+  voiceMissing: boolean;
   /** What Aria is saying (or showing for reading) right now. */
   speech: string | null;
   mood: TeacherMood;
@@ -36,8 +38,8 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const copy = useStrings();
 
   const [isMuted, setIsMuted] = useState(false);
-  const { speech, canSpeak, narrate, cancelSpeech } = useNarrator(isMuted);
-  const { supported, listening, interim, error, start, stop } = useStt();
+  const { speech, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(isMuted);
+  const { supported, listening, interim, error, start, stop } = useStt(useLang());
 
   const stepNarration = lesson?.steps[currentStep]?.narration ?? null;
   const answerNarration = answer?.narration ?? null;
@@ -104,6 +106,7 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     isListening: listening,
     interim,
     micError: micMessageFor(error, copy.voice),
+    voiceMissing,
     speech,
     mood,
     togglePlay,

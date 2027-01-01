@@ -81,6 +81,7 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
                 speech={player.speech}
                 interim={player.interim}
                 micError={player.micError}
+                voiceMissing={player.voiceMissing}
                 onSelectStep={goToStep}
                 onSend={player.sendQuestion}
               />
