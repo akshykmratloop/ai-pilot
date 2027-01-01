@@ -67,7 +67,22 @@ export const MATRIX = [
       "apps/web/src/components/classroom/BlackboardStage.test.tsx",
     ],
     owes: [
-      { task: "1.0b", what: "L2 scripted-delay run: visual-ready - step-text-shown <= 0 per step" },
+      /*
+       * Re-pointed from 1.0b to 1.8a, because §2.3's "<= 0" is not reachable by today's board and
+       * no harness can change that. `visual-ready` is marked when the SANDBOX reports ready
+       * (`StageFrame.tsx:61` <- bridge <- `runtimeScript.ts`, after the first animation frame), and
+       * the stage only ever holds `visuals[currentStep]` (`useLessonControls.ts:56`) with a
+       * remount per visual (`Blackboard.tsx` `key={prepared.key}`). So step k's frame starts
+       * loading on the same commit that marks `step-text-shown(k)`, and its ready can only land
+       * afterwards: on the natural path the difference is positive BY CONSTRUCTION. The metric
+       * presupposes §3.2's persistent, pre-rendered board, which 1.8a lands. Writing a harness
+       * against it now could only produce a test that fails for a reason no test can fix, or one
+       * that measures its own mock.
+       */
+      {
+        task: "1.8a",
+        what: "browser ordering run once the board pre-renders: visual-ready - step-text-shown <= 0 per step",
+      },
       { task: "1.0b", what: "2D interaction >= 60 fps (<= 1 long animation frame / 10 s)" },
     ],
   },
