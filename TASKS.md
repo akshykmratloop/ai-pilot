@@ -544,8 +544,8 @@ because 1.6's row owns the seed; the gate does not.
 
 ### Carried over from v1
 
-| Status  | Task                                                                                            | Commit    |
-| ------- | ----------------------------------------------------------------------------------------------- | --------- |
-| 🔄 WIP  | react-doctor warnings: ClassroomScreen complexity cleared (`1434ce6`); `Blackboard.tsx:85` open | → 1.13    |
-| ⬜ TODO | Time-to-first-visual: playback starts when step 0 resolves; Fable plan dominates                | → 1.1–1.4 |
-| ✅ DONE | GitHub remote: public at `akshykmratloop/ai-pilot`, CI green on the runner                      | b891eca   |
+| Status  | Task                                                                                                                                                                                       | Commit         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| ✅ DONE | react-doctor: `ClassroomScreen` complexity cleared (`1434ce6`), then `Blackboard.tsx:85` — **100/100, 0 issues**, re-verified at `ea782ae` over 259 files                                  | fc96cc3        |
+| 🔄 WIP  | Time-to-first-visual: step 0 no longer waits for the whole Fable plan (opener owns it, `dc6641e`; NDJSON interleave, `6d12f3f`). The mechanism shipped; **the number is still unmeasured** | → baseline lab |
+| ✅ DONE | GitHub remote: public at `akshykmratloop/ai-pilot`, CI green on the runner                                                                                                                 | b891eca        |
