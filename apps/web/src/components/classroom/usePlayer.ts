@@ -1,6 +1,6 @@
 "use client";
 
-import { ANSWER_VISUAL_INDEX, tempo } from "@aipilot/protocol";
+import { ANSWER_VISUAL_INDEX, faster, slower, tempo, type SpeedFactor } from "@aipilot/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UseClassroom } from "@/lib/classroom/types";
 import { useLang, useStrings } from "@/lib/i18n";
@@ -27,9 +27,15 @@ export interface PlayerApi {
   caption: Caption;
   /** Aria is saying something right now. Drives her mood; activeSentence 0 is falsy and cannot. */
   isSpeaking: boolean;
+  /** How fast Aria is speaking, as a multiple of the level's own pace. */
+  speed: SpeedFactor;
   mood: TeacherMood;
   togglePlay: () => void;
   toggleMute: () => void;
+  /** One rung slower, down to the floor. Heard from the next sentence; pauses lengthen at once. */
+  speakSlower: () => void;
+  /** One rung faster, up to the ceiling. */
+  speakFaster: () => void;
   raiseHand: () => void;
   explainDeeper: () => void;
   sendQuestion: (question: string) => void;
@@ -47,9 +53,11 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const lang = useLang();
 
   const [isMuted, setIsMuted] = useState(false);
+  const [speed, setSpeed] = useState<SpeedFactor>(1.0);
   const { caption, isSpeaking, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(
     isMuted,
     level,
+    speed,
   );
   const { supported, listening, interim, error, start, stop } = useStt(lang);
 
@@ -78,9 +86,9 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
    * the two that used to be in the dependency list) would otherwise cancel and restart the
    * narration on every render, forever. Identity was never the signal; `stepNarration` is.
    */
-  const latest = useRef({ next, finishAnswer, stepCount });
+  const latest = useRef({ next, finishAnswer, stepCount, speed });
   useEffect(() => {
-    latest.current = { next, finishAnswer, stepCount };
+    latest.current = { next, finishAnswer, stepCount, speed };
   });
 
   // Narration no longer waits for the picture. The board already shows the step's title in
@@ -104,7 +112,7 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
       const isLast = currentStep === latest.current.stepCount - 1;
       leadIn.current =
         !isLast && endsWithQuestion(stepNarration)
-          ? { step: currentStep + 1, ms: tempo(level, lang, 1.0).thinkMs }
+          ? { step: currentStep + 1, ms: tempo(level, lang, latest.current.speed).thinkMs }
           : null;
       latest.current.next();
     };
@@ -132,6 +140,11 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   }, [phase, pause, resume, goToStep]);
 
   const toggleMute = useCallback(() => setIsMuted((muted) => !muted), []);
+
+  // One rung per press, and the rung stops at the table's own ends: `slower`/`faster` clamp rather
+  // than wrap, so a child holding the button never arrives back at the speed they were escaping.
+  const speakSlower = useCallback(() => setSpeed(slower), []);
+  const speakFaster = useCallback(() => setSpeed(faster), []);
 
   const raiseHand = useCallback(() => {
     if (listening) return stop();
@@ -173,9 +186,12 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     voiceMissing,
     caption,
     isSpeaking,
+    speed,
     mood,
     togglePlay,
     toggleMute,
+    speakSlower,
+    speakFaster,
     raiseHand,
     explainDeeper,
     sendQuestion,

@@ -1,13 +1,15 @@
 "use client";
 
 import type { LangCode, Level } from "@aipilot/protocol";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useSetLang, useStrings } from "@/lib/i18n";
 import { useClassroom } from "@/lib/classroom/useClassroom";
+import { hasGesture, primeSpeech } from "@/lib/voice/audioUnlock";
 import { ClassroomAside } from "./ClassroomAside";
-import { ErrorState } from "./ClassroomStates";
+import { ErrorState, StartSlate } from "./ClassroomStates";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { SpeedControl } from "./SpeedControl";
 import { StyleSwitch } from "./StyleSwitch";
 import { StageFrame } from "./StageFrame";
 import { useLessonControls } from "./useLessonControls";
@@ -54,7 +56,22 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
     void changeLanguage(next);
   };
 
+  /**
+   * A lesson opened with no gesture behind it waits for one (requirement D1, deviation D7).
+   *
+   * Decided in an effect rather than in the initial state, because `navigator` does not exist
+   * during the server render and a first client render that disagreed with the server's would be a
+   * hydration mismatch. The gate therefore starts closed — exactly today's behaviour — and only a
+   * browser that reports no activation opens it, which is also why every existing auto-start test
+   * is unchanged: jsdom exposes no `navigator.userActivation`.
+   */
+  const [awaitingStart, setAwaitingStart] = useState(false);
   useEffect(() => {
+    if (!hasGesture()) setAwaitingStart(true);
+  }, []);
+
+  useEffect(() => {
+    if (awaitingStart) return;
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
     //
     // The options object is built INSIDE the effect and the deps stay primitives. Hoisting it to
@@ -66,7 +83,12 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
       clearTimeout(timer);
       reset();
     };
-  }, [topic, level, lang, startLesson, reset]);
+  }, [topic, level, lang, startLesson, reset, awaitingStart]);
+
+  const onStart = () => {
+    primeSpeech();
+    setAwaitingStart(false);
+  };
 
   return (
     <>
@@ -74,6 +96,11 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
         actions={
           <>
             <LanguageSwitch lang={state.lang} onChange={onLanguageChange} busy={state.streaming} />
+            <SpeedControl
+              speed={player.speed}
+              onSlower={player.speakSlower}
+              onFaster={player.speakFaster}
+            />
             <StyleSwitch
               item={controls.stageItem}
               onChange={(style) => void restyleVisual(controls.stageItem, style)}
@@ -111,7 +138,9 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
           </p>
         ) : null}
 
-        {phase === "error" ? (
+        {awaitingStart ? (
+          <StartSlate onStart={onStart} />
+        ) : phase === "error" ? (
           <ErrorState error={error} onRetry={() => void startLesson({ topic, level, lang })} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">

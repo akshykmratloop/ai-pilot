@@ -1,7 +1,7 @@
 "use client";
 
-import { tempo, type Level } from "@aipilot/protocol";
-import { useCallback, useRef } from "react";
+import { tempo, type Level, type SpeedFactor } from "@aipilot/protocol";
+import { useCallback, useEffect, useRef } from "react";
 import { useLang } from "@/lib/i18n";
 import { useTts } from "@/lib/voice";
 import { stepScript, type ResolvedCue } from "@/lib/voice/narrationScript";
@@ -55,7 +55,7 @@ interface Progress {
   index: number;
 }
 
-export function useNarrator(isMuted: boolean, level: Level): Narrator {
+export function useNarrator(isMuted: boolean, level: Level, speed: SpeedFactor = 1.0): Narrator {
   const lang = useLang();
   const { supported, voiceMissing, speak, cancel } = useTts(lang);
   // Only the stable half goes into `narrate`'s closure: `caption` changes on every word, and
@@ -63,18 +63,31 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
   const { caption, controls } = useCaptionTrack();
   const progress = useRef<Progress>({ text: "", index: 0 });
 
+  /**
+   * The speed is READ, not watched (requirement D4, and amendment D3/D4's "from the next sentence").
+   *
+   * Web Speech cannot change an utterance's rate once it has started, so a new factor can only be
+   * heard on the next one. Watching it here would instead make `narrate` a new function, which
+   * restarts the narration — repeating a sentence the student is in the middle of. Reading it at
+   * the moment each sentence and each gap begins gives the amendment exactly: the current sentence
+   * finishes as it was, everything after it is at the new speed.
+   */
+  const current = useRef(speed);
+  useEffect(() => {
+    current.current = speed;
+  }, [speed]);
+
   const narrate = useCallback(
     (text: string, onDone: () => void, options?: NarrateOptions): (() => void) => {
       // Markers out, then the spoken form, then the split — so the sentences ARE the strings the
       // synthesiser is given (markup can no longer hide a boundary, and no marker can be read
       // aloud), and the caption is built from the same array. `prepared` below is what stops the
       // provider transforming them a second time.
-      const pace = tempo(level, lang, 1.0);
-      const script = stepScript(text, lang, pace);
-      const { sentences } = script;
-      const parts = sentences.map((sentence) => sentence.text);
+      const script = stepScript(text, lang);
+      const parts = script.sentences;
       const readFor = readingPlanMs(parts, level, lang);
       const silent = isMuted || !supported || voiceMissing;
+      const paceNow = () => tempo(level, lang, current.current);
 
       if (progress.current.text !== text) progress.current = { text, index: 0 };
       const startAt = options?.resume ? progress.current.index : 0;
@@ -88,6 +101,18 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
         },
         !silent,
       );
+
+      /**
+       * A question earns the think pause instead of the ordinary gap: long enough for a child to
+       * actually answer, per level. A `[[pause:]]` marker can only raise it, and scales with the
+       * speed like every other pause.
+       */
+      const pauseAfter = (index: number): number => {
+        const pace = paceNow();
+        const natural = script.asksQuestion[index] ? pace.thinkMs : pace.gapMs;
+        const marked = (script.pauseFloorMs[index] ?? 0) / current.current;
+        return Math.max(natural, Math.round(marked));
+      };
 
       const read = (sentence: string, index: number, done: () => void): (() => void) => {
         const ms = readFor[index] ?? 0;
@@ -105,20 +130,23 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
         done: () => void,
         failed: () => void,
       ): (() => void) => {
+        // The rate is read HERE, when this sentence starts, which is what makes a speed change
+        // audible from the next sentence without restarting the one being spoken.
+        const { rate } = paceNow();
         // The clock needs a duration before the sentence ends, so it is estimated from this
         // voice's measured pace and re-snapped from the real one when `leave` is called.
         const words = sentence.trim() ? sentence.trim().split(/\s+/).length : 0;
-        controls.enter(index, sentence, estimateDurationMs(words, pacedWpm(null), pace.rate));
+        controls.enter(index, sentence, estimateDurationMs(words, pacedWpm(null), rate));
         const handle = speak(sentence, {
           lang,
           prepared: true,
-          rate: pace.rate,
+          rate,
           onStart: ({ voiceURI }) => controls.setVoice(voiceURI),
           onBoundary: ({ charIndex, kind }) => {
             if (kind === "word") controls.word(charIndex);
           },
           onEnd: () => {
-            controls.leave(pace.rate);
+            controls.leave(rate);
             done();
           },
           onError: failed,
@@ -129,8 +157,9 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
       let stop: (() => void) | undefined;
       const begin = () =>
         runSequence(
-          sentences,
+          parts,
           {
+            pauseAfter,
             // Muted, unsupported or no voice for this language: every sentence takes the reading
             // path from the start, rather than the sequencer's degrade-on-error route.
             speak: silent ? (text, index, done) => read(text, index, done) : talk,

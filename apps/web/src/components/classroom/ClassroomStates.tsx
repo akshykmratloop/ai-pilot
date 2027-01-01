@@ -39,6 +39,30 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   );
 }
 
+/**
+ * The door a deep link arrives at.
+ *
+ * Shown only when `hasGesture()` says this document has never been interacted with, which is a
+ * property of the DOCUMENT rather than of the lesson — so it deliberately adds no member to
+ * `ClassroomPhase`, where it would ripple through the reducer, the control bar and their tests.
+ * Pressing it is the gesture, which is why it primes the voice before it starts anything.
+ */
+export function StartSlate({ onStart }: { onStart: () => void }) {
+  const copy = useStrings().classroom;
+
+  return (
+    <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
+      <Card padding="lg" className="flex max-w-md flex-col gap-4 text-center">
+        <h2 className="font-display text-xl font-bold text-text">{copy.startClassTitle}</h2>
+        <p className="text-text-dim">{copy.startClassDetail}</p>
+        <Button variant="primary" onClick={onStart}>
+          {copy.startClass}
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
 export interface FinishedBannerProps {
   onReplay: () => void;
 }

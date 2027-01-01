@@ -1,5 +1,4 @@
 import type { LangCode } from "@aipilot/protocol";
-import type { SequenceSentence } from "./sequencer";
 import { splitSentences } from "./sentences";
 import { speechText } from "./spokenForm";
 import { wordStarts } from "./wordClock";
@@ -49,8 +48,17 @@ export interface ResolvedCue {
 }
 
 export interface StepScript {
-  /** The sentences to speak, with the pause that follows each. */
-  readonly sentences: readonly SequenceSentence[];
+  /** The sentences to speak, exactly as the synthesiser will be given them. */
+  readonly sentences: readonly string[];
+  /**
+   * The floor each sentence's following gap must clear, from its `[[pause:]]` marker; 0 unmarked.
+   *
+   * A floor rather than a duration, because the gap itself is the pacing table's to decide and the
+   * student's speed to scale. This module knows nothing about either.
+   */
+  readonly pauseFloorMs: readonly number[];
+  /** Which sentences end by asking something, and so earn the level's think pause. */
+  readonly asksQuestion: readonly boolean[];
   /** Word indexes to emphasise, per sentence, parallel to `sentences`. */
   readonly emphasis: ReadonlyArray<readonly number[]>;
   readonly cues: readonly ResolvedCue[];
@@ -142,18 +150,14 @@ function reasonFor(mark: Mark): string | null {
 /**
  * Turn one step's narration into what the sequencer, the caption and the board need.
  *
- * A marked pause sets a FLOOR under the level's own gap rather than adding to it: the pacing table
- * is a child's reading speed and the model does not get to shorten it, nor to stack eight seconds
- * of silence onto a question by marking one after it.
+ * A marked pause is a FLOOR under the level's own gap, never an addition to it: the pacing table is
+ * a child's reading speed, so the model does not get to shorten it, nor to stack eight seconds of
+ * silence onto a question by marking a pause after it.
  */
-export function stepScript(
-  narration: string,
-  lang: LangCode,
-  pace: { readonly gapMs: number; readonly thinkMs: number },
-): StepScript {
+export function stepScript(narration: string, lang: LangCode): StepScript {
   const { text, marks } = parseNarration(narration);
   const spoken = splitSentences(speechText(text, lang), lang);
-  const pauses = spoken.map((sentence) => (/[?？]\s*$/.test(sentence) ? pace.thinkMs : pace.gapMs));
+  const pauseFloorMs = spoken.map(() => 0);
   const emphasis: number[][] = spoken.map(() => []);
   const cues: ResolvedCue[] = [];
   const dropped: DroppedMark[] = [];
@@ -170,7 +174,10 @@ export function stepScript(
       continue;
     }
     if (mark.kind === "pause") {
-      pauses[found.at] = Math.max(pauses[found.at] ?? 0, Math.min(mark.ms, MAX_PAUSE_MS));
+      pauseFloorMs[found.at] = Math.max(
+        pauseFloorMs[found.at] ?? 0,
+        Math.min(mark.ms, MAX_PAUSE_MS),
+      );
     } else if (mark.kind === "em") {
       emphasis[found.at]?.push(found.word);
     } else {
@@ -179,7 +186,9 @@ export function stepScript(
   }
 
   return {
-    sentences: spoken.map((sentence, at) => ({ text: sentence, pauseAfterMs: pauses[at] ?? 0 })),
+    sentences: spoken,
+    pauseFloorMs,
+    asksQuestion: spoken.map((sentence) => /[?？]\s*$/.test(sentence)),
     emphasis,
     cues,
     dropped,

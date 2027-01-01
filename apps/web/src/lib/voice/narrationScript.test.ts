@@ -10,15 +10,17 @@ import { MAX_PAUSE_MS, parseNarration, stepScript, wordIndexOf } from "./narrati
  * output, so the awkward cases are adversarial rather than hypothetical.
  */
 
-const PACE = { gapMs: 520, thinkMs: 3_000 } as const;
-
-/** Every sentence's pause, which is the sequencer's gap after it. */
-function pausesOf(narration: string, lang: "en" | "hi" = "en"): number[] {
-  return stepScript(narration, lang, PACE).sentences.map((s) => s.pauseAfterMs);
+/**
+ * The floor each sentence's gap must clear. The gap ITSELF is the pacing table's and the student's
+ * speed to decide, which is why no pacing is passed in here — `useNarrator` puts the two together,
+ * and `usePlayer.sequence.test.ts` asserts the result in milliseconds.
+ */
+function floorsOf(narration: string, lang: "en" | "hi" = "en"): readonly number[] {
+  return stepScript(narration, lang).pauseFloorMs;
 }
 
-function textsOf(narration: string, lang: "en" | "hi" = "en"): string[] {
-  return stepScript(narration, lang, PACE).sentences.map((s) => s.text);
+function textsOf(narration: string, lang: "en" | "hi" = "en"): readonly string[] {
+  return stepScript(narration, lang).sentences;
 }
 
 describe("parseNarration", () => {
@@ -69,36 +71,35 @@ describe("stepScript", () => {
     expect(texts).toEqual(["Chlorophyll catches light.", "Then sugar."]);
   });
 
-  it("raises the gap after the sentence a pause is marked in", () => {
-    expect(pausesOf("First we look.[[pause:1200]] Then we see.")).toEqual([1_200, 520]);
-  });
-
-  /** The table is a child's reading speed: a marker may lengthen a gap, never shorten it. */
-  it("treats a marked pause as a floor under the level's own gap", () => {
-    expect(pausesOf("First we look.[[pause:200]] Then we see.")).toEqual([520, 520]);
-    expect(pausesOf("What do you think?[[pause:800]] Here is why.")).toEqual([3_000, 520]);
+  it("puts the floor on the sentence the pause is marked in", () => {
+    expect(floorsOf("First we look.[[pause:1200]] Then we see.")).toEqual([1_200, 0]);
   });
 
   it("clamps a pause that would stall the lesson", () => {
-    expect(pausesOf("First we look.[[pause:999999]] Then we see.")).toEqual([MAX_PAUSE_MS, 520]);
+    expect(floorsOf("First we look.[[pause:999999]] Then we see.")).toEqual([MAX_PAUSE_MS, 0]);
+  });
+
+  it("says which sentences ask something, so the level can give them its think pause", () => {
+    const script = stepScript("Here is the idea. What do you think? Now watch.", "en");
+    expect(script.asksQuestion).toEqual([false, true, false]);
   });
 
   it("marks the emphasised word, by index in its own sentence", () => {
-    const script = stepScript("Light hits it. The [[em:leaf]] is green.", "en", PACE);
-    expect(script.sentences[1]?.text).toBe("The leaf is green.");
+    const script = stepScript("Light hits it. The [[em:leaf]] is green.", "en");
+    expect(script.sentences[1]).toBe("The leaf is green.");
     expect(script.emphasis).toEqual([[], [1]]);
   });
 
   /** The words stay in the narration either way; what a phrase loses is only the stress. */
   it("keeps a phrase in the text but does not stress it", () => {
-    const script = stepScript("We study [[em:plant biology]] next.", "en", PACE);
-    expect(script.sentences[0]?.text).toBe("We study plant biology next.");
+    const script = stepScript("We study [[em:plant biology]] next.", "en");
+    expect(script.sentences[0]).toBe("We study plant biology next.");
     expect(script.emphasis).toEqual([[]]);
     expect(script.dropped[0]?.reason).toBe("anchor is more than one word");
   });
 
   it("resolves a word-anchored cue to a sentence and a word", () => {
-    const script = stepScript("Now watch the leaf[[cue:zoom_leaf@leaf]] closely.", "en", PACE);
+    const script = stepScript("Now watch the leaf[[cue:zoom_leaf@leaf]] closely.", "en");
     expect(script.cues).toEqual([{ name: "zoom_leaf", sentence: 0, word: 3 }]);
   });
 
@@ -108,8 +109,8 @@ describe("stepScript", () => {
    * no position left — and a cue fired at the wrong word moves the board under a different sentence.
    */
   it("drops a marker whose anchor the spoken form consumed, with its reason", () => {
-    const script = stepScript("यह [[em:340]] सेंटीमीटर है।", "hi", PACE);
-    expect(script.sentences[0]?.text).not.toContain("340");
+    const script = stepScript("यह [[em:340]] सेंटीमीटर है।", "hi");
+    expect(script.sentences[0]).not.toContain("340");
     expect(script.emphasis).toEqual([[]]);
     expect(script.dropped).toEqual([
       { marker: "[[em:340]]", reason: "the spoken sentence has no such word" },
@@ -117,35 +118,34 @@ describe("stepScript", () => {
   });
 
   it("drops a pause that is not a usable number, and still removes it", () => {
-    const script = stepScript("First we look.[[pause:soon]] Then we see.", "en", PACE);
-    expect(script.sentences.map((s) => s.text)).toEqual(["First we look.", "Then we see."]);
+    const script = stepScript("First we look.[[pause:soon]] Then we see.", "en");
+    expect(script.sentences).toEqual(["First we look.", "Then we see."]);
     expect(script.dropped[0]?.reason).toBe("pause is not a number");
   });
 
   it("drops a cue whose name is not an id", () => {
-    const script = stepScript("Watch the leaf[[cue:Zoom Leaf@leaf]] now.", "en", PACE);
+    const script = stepScript("Watch the leaf[[cue:Zoom Leaf@leaf]] now.", "en");
     expect(script.cues).toEqual([]);
     expect(script.dropped[0]?.reason).toBe("cue name is not an id");
   });
 
   it("drops a cue with no word anchor, rather than guessing the sentence", () => {
-    const script = stepScript("Watch the leaf[[cue:zoom_leaf]] now.", "en", PACE);
+    const script = stepScript("Watch the leaf[[cue:zoom_leaf]] now.", "en");
     expect(script.cues).toEqual([]);
     expect(script.dropped[0]?.reason).toBe("marker has no word to attach to");
   });
 
   it("drops a marker that opened the narration", () => {
-    const script = stepScript("[[pause:700]] We begin here.", "en", PACE);
+    const script = stepScript("[[pause:700]] We begin here.", "en");
     expect(script.dropped[0]?.reason).toBe("marker has no word to attach to");
   });
 
-  it("leaves a step with no markers exactly as the sequencer had it", () => {
-    const script = stepScript("First we look. Then we see. What do you think?", "en", PACE);
-    expect(script.sentences).toEqual([
-      { text: "First we look.", pauseAfterMs: 520 },
-      { text: "Then we see.", pauseAfterMs: 520 },
-      { text: "What do you think?", pauseAfterMs: 3_000 },
-    ]);
+  it("asks for nothing when a step carries no markers", () => {
+    const script = stepScript("First we look. Then we see. What do you think?", "en");
+    expect(script.sentences).toEqual(["First we look.", "Then we see.", "What do you think?"]);
+    expect(script.pauseFloorMs).toEqual([0, 0, 0]);
+    expect(script.emphasis).toEqual([[], [], []]);
+    expect(script.cues).toEqual([]);
     expect(script.dropped).toEqual([]);
   });
 });

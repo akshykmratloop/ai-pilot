@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runSequence, type SequenceHandlers, type SequenceSentence } from "./sequencer";
+import { runSequence, type SequenceHandlers } from "./sequencer";
 
 /**
  * The six completion paths, as a pure function rather than through `renderHook`.
@@ -27,9 +27,11 @@ interface Recorder {
   /** Finish the sentence currently being read on screen. */
   finishRead(): void;
   readonly cancels: number[];
+  /** The gap the handler will report next — changeable mid-sequence, as a speed change is. */
+  pause: number;
 }
 
-function recorder(): Recorder {
+function recorder(pause = 500): Recorder {
   let endCurrent: (() => void) | undefined;
   let failCurrent: (() => void) | undefined;
   let endRead: (() => void) | undefined;
@@ -41,10 +43,12 @@ function recorder(): Recorder {
     shownAt: [],
     cancels: [],
     done: 0,
+    pause,
     end: () => endCurrent?.(),
     fail: () => failCurrent?.(),
     finishRead: () => endRead?.(),
     handlers: {
+      pauseAfter: () => r.pause,
       speak(text, index, done, failed) {
         r.spoken.push(text);
         r.spokenAt.push(index);
@@ -67,11 +71,7 @@ function recorder(): Recorder {
   return r;
 }
 
-const THREE: SequenceSentence[] = [
-  { text: "One.", pauseAfterMs: 500 },
-  { text: "Two.", pauseAfterMs: 500 },
-  { text: "Three.", pauseAfterMs: 500 },
-];
+const THREE = ["One.", "Two.", "Three."];
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -114,7 +114,7 @@ describe("runSequence", () => {
 
   it("behaves exactly as a single utterance for a one-sentence step", () => {
     const r = recorder();
-    runSequence([{ text: "Only one.", pauseAfterMs: 500 }], r.handlers);
+    runSequence(["Only one."], r.handlers);
 
     expect(r.spoken).toEqual(["Only one."]);
     r.end();
@@ -122,13 +122,31 @@ describe("runSequence", () => {
   });
 
   it("skips the wait when the gap is zero", () => {
-    const r = recorder();
-    runSequence(
-      THREE.map((s) => ({ ...s, pauseAfterMs: 0 })),
-      r.handlers,
-    );
+    const r = recorder(0);
+    runSequence(THREE, r.handlers);
     r.end();
     expect(r.spoken).toEqual(["One.", "Two."]);
+  });
+
+  /**
+   * The gap is asked for when it is scheduled, not when the step starts — which is how a speed
+   * change reaches pauses the step had already planned (requirement D4).
+   */
+  it("asks for each gap at the moment it schedules it", () => {
+    const r = recorder();
+    r.pause = 500;
+    runSequence(THREE, r.handlers);
+
+    r.end();
+    r.pause = 900;
+    vi.advanceTimersByTime(500);
+    expect(r.spoken).toEqual(["One.", "Two."]);
+
+    r.end();
+    vi.advanceTimersByTime(500);
+    expect(r.spoken).toEqual(["One.", "Two."]);
+    vi.advanceTimersByTime(400);
+    expect(r.spoken).toEqual(["One.", "Two.", "Three."]);
   });
 
   describe("cancelling", () => {
@@ -165,7 +183,7 @@ describe("runSequence", () => {
 
     it("ignores an end event that arrives after cancellation", () => {
       const r = recorder();
-      const cancel = runSequence([{ text: "Only.", pauseAfterMs: 0 }], r.handlers);
+      const cancel = runSequence(["Only."], r.handlers);
       cancel();
       r.end();
       expect(r.done).toBe(0);
@@ -188,7 +206,7 @@ describe("runSequence", () => {
 
     it("still finishes exactly once after degrading", () => {
       const r = recorder();
-      runSequence([{ text: "Only.", pauseAfterMs: 0 }], r.handlers);
+      runSequence(["Only."], r.handlers);
       r.fail();
       r.finishRead();
       expect(r.done).toBe(1);
@@ -223,11 +241,8 @@ describe("runSequence", () => {
    * its per-sentence reading time up by position, and `indexOf` would return the first one twice.
    */
   it("gives each handler the sentence's own position", () => {
-    const r = recorder();
-    const twice: SequenceSentence[] = [
-      { text: "Look.", pauseAfterMs: 0 },
-      { text: "Look.", pauseAfterMs: 0 },
-    ];
+    const r = recorder(0);
+    const twice = ["Look.", "Look."];
     runSequence(twice, r.handlers);
     r.end();
 

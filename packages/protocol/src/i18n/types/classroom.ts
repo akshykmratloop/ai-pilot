@@ -35,6 +35,18 @@ export interface ClassroomStrings {
   errorGenericDetail: string;
   tryAnotherTopic: string;
   tryAgain: string;
+  /**
+   * The Start affordance, shown only when the browser says this document has never been
+   * interacted with — a deep link opened in a fresh tab. A lesson that began there would be
+   * silent, because no browser speaks without a gesture first.
+   */
+  startClassTitle: string;
+  startClassDetail: string;
+  startClass: string;
+  /** The speaking-speed control: one rung per press, shown as a multiple of the level's pace. */
+  speakSlower: string;
+  speakFaster: string;
+  speedLabel: (factor: string) => string;
   finishedTitle: string;
   finishedText: string;
   replay: string;

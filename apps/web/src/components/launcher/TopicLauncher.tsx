@@ -4,6 +4,7 @@ import type { Level, StyleChoice } from "@aipilot/protocol";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useLang, useStrings } from "@/lib/i18n";
+import { primeSpeech } from "@/lib/voice/audioUnlock";
 import { buildClassroomHref } from "./classroomHref";
 import { DEFAULT_LEVEL } from "./constants";
 import { HeroBoard } from "./HeroBoard";
@@ -50,6 +51,10 @@ export function TopicLauncher() {
     }
     setError(null);
     setSubmitting(true);
+    // Spend this click's activation on silence, here, where it is fresh. The classroom is reached
+    // by a same-document soft navigation, so the permission carries — but the first sentence must
+    // not be the one that discovers whether it did.
+    primeSpeech();
     router.push(buildClassroomHref(check.topic, check.level, lang, style));
   }
 

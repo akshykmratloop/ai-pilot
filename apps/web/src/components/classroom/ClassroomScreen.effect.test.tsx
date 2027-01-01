@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
 import { useStt, useTts } from "@/lib/voice";
@@ -58,5 +58,43 @@ describe("ClassroomScreen start effect", () => {
     // Two, not one: the guard above must not be a blanket "never start again".
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
     expect(streamLessonEvents).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * The gesture gate (deviation D7). Both tests above are the "unchanged" case: jsdom reports no
+ * `navigator.userActivation`, so the lesson auto-starts exactly as it did before the gate existed.
+ *
+ * What is asserted here is the other branch — a deep link opened where the browser says the
+ * document has never been interacted with. A lesson that began there would be silent, because no
+ * browser speaks without a gesture, and a silent lesson is indistinguishable from a broken one.
+ */
+describe("ClassroomScreen gesture gate", () => {
+  function noActivation(): void {
+    Object.defineProperty(navigator, "userActivation", {
+      value: { hasBeenActive: false },
+      configurable: true,
+    });
+  }
+
+  afterEach(() => Reflect.deleteProperty(navigator, "userActivation"));
+
+  it("waits for a press instead of starting a lesson nobody could hear", async () => {
+    noActivation();
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
+
+    expect(await screen.findByRole("button", { name: /start class/i })).toBeVisible();
+    expect(streamLessonEvents).not.toHaveBeenCalled();
+  });
+
+  it("starts the lesson when the press arrives", async () => {
+    noActivation();
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
+    const start = await screen.findByRole("button", { name: /start class/i });
+
+    fireEvent.click(start);
+
+    expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+    expect(streamLessonEvents).toHaveBeenCalledTimes(1);
   });
 });

@@ -17,13 +17,16 @@
  * moment speech ends.
  */
 
-export interface SequenceSentence {
-  readonly text: string;
-  /** Hold this long before the next sentence. Ignored on the last one. */
-  readonly pauseAfterMs: number;
-}
-
 export interface SequenceHandlers {
+  /**
+   * How long to hold after sentence `index`, asked for at the moment the gap is scheduled.
+   *
+   * A function rather than a number on the sentence, because the student can change the speaking
+   * speed mid-step and requirement D4 says every pause rescales at once. A pause baked in when the
+   * step started would keep the old pacing for the rest of the step. The sequencer therefore knows
+   * nothing about the pacing table — which is also what lets it survive the provider swap in 2.8.
+   */
+  pauseAfter(index: number): number;
   /**
    * Speak one sentence. `done` at its end; `failed` if synthesis errored. Returns a canceller.
    *
@@ -44,7 +47,7 @@ export interface SequenceHandlers {
  * @returns a canceller that stops speech and any pending pause, and never calls `onDone`.
  */
 export function runSequence(
-  sentences: readonly SequenceSentence[],
+  sentences: readonly string[],
   handlers: SequenceHandlers,
   startAt = 0,
 ): () => void {
@@ -68,7 +71,7 @@ export function runSequence(
       handlers.onDone();
       return;
     }
-    const pause = sentences[index]?.pauseAfterMs ?? 0;
+    const pause = handlers.pauseAfter(index);
     if (pause <= 0) {
       play(index + 1);
       return;
@@ -82,17 +85,17 @@ export function runSequence(
   function play(index: number): void {
     if (cancelled) return;
     const sentence = sentences[index];
-    if (!sentence) {
+    if (sentence === undefined) {
       handlers.onDone();
       return;
     }
     handlers.onSentence?.(index);
     const done = () => advance(index);
     stopCurrent = degraded
-      ? handlers.read(sentence.text, index, done)
-      : handlers.speak(sentence.text, index, done, () => {
+      ? handlers.read(sentence, index, done)
+      : handlers.speak(sentence, index, done, () => {
           degraded = true;
-          stopCurrent = handlers.read(sentence.text, index, done);
+          stopCurrent = handlers.read(sentence, index, done);
         });
   }
 
