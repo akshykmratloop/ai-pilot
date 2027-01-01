@@ -1,6 +1,6 @@
 import type { ClassroomAction } from "./reducer.actions";
 import { reduceBoardItem, reduceBoardItemFailed } from "./reducer.board";
-import { chatWith } from "./reducer.chat";
+import { chatFromHistory, chatWith } from "./reducer.chat";
 import { reducePlan, reducePlanStep } from "./reducer.plan";
 import type { ClassroomState } from "./types";
 
@@ -169,6 +169,11 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
 
     case "reset":
       return initialClassroomState();
+
+    /* The transcript of a resumed class, and nothing else about it. Replacing rather than
+       appending is what makes a second run of the resume hook harmless. */
+    case "chat_restored":
+      return { ...state, chat: chatFromHistory(action.history) };
 
     default:
       return state;

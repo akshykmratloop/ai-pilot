@@ -37,6 +37,7 @@ export function makeClassroom(overrides: Partial<ClassroomState> = {}): PlayerCl
   return {
     state: { ...initialClassroomState(), ...overrides },
     startLesson: vi.fn(),
+    resumeLesson: vi.fn(),
     askQuestion: vi.fn(),
     goToStep: vi.fn(),
     next: vi.fn(),

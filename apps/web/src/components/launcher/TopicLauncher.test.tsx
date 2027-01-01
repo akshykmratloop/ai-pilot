@@ -109,4 +109,32 @@ describe("TopicLauncher", () => {
     expect(middle).toHaveAttribute("aria-checked", "true");
     expect(middle).toHaveFocus();
   });
+
+  /**
+   * Pressing Start class means a NEW class, even for the topic that is still open (K8, 1.12).
+   *
+   * Resume covers the cases where the student chose nothing — a reload, an API restart, a deep
+   * link — and this is the one place where they did choose. Without clearing the key, re-picking
+   * the same topic would drop them back into the old class for up to the lesson TTL, and a
+   * different style would have no effect at all, because the style is deliberately not part of
+   * the resume match: the launcher's choice can be `auto` while the class was taught in a
+   * resolved style, so matching it would mismatch on every reload and buy a paid lesson each time.
+   */
+  it("forgets the remembered class, so re-picking a topic starts a fresh one", () => {
+    window.sessionStorage.setItem(
+      "aria.lesson",
+      JSON.stringify({
+        lessonId: "550e8400-e29b-41d4-a716-446655440000",
+        step: 2,
+        topic: "How do plants make food?",
+        level: "primary",
+      }),
+    );
+    const { input, submit } = setup();
+
+    submitTopic(input, submit, "How do plants make food?");
+
+    expect(pushMock).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem("aria.lesson")).toBeNull();
+  });
 });

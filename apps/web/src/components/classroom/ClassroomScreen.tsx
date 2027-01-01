@@ -4,6 +4,7 @@ import type { LangCode, Level } from "@aipilot/protocol";
 import { useEffect, useState } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useSetLang, useStrings } from "@/lib/i18n";
+import { useClassStart } from "@/lib/classroom/useClassStart";
 import { useClassroom } from "@/lib/classroom/useClassroom";
 import { hasGesture, primeSpeech } from "@/lib/voice/audioUnlock";
 import { ClassroomAside } from "./ClassroomAside";
@@ -28,7 +29,6 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
   const {
     state,
     startLesson,
-    reset,
     goToStep,
     next,
     previous,
@@ -70,20 +70,13 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
     if (!hasGesture()) setAwaitingStart(true);
   }, []);
 
-  useEffect(() => {
-    if (awaitingStart) return;
-    // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
-    //
-    // The options object is built INSIDE the effect and the deps stay primitives. Hoisting it to
-    // a `const` in the body would make it a fresh identity on every render, and a fresh identity
-    // in this array fires a PAID lesson request per render — the one way this refactor could cost
-    // real money.
-    const timer = setTimeout(() => void startLesson({ topic, level, lang }), 0);
-    return () => {
-      clearTimeout(timer);
-      reset();
-    };
-  }, [topic, level, lang, startLesson, reset, awaitingStart]);
+  /**
+   * Start a class, or pick up the one this tab was already in (K8).
+   *
+   * The decision, the remembering and the StrictMode guard all live in `useClassStart`; the
+   * screen keeps the render.
+   */
+  useClassStart(classroom, { topic, level, lang, awaitingStart });
 
   const onStart = () => {
     primeSpeech();

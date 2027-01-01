@@ -2,6 +2,7 @@ import type {
   LangCode,
   BoardItem,
   ErrorCode,
+  ExchangeTurn,
   LessonPlan,
   LessonStep,
   Level,
@@ -117,6 +118,18 @@ export interface ResetAction {
   type: "reset";
 }
 
+/**
+ * The questions and answers of a class that is being resumed (K8, task 1.12).
+ *
+ * Its own action rather than a replay of `student_asked` + `answer`, because those two are about
+ * what is happening NOW: `answer` puts the classroom into the answering phase and hands the
+ * narration to the player, which would have Aria speak an answer she gave an hour ago.
+ */
+export interface ChatRestoredAction {
+  type: "chat_restored";
+  history: readonly ExchangeTurn[];
+}
+
 export type ClassroomAction =
   | StreamStartedAction
   | StreamEndedAction
@@ -136,7 +149,8 @@ export type ClassroomAction =
   | ResumeAction
   | AnswerFinishedAction
   | RequestFailedAction
-  | ResetAction;
+  | ResetAction
+  | ChatRestoredAction;
 
 // Action creators
 export const actions = {
@@ -203,4 +217,8 @@ export const actions = {
     code: ErrorCode = "internal_error",
   ): RequestFailedAction => ({ type: "request_failed", error, userMessage, code }),
   reset: (): ResetAction => ({ type: "reset" }),
+  chatRestored: (history: readonly ExchangeTurn[]): ChatRestoredAction => ({
+    type: "chat_restored",
+    history,
+  }),
 };

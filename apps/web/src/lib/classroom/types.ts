@@ -1,6 +1,8 @@
 import { CreateLessonRequestSchema } from "@aipilot/protocol";
 import type { BoardItem, ErrorCode, LangCode, LessonStep, Level, StyleId } from "@aipilot/protocol";
 import type { z } from "zod";
+import type { ResumePoint } from "./resume";
+import type { ResumeOutcome } from "./useLessonResume";
 
 /**
  * What `startLesson` is given, derived from the protocol schema rather than restated.
@@ -118,6 +120,14 @@ export interface ClassroomState {
 
 export interface ClassroomActions {
   startLesson(options: StartLessonOptions): Promise<void>;
+  /**
+   * Put the student back into a class they were already in, with no model call (K8).
+   *
+   * Takes the remembered point rather than an id, because the step the student had reached is
+   * part of resuming and only the client knows it — the server records the class, not the place
+   * in it. `ResumeOutcome` is four values rather than a boolean; `useLessonResume.ts` says why.
+   */
+  resumeLesson(point: ResumePoint): Promise<ResumeOutcome>;
   /** Aborts any in-flight answer, sends the question, and moves to phase "answering". */
   askQuestion(question: string, options?: AskOptions): Promise<void>;
   /**

@@ -3,6 +3,7 @@
 import type { Level, StyleChoice } from "@aipilot/protocol";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { forgetLesson } from "@/lib/classroom/resume";
 import { useLang, useStrings } from "@/lib/i18n";
 import { primeSpeech } from "@/lib/voice/audioUnlock";
 import { buildClassroomHref } from "./classroomHref";
@@ -51,6 +52,17 @@ export function TopicLauncher() {
     }
     setError(null);
     setSubmitting(true);
+    /*
+     * Pressing Start class means a NEW class, even for the topic that is still open (K8).
+     *
+     * Resume covers the cases where the student did not choose anything — a reload, an API
+     * restart, a deep link — and this is the one place where they did. Without it, re-picking
+     * the same topic would quietly drop them back into the old class for up to the lesson TTL,
+     * and a student who pressed Start has said what they want. The style picked here is
+     * deliberately not part of the resume match, so clearing the key is what makes a different
+     * style take effect.
+     */
+    forgetLesson();
     // Spend this click's activation on silence, here, where it is fresh. The classroom is reached
     // by a same-document soft navigation, so the permission carries — but the first sentence must
     // not be the one that discovers whether it did.
