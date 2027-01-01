@@ -61,6 +61,31 @@ jobs:
       - name: Bench self-check
         run: pnpm test:bench
 
+      # Same reason, for the gate's own Playwright-report reader: committed fixtures, no browser.
+      - name: Traceability self-check
+        run: pnpm test:traceability
+
+      # The `e2e` job runs the gate a SECOND time, where Playwright's report also exists, so that
+      # "at least one passing test" reaches browser rows instead of stopping at "the file is there".
+      # These three reports are the other half of that run.
+      #
+      # `include-hidden-files` is mandatory, not caution: upload-artifact has excluded dotfiles by
+      # default since v4.4.0 (Context7 `/actions/upload-artifact`), and every path below is a
+      # dotfile. Without it the artifact is empty and the second gate run is a no-op that still
+      # looks green. `if-no-files-found: error` for the same reason — a silently missing report
+      # weakens the gate, so it fails here instead.
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitest-reports
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            packages/protocol/.vitest-report.json
+            apps/api/.vitest-report.json
+            apps/web/.vitest-report.json
+
       # Mirrors the local pre-push gate. Warnings do not fail the build; errors do.
       - name: react-doctor
         working-directory: apps/web
@@ -122,6 +147,24 @@ jobs:
       # model call and needs no repository secret.
       - name: E2E
         run: pnpm test:e2e
+
+      # `name` is not optional. Without it v4 downloads every artifact of the run and extracts into
+      # `path` directly only while the run happens to hold exactly one — the documented rule is
+      # `isSingleArtifactDownload || merge-multiple || artifacts.length === 1` (Context7
+      # `/actions/download-artifact`). That is true today and would break silently the day a second
+      # artifact appears; this job already uploads one on failure.
+      - name: Download test reports
+        uses: actions/download-artifact@v4
+        with:
+          name: vitest-reports
+          path: .
+
+      # Both inputs now exist: the vitest reports from `verify` and the Playwright report
+      # `pnpm test:e2e` just wrote. This is the only run in which a browser row has to show a
+      # passing test rather than a file on disk — a spec emptied to `test.skip` fails here.
+      # It prints `browser report: present`; the `verify` run prints `absent`.
+      - name: Traceability with the browser report
+        run: pnpm traceability
 
       # Both directories: the HTML report and the retain-on-failure traces live in different places.
       # Failure-only, so a passing run uploads nothing.
