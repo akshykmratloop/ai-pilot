@@ -15,6 +15,10 @@ const AppEnvSchema = z.object({
   LESSON_RATE_LIMIT_PER_MIN: RouteLimit.default(10),
   QUESTION_RATE_LIMIT_PER_MIN: RouteLimit.default(60),
   REPAIR_RATE_LIMIT_PER_MIN: RouteLimit.default(20),
+  // The tightest of the four. A switch re-plans the rest of the class — a planner call plus a
+  // picture per remaining step — so it costs nearly as much as a new lesson, and unlike a new
+  // lesson a student has no reason to want more than a handful of them in a minute.
+  LANGUAGE_RATE_LIMIT_PER_MIN: RouteLimit.default(5),
   MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(1_048_576).default(8192),
   MAX_LESSONS: z.coerce.number().int().min(1).max(100_000).default(500),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
@@ -47,6 +51,7 @@ export interface RouteLimits {
   lesson: number;
   question: number;
   repair: number;
+  language: number;
   windowMs: number;
 }
 
@@ -55,6 +60,7 @@ export function routeLimits(config: AppConfig): RouteLimits {
     lesson: config.LESSON_RATE_LIMIT_PER_MIN,
     question: config.QUESTION_RATE_LIMIT_PER_MIN,
     repair: config.REPAIR_RATE_LIMIT_PER_MIN,
+    language: config.LANGUAGE_RATE_LIMIT_PER_MIN,
     windowMs: config.RATE_LIMIT_WINDOW_MS,
   };
 }

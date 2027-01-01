@@ -58,6 +58,21 @@ export class LessonStore {
     return lesson;
   }
 
+  /**
+   * A new plan for a lesson already under way, as the mid-class language switch produces.
+   *
+   * Deliberately not `save`: that one resets `history`, which would throw away everything the
+   * student has asked so far because they changed language. The exchanges stay — they are in
+   * the previous language, and `tutorPrompt` fences them as data, so the worst case is context
+   * the model has to read across a language boundary rather than a conversation that vanished.
+   */
+  replacePlan(lessonId: string, plan: LessonPlan, lang: LangCode): void {
+    const lesson = this.get(lessonId);
+    lesson.plan = plan;
+    lesson.lang = lang;
+    lesson.expiresAt = this.now() + this.ttlMs;
+  }
+
   recordExchange(lessonId: string, turn: ExchangeTurn): void {
     const lesson = this.get(lessonId);
     lesson.history = [...lesson.history, turn].slice(-MAX_HISTORY);

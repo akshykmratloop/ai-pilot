@@ -46,6 +46,7 @@ export const visualEvent = (stepIndex: number, origin: VisualOrigin = "plan"): L
     visualId: fixtureId(stepIndex),
     stepIndex,
     origin,
+    lang: "en",
     body: { format: "html", kind: "svg", html: "<svg viewBox='0 0 2 2'></svg>" },
   },
 });

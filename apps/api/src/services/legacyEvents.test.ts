@@ -9,6 +9,7 @@ const itemAt = (stepIndex: number, origin: BoardItem["origin"]): BoardItem => ({
   visualId: "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21",
   stepIndex,
   origin,
+  lang: "en",
   body: { format: "html", kind: "svg", html: "<svg></svg>" },
 });
 

@@ -54,7 +54,24 @@ describe("routeLimits", () => {
       lesson: 10,
       question: 60,
       repair: 20,
+      language: 5,
       windowMs: 60_000,
     });
+  });
+
+  /**
+   * The language switch is the tightest of the four, and that ordering is the point of having
+   * four: it re-plans the rest of the class, so it costs a planner call plus a picture per
+   * remaining step — nearly a whole lesson — while a question costs one call.
+   */
+  it("limits the language switch below every other route", () => {
+    const limits = routeLimits(loadConfig({}));
+    expect(limits.language).toBeLessThan(limits.lesson);
+    expect(limits.language).toBeLessThan(limits.repair);
+    expect(limits.language).toBeLessThan(limits.question);
+  });
+
+  it("takes the language limit from the environment", () => {
+    expect(routeLimits(loadConfig({ LANGUAGE_RATE_LIMIT_PER_MIN: "3" })).language).toBe(3);
   });
 });

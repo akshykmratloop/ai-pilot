@@ -59,5 +59,5 @@ export async function generateVisual(
     problems = lintVisual(html);
   }
   if (problems.length > 0) throw new VisualRejectedError(problems);
-  return { ...identity, body: { format: "html", kind: step.visualKind, html } };
+  return { ...identity, lang, body: { format: "html", kind: step.visualKind, html } };
 }

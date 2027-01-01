@@ -5,7 +5,12 @@ import type { LessonPlan, LessonStep } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { moderationPrompt } from "./moderation";
 import { openerPrompt } from "./opener";
-import { plannerLengthRetryPrompt, plannerPrompt, plannerReducedPrompt } from "./planner";
+import {
+  plannerLengthRetryPrompt,
+  plannerPrompt,
+  plannerReducedPrompt,
+  replanPrompt,
+} from "./planner";
 import { tutorPrompt } from "./tutor";
 import { repairPrompt, runtimeErrorPrompt, visualPrompt } from "./visual";
 
@@ -60,6 +65,10 @@ const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = 
   ["plannerPrompt", (p) => plannerPrompt(p, "primary", "en")],
   ["plannerReducedPrompt", (p) => plannerReducedPrompt(p, "primary", "en", p, p)],
   ["plannerLengthRetryPrompt", (p) => plannerLengthRetryPrompt(p, "middle", "en", ["narration"])],
+  // The taught step titles are model-written text arriving from the store, so the payload goes
+  // in there as well as in the topic.
+  ["replanPrompt", (p) => replanPrompt(p, "primary", "en", [p, p], 2, 3)],
+  ["replanPrompt(nothing taught yet)", (p) => replanPrompt(p, "primary", "en", [], 0, 3)],
   ["openerPrompt", (p) => openerPrompt(p, "primary", "en")],
   ["openerPrompt(early)", (p) => openerPrompt(p, "early", "en")],
   ["moderationPrompt(topic)", (p) => moderationPrompt("topic", p, "primary", "en")],
@@ -78,6 +87,7 @@ const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = 
   // cannot change — but the Hindi block is the longest module constant any of these splice in,
   // and a per-language fork of a builder would show up here as a divergence between the pairs.
   ["plannerPrompt(hi)", (p) => plannerPrompt(p, "primary", "hi")],
+  ["replanPrompt(hi)", (p) => replanPrompt(p, "primary", "hi", [p], 1, 2)],
   ["openerPrompt(hi)", (p) => openerPrompt(p, "primary", "hi")],
   ["moderationPrompt(topic, hi)", (p) => moderationPrompt("topic", p, "primary", "hi")],
   ["visualPrompt(hi)", (p) => visualPrompt(p, "primary", "hi", step(p))],
@@ -155,6 +165,9 @@ const SAFE_INTERPOLATIONS: Readonly<Record<string, string>> = {
   "s.index + 1": "number",
   label: "fence's own label, a literal at every call site",
   outline: "built one line above from plain(s.title)",
+  taught: "built one line above from plain(title) over the taught steps",
+  stepsWanted: "number",
+  fromStepIndex: "number",
   recent: "built one line above from fence(student)/fence(teacher)",
   error: "assigned from plain(runtimeError.slice(...)) one line above",
   problem: "one of visualLint's fixed problem strings, never model or student text",

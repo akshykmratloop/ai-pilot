@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LangCodeSchema } from "./language";
 import { MAX_STEP_INDEX, MAX_VISUAL_HTML_CHARS, VisualKindSchema } from "./lesson";
 
 /**
@@ -38,6 +39,16 @@ export const BoardItemSchema = z.object({
   visualId: z.uuid(),
   stepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
   origin: VisualOriginSchema,
+  /**
+   * The language the picture was DRAWN in, which after a mid-class switch is not the language
+   * the lesson is now in.
+   *
+   * Required, not optional: the sandbox document needs `<html lang>` and the Devanagari font
+   * stack per frame, and a picture whose labels are Hindi inside a frame marked `en` gets the
+   * wrong shaping — which is requirement C3. Steps taught before a switch keep their original
+   * pictures, so per-item is the only place this answer can live; per-lesson would relabel them.
+   */
+  lang: LangCodeSchema,
   body: z.discriminatedUnion("format", [HtmlVisualSchema]),
 });
 export type BoardItem = z.infer<typeof BoardItemSchema>;

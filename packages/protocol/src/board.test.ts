@@ -14,11 +14,25 @@ const item = (over: Record<string, unknown> = {}) => ({
   visualId: ID,
   stepIndex: 0,
   origin: "plan",
+  lang: "en",
   body: { format: "html", kind: "svg", html: "<svg></svg>" },
   ...over,
 });
 
 describe("BoardItemSchema", () => {
+  /**
+   * `lang` is required because the sandbox document needs `<html lang>` and the Devanagari font
+   * stack PER FRAME: after a mid-class switch the pictures drawn before it are still Hindi, and a
+   * Hindi label shaped as English is requirement C3 failing silently.
+   */
+  it("requires the language the picture was drawn in", () => {
+    const { lang, ...withoutLang } = item();
+    expect(lang).toBe("en");
+    expect(BoardItemSchema.safeParse(withoutLang).success).toBe(false);
+    expect(BoardItemSchema.safeParse(item({ lang: "hi" })).success).toBe(true);
+    expect(BoardItemSchema.safeParse(item({ lang: "fr" })).success).toBe(false);
+  });
+
   it("accepts a plan-origin html picture", () => {
     const parsed = BoardItemSchema.safeParse(item());
     expect(parsed.success).toBe(true);

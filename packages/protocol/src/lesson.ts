@@ -45,6 +45,23 @@ export const AskQuestionRequestSchema = z.object({
 });
 export type AskQuestionRequest = z.infer<typeof AskQuestionRequestSchema>;
 
+/**
+ * Teach the rest of this class in another language, from a given step onward.
+ *
+ * `lang` carries NO default, unlike `CreateLessonRequest.lang`. Creating a lesson without
+ * saying the language means "the usual one"; switching language without saying which one is a
+ * malformed request, and defaulting it would silently switch a Hindi class to English.
+ *
+ * `fromStepIndex` is the step the student is ON. Everything before it has already been taught
+ * and is left exactly as it was heard — re-planning history would rewrite a lesson the student
+ * has already sat through.
+ */
+export const ChangeLanguageRequestSchema = z.object({
+  lang: LangCodeSchema,
+  fromStepIndex: z.number().int().min(0).max(MAX_STEP_INDEX),
+});
+export type ChangeLanguageRequest = z.infer<typeof ChangeLanguageRequestSchema>;
+
 export const RepairVisualRequestSchema = z.object({
   errorMessage: boundedText(1, 500),
   /** Which picture to redraw. The server reuses it, so a repair IS the same picture. */
@@ -76,6 +93,17 @@ export const LessonPlanSchema = z.object({
   summary: boundedText(1, 400),
   steps: z.array(LessonStepSchema).min(2).max(8),
   /**
+   * The first step index this plan re-planned in a new language; absent on a first plan.
+   *
+   * It is what lets the client tell the two halves of a switched lesson apart: steps below it
+   * were taught in the previous language and keep their chip, steps from it up are the new
+   * language. Without it a replacement plan is indistinguishable from a fresh one, and the
+   * client would relabel the steps the student already heard.
+   *
+   * `.optional()` rather than `.default()` for the same reason as `reduced` below.
+   */
+  replacedFrom: z.number().int().min(0).max(MAX_STEP_INDEX).optional(),
+  /**
    * A shorter class, built from the opening beat because the planner could not be reached.
    * The lesson still finishes; it is smaller, and the student is not told a lie about why.
    *
@@ -105,6 +133,8 @@ export const PlannerOutputSchema = LessonPlanSchema.omit({
   lessonId: true,
   topic: true,
   lang: true,
+  // Server-owned: the model is not told which steps it is replacing, only what to write.
+  replacedFrom: true,
 });
 export type PlannerOutput = z.infer<typeof PlannerOutputSchema>;
 

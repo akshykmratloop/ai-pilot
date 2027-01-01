@@ -5,6 +5,7 @@ import { serializerCompiler, validatorCompiler } from "@fastify/type-provider-zo
 import { routeLimits, type AppConfig } from "./config";
 import { registerErrorHandling } from "./http/errorHandling";
 import { registerHealthRoutes } from "./routes/health";
+import { registerLanguageRoute } from "./routes/lessons-language";
 import { registerLessonRoutes } from "./routes/lessons";
 import type { LessonDeps } from "./services/lessonService";
 
@@ -41,6 +42,7 @@ export async function buildServer(
   registerErrorHandling(app, deps.log);
   registerHealthRoutes(app, deps.llm);
   registerLessonRoutes(app, deps, routeLimits(config));
+  registerLanguageRoute(app, deps, routeLimits(config));
 
   return app;
 }

@@ -36,6 +36,17 @@ export interface PlannerStreamDeps {
   /** Caps an unterminated line. Config, never a literal: see `PLANNER_LINE_MAX_BYTES`. */
   maxLineBytes: number;
   signal?: AbortSignal;
+  /**
+   * The call this stream makes, and how to number what comes back. The defaults are a first
+   * plan: `PLANNER_SYSTEM`, steps from 1 because the opener owns 0, and `MAX_PLANNER_STEPS`.
+   *
+   * Parameterised for the mid-class language switch, which needs identical NDJSON reading,
+   * skipping, re-asking and capping against a different prompt and a different starting index.
+   * A second copy of this file with two strings changed is how a line parser silently diverges.
+   */
+  request?: { system: string; prompt: string };
+  firstStepIndex?: number;
+  maxSteps?: number;
 }
 
 export interface PlannerStreamResult {
@@ -53,6 +64,8 @@ export interface PlannerStream {
 }
 
 export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
+  const firstStepIndex = deps.firstStepIndex ?? 1;
+  const maxSteps = deps.maxSteps ?? MAX_PLANNER_STEPS;
   const state: PlannerStreamResult & { emitted: number; reasked: boolean } = {
     header: null,
     skipped: 0,
@@ -75,13 +88,15 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
    * model's claim is gone and the same check would delete its first real step.
    */
   function* offer(step: LessonStep): Generator<LessonStep> {
-    if (step.index === 0) {
+    // Only when step 0 belongs to someone else. A replan from step 0 replaces the whole class
+    // including its opening, so there a line numbered 0 is the step that was asked for.
+    if (step.index === 0 && firstStepIndex > 0) {
       state.divergence += 1;
       deps.log.warn({}, DIVERGENCE_MESSAGE);
       return;
     }
     state.emitted += 1;
-    yield { ...step, index: state.emitted };
+    yield { ...step, index: firstStepIndex + state.emitted - 1 };
   }
 
   /**
@@ -124,10 +139,14 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
    * requires to race and quietly undone the whole task. Asking the iterator for its first
    * result is what puts the request on the wire.
    */
-  const opened = deps.llm.stream({
-    tier: "planner",
+  const call = deps.request ?? {
     system: PLANNER_SYSTEM,
     prompt: plannerPrompt(deps.topic, deps.level, deps.lang),
+  };
+  const opened = deps.llm.stream({
+    tier: "planner",
+    system: call.system,
+    prompt: call.prompt,
     maxTokens: 4000,
     // Low effort measured at zero thinking tokens with no loss of plan structure.
     reasoning: "low",
@@ -160,7 +179,7 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
       if (taken.overflow) skip(["(line too long)"], buffer.length);
       buffer = taken.rest;
       for (const line of taken.lines) {
-        if (state.emitted >= MAX_PLANNER_STEPS) return;
+        if (state.emitted >= maxSteps) return;
         yield* handle(line);
       }
     }
@@ -168,7 +187,7 @@ export function streamPlanSteps(deps: PlannerStreamDeps): PlannerStream {
     // The last line of a stream has no trailing newline, so without this the final step of
     // every well-formed plan would be silently dropped.
     const tail = buffer.trim();
-    if (tail.length > 0 && state.emitted < MAX_PLANNER_STEPS) yield* handle(tail);
+    if (tail.length > 0 && state.emitted < maxSteps) yield* handle(tail);
   }
 
   return {
