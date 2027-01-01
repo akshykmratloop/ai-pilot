@@ -29,8 +29,27 @@ export const useClassroom: UseClassroom = () => {
   const lessonStreamRef: StreamRef = useRef(null);
   const answerStreamRef: StreamRef = useRef(null);
 
+  /**
+   * The copy catalog through a ref, for the same reason `stateRef` exists above — and this one
+   * is load-bearing for requirement C4.
+   *
+   * `useStrings()` re-memoises per language, so closing over `copy` gave `run`, `startLesson` and
+   * `askQuestion` a new identity on every language switch. `useClassStart`'s effect lists those
+   * callbacks, so it re-ran on every press, and its cleanup called `reset()` — aborting the
+   * `/language` stream that the press had just sent and clearing `langChip`. When the resume that
+   * followed answered "gone", it bought a second PAID lesson. Measured, not argued:
+   * `useClassStart.language.test.ts` recorded two `POST /v1/lessons` for one press before this ref
+   * existed, and `ClassroomScreen.effect.test.tsx` recorded the same through a real button click.
+   *
+   * Read only inside the callbacks, never during render, so a ref is the correct tool rather than
+   * a compromise — and a read at the moment of failure is fresher than the closure was, which is
+   * what `onLanguageChange` asks for: the reason in the language the student just chose.
+   */
+  const copyRef = useRef(copy);
+
   useEffect(() => {
     stateRef.current = state;
+    copyRef.current = copy;
   });
 
   const { resumeLesson } = useLessonResume(dispatch, lessonStreamRef);
@@ -72,7 +91,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             error instanceof Error ? error : new Error(String(error)),
-            userMessageFor(error, copy),
+            userMessageFor(error, copyRef.current),
             errorCodeFor(error),
           ),
         );
@@ -84,7 +103,7 @@ export const useClassroom: UseClassroom = () => {
         }
       }
     },
-    [copy],
+    [],
   );
 
   const startLesson = useCallback(
@@ -100,7 +119,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             new Error("Invalid lesson request"),
-            copy.invalidTopic,
+            copyRef.current.invalidTopic,
             "invalid_request",
           ),
         );
@@ -108,7 +127,7 @@ export const useClassroom: UseClassroom = () => {
       }
       await run(lessonStreamRef, "/v1/lessons", request.data, "lesson");
     },
-    [run, copy],
+    [run],
   );
 
   const askQuestion = useCallback(
@@ -125,7 +144,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             new Error("Invalid question"),
-            copy.invalidQuestion,
+            copyRef.current.invalidQuestion,
             "invalid_request",
           ),
         );
@@ -134,7 +153,7 @@ export const useClassroom: UseClassroom = () => {
       dispatch(actions.studentAsked(request.data.question));
       await run(answerStreamRef, `/v1/lessons/${lessonId}/questions`, request.data, "answer");
     },
-    [run, copy],
+    [run],
   );
 
   /**

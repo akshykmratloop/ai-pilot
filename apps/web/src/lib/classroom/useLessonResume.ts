@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type Dispatch, type MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject } from "react";
 import { fetchLessonSnapshot } from "../api/lessons";
 import { errorCodeFor, userMessageFor } from "../api/errors";
 import { useStrings } from "../i18n";
@@ -40,6 +40,18 @@ export function useLessonResume(
 ): UseLessonResume {
   const copy = useStrings().classroom;
 
+  /**
+   * Through a ref, and for the same C4 reason as `useClassroom`'s `copyRef`.
+   *
+   * `resumeLesson` is listed in `useClassStart`'s effect deps, so closing over a catalog that
+   * re-memoises per language made a language press re-run the one effect that can buy a lesson.
+   * Read only in the catch below, never during render.
+   */
+  const copyRef = useRef(copy);
+  useEffect(() => {
+    copyRef.current = copy;
+  });
+
   const resumeLesson = useCallback(
     async (point: ResumePoint): Promise<ResumeOutcome> => {
       // The lesson ref, so the screen's own cleanup can abort a resume exactly as it aborts a
@@ -66,7 +78,7 @@ export function useLessonResume(
         dispatch(
           actions.requestFailed(
             error instanceof Error ? error : new Error(String(error)),
-            userMessageFor(error, copy),
+            userMessageFor(error, copyRef.current),
             errorCodeFor(error),
           ),
         );
@@ -79,7 +91,7 @@ export function useLessonResume(
         }
       }
     },
-    [dispatch, streamRef, copy],
+    [dispatch, streamRef],
   );
 
   return { resumeLesson };

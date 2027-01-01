@@ -1,9 +1,11 @@
+import { strings } from "@aipilot/protocol";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boardItem } from "@/test/board.testkit";
+import { useSetLang } from "../i18n";
 import * as streamModule from "../sse/stream";
 import type { LessonEvent } from "../sse/stream";
-import { createTwoStepPlan } from "./useClassroom.testkit";
+import { createTwoStepPlan, langWrapper } from "./useClassroom.testkit";
 import { useClassroom } from "./useClassroom";
 
 /**
@@ -122,5 +124,74 @@ describe("changeLanguage", () => {
       await result.current.changeLanguage("hi");
     });
     expect(calls).toHaveLength(0);
+  });
+});
+
+/** The hook inside a real `LangProvider`, so the interface language can actually be changed. */
+const langHarness = () =>
+  renderHook(() => ({ classroom: useClassroom(), setLang: useSetLang() }), langWrapper);
+
+/**
+ * What the interface language is allowed to change, and what it must not (C4).
+ *
+ * `useClassStart`'s effect lists these callbacks, and that effect is the one that buys lessons.
+ * While they were rebuilt per language, every press re-ran it — aborting the switch it had just
+ * sent. The identity assertion is the cheap, fast-failing guard on that; the behavioural proof
+ * lives in `useClassStart.language.test.ts`.
+ */
+describe("the callbacks a language change must not rebuild", () => {
+  const STABLE = ["startLesson", "resumeLesson", "reset", "askQuestion", "changeLanguage"] as const;
+
+  it.each(STABLE)("leaves %s identical", async (name) => {
+    mockApi();
+    const { result } = langHarness();
+    await act(async () => {
+      await result.current.classroom.startLesson({ topic: "Photosynthesis" });
+    });
+    const before = result.current.classroom;
+
+    act(() => result.current.setLang("hi"));
+
+    expect(Object.is(before[name], result.current.classroom[name])).toBe(true);
+  });
+
+  /**
+   * And the thing the ref buys back: the catalog is read when the failure happens, not when the
+   * callback was built, so a switch that fails after the press explains itself in the language the
+   * student just chose. The rejection is DEFERRED on purpose — a synchronous one would land before
+   * the re-render that updates the ref and would pass for the wrong reason.
+   */
+  it("reports a failure after the press in the language just chosen", async () => {
+    let fail!: () => void;
+    const failing = new Promise<never>((_resolve, reject) => {
+      fail = () => reject(new Error("upstream went away"));
+    });
+    vi.spyOn(streamModule, "streamLessonEvents").mockImplementation(((options) =>
+      options.path.endsWith("/language")
+        ? (async function* (): AsyncGenerator<LessonEvent> {
+            await failing;
+            // Never reached — `failing` rejects. A stream that dies before its first event.
+            yield { type: "done" };
+          })()
+        : events(LESSON_EVENTS)) as typeof streamModule.streamLessonEvents);
+
+    const { result } = langHarness();
+    await act(async () => {
+      await result.current.classroom.startLesson({ topic: "Photosynthesis" });
+    });
+
+    let switching!: Promise<void>;
+    act(() => {
+      switching = result.current.classroom.changeLanguage("hi");
+      result.current.setLang("hi");
+    });
+    await act(async () => {
+      fail();
+      await switching;
+    });
+
+    const said = result.current.classroom.state.chat.at(-1)?.text;
+    expect(said).toBe(strings("hi").classroom.apiGeneric);
+    expect(said).not.toBe(strings("en").classroom.apiGeneric);
   });
 });

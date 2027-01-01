@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { LANGUAGES } from "@aipilot/protocol";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LangProvider } from "@/lib/i18n";
 import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
 import { useStt, useTts } from "@/lib/voice";
 import { ClassroomScreen } from "./ClassroomScreen";
@@ -28,6 +30,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** Every path this render asked the API for; `/v1/lessons` is the one that is billed. */
+const paths = () => vi.mocked(streamLessonEvents).mock.calls.map(([request]) => request.path);
+
 /**
  * `startLesson` takes an options object, and the object is built INSIDE the start effect.
  *
@@ -47,6 +52,35 @@ describe("ClassroomScreen start effect", () => {
     view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
 
     expect(streamLessonEvents).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * The same money question, asked of the language button (C4, found by V13's first browser run).
+   *
+   * Pressing it changes the interface language, which used to rebuild the very callbacks the start
+   * effect depends on — so the effect re-ran, its cleanup aborted the switch that press had just
+   * sent, and the re-run bought a whole second class. The assertion is the purchase count, for the
+   * same reason as the case above: that is the thing that is billed.
+   *
+   * `LangProvider` is load-bearing. Outside one, `setLang` is a no-op and nothing would change.
+   */
+  it("does not buy a second lesson when the student switches language mid-class", async () => {
+    render(
+      <LangProvider lang="en">
+        <ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />
+      </LangProvider>,
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: LANGUAGES.hi.nativeName }));
+
+    await waitFor(() => expect(paths().some((path) => path.endsWith("/language"))).toBe(true));
+    // The start effect defers a tick, so let a re-run take the turn it would have taken.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(paths().filter((path) => path === "/v1/lessons")).toHaveLength(1);
   });
 
   it("requests a new lesson when the topic really changes", async () => {

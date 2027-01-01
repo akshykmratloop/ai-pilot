@@ -1,9 +1,11 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { strings } from "@aipilot/protocol";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as lessonsApi from "../api/lessons";
+import { useSetLang } from "../i18n";
 import * as streamModule from "../sse/stream";
 import { useClassroom } from "./useClassroom";
-import { createTwoStepPlan, mockPlan, mockSnapshot } from "./useClassroom.testkit";
+import { createTwoStepPlan, langWrapper, mockPlan, mockSnapshot } from "./useClassroom.testkit";
 
 /**
  * Resuming a class the student was already in (K8, task 1.12).
@@ -185,5 +187,41 @@ describe("a class that cannot be resumed", () => {
 
     await expect(result.current.resumeLesson(POINT)).resolves.toBe("failed");
     await waitFor(() => expect(result.current.state.phase).toBe("error"));
+  });
+
+  /**
+   * The language the failure is explained in, read when it happens rather than when the callback
+   * was built (C4). `resumeLesson` is listed in `useClassStart`'s effect deps, so it holds the
+   * catalog through a ref; this is the behaviour that ref has to preserve.
+   *
+   * The rejection is DEFERRED deliberately: a synchronous one lands before the re-render that
+   * updates the ref, and the test would pass for the wrong reason. With no lesson on screen the
+   * message goes to `state.error` rather than the transcript (`reducer.ts:155-160`).
+   */
+  it("explains a failed resume in the language just chosen", async () => {
+    let fail!: () => void;
+    snapshot.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = () => reject(new Error("connection refused"));
+      }),
+    );
+    const { result } = renderHook(
+      () => ({ classroom: useClassroom(), setLang: useSetLang() }),
+      langWrapper,
+    );
+
+    let resuming!: Promise<unknown>;
+    act(() => {
+      resuming = result.current.classroom.resumeLesson(POINT);
+      result.current.setLang("hi");
+    });
+    await act(async () => {
+      fail();
+      await resuming;
+    });
+
+    const shown = result.current.classroom.state.error?.message;
+    expect(shown).toBe(strings("hi").classroom.apiGeneric);
+    expect(shown).not.toBe(strings("en").classroom.apiGeneric);
   });
 });

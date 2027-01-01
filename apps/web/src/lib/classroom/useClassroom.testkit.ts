@@ -1,5 +1,20 @@
+import { createElement, type ReactNode } from "react";
+import { LangProvider } from "../i18n";
 import type { LessonEvent } from "../sse/stream";
 import type { LessonPlan, LessonSnapshot } from "@aipilot/protocol";
+
+/**
+ * `renderHook` options that put the hook under test inside a real `LangProvider`.
+ *
+ * Needed by every test that changes the interface language: outside a provider `setLang` is a
+ * no-op (`LangProvider.tsx:25`), so `copy` never changes and a test of what a language change does
+ * cannot fail even when the product is broken. `createElement` rather than JSX because the files
+ * that need this are `.ts`.
+ */
+export const langWrapper = {
+  wrapper: ({ children }: { children: ReactNode }) =>
+    createElement(LangProvider, { lang: "en", children }),
+};
 
 export const mockPlan: LessonPlan = {
   lessonId: "550e8400-e29b-41d4-a716-446655440000",
