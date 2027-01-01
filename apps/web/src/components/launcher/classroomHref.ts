@@ -1,4 +1,4 @@
-import type { LangCode, Level } from "@aipilot/protocol";
+import type { LangCode, Level, StyleChoice } from "@aipilot/protocol";
 import { ROOM_PATH } from "./constants";
 
 /**
@@ -12,9 +12,15 @@ import { ROOM_PATH } from "./constants";
  * through a server redirect back to `/?...` on every class start, a wasted round trip on the hottest
  * path in the app. `/classroom` still accepts the same params as a deep-link redirect.
  */
-export function buildClassroomHref(topic: string, level: Level, lang: LangCode): string {
+export function buildClassroomHref(
+  topic: string,
+  level: Level,
+  lang: LangCode,
+  style: StyleChoice,
+): string {
   // `encodeURIComponent`, not `URLSearchParams`: the latter is form encoding, so it would turn
   // every space into '+' and change the shape of every lesson URL for no reason.
   const query = `topic=${encodeURIComponent(topic)}&level=${encodeURIComponent(level)}`;
-  return `${ROOM_PATH}?${query}&lang=${encodeURIComponent(lang)}`;
+  const tail = `lang=${encodeURIComponent(lang)}&style=${encodeURIComponent(style)}`;
+  return `${ROOM_PATH}?${query}&${tail}`;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildClassroomHref } from "@/components/launcher/classroomHref";
 import { parseLessonParams } from "./lessonParams";
 
 /**
@@ -16,6 +17,7 @@ describe("parseLessonParams", () => {
       topic: "Why do we have seasons?",
       level: "senior",
       lang: "en",
+      style: "auto",
     });
   });
 
@@ -37,7 +39,7 @@ describe("parseLessonParams", () => {
   it("takes the first value when a param is repeated", () => {
     expect(
       parseLessonParams({ topic: ["First topic", "Second"], level: ["middle", "early"] }),
-    ).toEqual({ topic: "First topic", level: "middle", lang: "en" });
+    ).toEqual({ topic: "First topic", level: "middle", lang: "en", style: "auto" });
   });
 
   it("sanitizes the topic the same way the API will", () => {
@@ -62,5 +64,36 @@ describe("the lesson's language", () => {
 
   it("defaults the language when the URL omits it", () => {
     expect(parseLessonParams({ topic: "Photosynthesis" })?.lang).toBe("en");
+  });
+});
+
+describe("the lesson's style", () => {
+  it("reads a chosen style from the URL", () => {
+    expect(parseLessonParams({ topic: "Leaves", style: "doodle" })?.style).toBe("doodle");
+  });
+
+  it("defaults to auto when the URL omits it, so the AI still chooses (E2)", () => {
+    expect(parseLessonParams({ topic: "Leaves" })?.style).toBe("auto");
+  });
+
+  /** Same rule as a bad language: a link we cannot honour opens the launcher, never a guess. */
+  it("falls back to the launcher for a style that does not exist", () => {
+    expect(parseLessonParams({ topic: "Leaves", style: "crayon" })).toBeNull();
+  });
+
+  /**
+   * The chain the launcher actually walks: the picker's value becomes a URL, the URL becomes the
+   * shell's params, and the params become the request. A link to a doodled class reopens doodled.
+   */
+  it("survives the href → params → request chain", () => {
+    const href = buildClassroomHref("पत्ती कैसे काम करती है?", "middle", "hi", "isometric");
+    const query = Object.fromEntries(new URLSearchParams(href.slice(href.indexOf("?") + 1)));
+
+    expect(parseLessonParams(query)).toEqual({
+      topic: "पत्ती कैसे काम करती है?",
+      level: "middle",
+      lang: "hi",
+      style: "isometric",
+    });
   });
 });

@@ -18,6 +18,15 @@ export interface LauncherStrings {
   levelMiddleAges: string;
   levelSenior: string;
   levelSeniorAges: string;
+  /** The style picker on the launcher: the group sticks and the fan sheet they open. */
+  styleLabel: string;
+  styleAuto: string;
+  styleAutoHint: string;
+  styleGroupLabel: (group: string) => string;
+  styleGroups: Readonly<Record<string, string>>;
+  styleNoteLabel: string;
+  styleChosen: (style: string) => string;
+  styleClose: string;
   examplesLabel: string;
   /**
    * The example chips. Translated, not transliterated: these are typed into the topic box and

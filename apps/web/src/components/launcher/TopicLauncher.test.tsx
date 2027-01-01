@@ -98,7 +98,7 @@ describe("TopicLauncher", () => {
     fireEvent.click(screen.getByRole("radio", { name: /High school/ }));
     submitTopic(input, submit, "Why do we have seasons?");
     const href = pushMock.mock.calls[0]?.[0] as string;
-    expect(href).toBe("/?topic=Why%20do%20we%20have%20seasons%3F&level=senior&lang=en");
+    expect(href).toBe("/?topic=Why%20do%20we%20have%20seasons%3F&level=senior&lang=en&style=auto");
   });
 
   it("moves the level with arrow keys", () => {

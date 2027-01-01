@@ -1,4 +1,9 @@
-import { CreateLessonRequestSchema, type LangCode, type Level } from "@aipilot/protocol";
+import {
+  CreateLessonRequestSchema,
+  type LangCode,
+  type Level,
+  type StyleChoice,
+} from "@aipilot/protocol";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -22,6 +27,7 @@ export interface LessonParams {
   topic: string;
   level: Level;
   lang: LangCode;
+  style: StyleChoice;
 }
 
 export function parseLessonParams(params: SearchParams): LessonParams | null {
@@ -31,9 +37,15 @@ export function parseLessonParams(params: SearchParams): LessonParams | null {
     topic: firstValue(params.topic),
     level: firstValue(params.level),
     lang: firstValue(params.lang),
+    style: firstValue(params.style),
   });
 
   return request.success
-    ? { topic: request.data.topic, level: request.data.level, lang: request.data.lang }
+    ? {
+        topic: request.data.topic,
+        level: request.data.level,
+        lang: request.data.lang,
+        style: request.data.style,
+      }
     : null;
 }

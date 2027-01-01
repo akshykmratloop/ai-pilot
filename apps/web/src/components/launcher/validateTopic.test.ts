@@ -54,17 +54,22 @@ describe("validateTopic", () => {
 
 describe("buildClassroomHref", () => {
   /** `/`, not `/classroom`: the classroom is a screen of the single route (§3.11). */
-  it("encodes the topic, level and language into the room route", () => {
-    expect(buildClassroomHref("How does a black hole bend light?", "middle", "en")).toBe(
-      "/?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle&lang=en",
+  it("encodes the topic, level, language and style into the room route", () => {
+    expect(buildClassroomHref("How does a black hole bend light?", "middle", "en", "auto")).toBe(
+      "/?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle&lang=en&style=auto",
     );
-    expect(buildClassroomHref("a&b=c", "early", "en")).toBe(
-      "/?topic=a%26b%3Dc&level=early&lang=en",
+    expect(buildClassroomHref("a&b=c", "early", "en", "auto")).toBe(
+      "/?topic=a%26b%3Dc&level=early&lang=en&style=auto",
     );
   });
 
   /** A shared link must reopen in the language it was shared in, whatever the reader picked. */
   it("carries a Hindi lesson's language", () => {
-    expect(buildClassroomHref("प्रकाश संश्लेषण", "primary", "hi")).toContain("&lang=hi");
+    expect(buildClassroomHref("प्रकाश संश्लेषण", "primary", "hi", "auto")).toContain("&lang=hi");
+  });
+
+  /** And the style, for the same reason: a link to a doodled class should reopen doodled. */
+  it("carries an explicitly chosen style", () => {
+    expect(buildClassroomHref("Leaves", "primary", "en", "doodle")).toContain("&style=doodle");
   });
 });

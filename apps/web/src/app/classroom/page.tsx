@@ -19,5 +19,7 @@ export default async function ClassroomPage({
   searchParams: Promise<SearchParams>;
 }) {
   const lesson = parseLessonParams(await searchParams);
-  redirect(lesson ? buildClassroomHref(lesson.topic, lesson.level, lesson.lang) : "/");
+  redirect(
+    lesson ? buildClassroomHref(lesson.topic, lesson.level, lesson.lang, lesson.style) : "/",
+  );
 }

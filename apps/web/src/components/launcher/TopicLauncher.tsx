@@ -1,6 +1,6 @@
 "use client";
 
-import type { Level } from "@aipilot/protocol";
+import type { Level, StyleChoice } from "@aipilot/protocol";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useLang, useStrings } from "@/lib/i18n";
@@ -20,6 +20,9 @@ export function TopicLauncher() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
+  // "auto" is the default because E2 is the headline: the AI picks the best style per step
+  // unless the student overrides it.
+  const [style, setStyle] = useState<StyleChoice>("auto");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,7 +50,7 @@ export function TopicLauncher() {
     }
     setError(null);
     setSubmitting(true);
-    router.push(buildClassroomHref(check.topic, check.level, lang));
+    router.push(buildClassroomHref(check.topic, check.level, lang, style));
   }
 
   return (
@@ -60,7 +63,9 @@ export function TopicLauncher() {
         submitting={submitting}
         inputRef={inputRef}
         onTopicChange={handleTopicChange}
+        style={style}
         onLevelChange={setLevel}
+        onStyleChange={setStyle}
         onPickExample={handlePickExample}
         onSubmit={handleSubmit}
       />
