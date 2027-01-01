@@ -1,7 +1,7 @@
 "use client";
 
-import { ANSWER_VISUAL_INDEX } from "@aipilot/protocol";
-import { useCallback, useEffect, useState } from "react";
+import { ANSWER_VISUAL_INDEX, tempo } from "@aipilot/protocol";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { UseClassroom } from "@/lib/classroom/types";
 import { useLang, useStrings } from "@/lib/i18n";
 import { mark, stepScope } from "@/lib/perf/marks";
@@ -32,14 +32,32 @@ export interface PlayerApi {
   sendQuestion: (question: string) => void;
 }
 
+/** A step that ends by asking the student something earns the think pause before the next one. */
+function endsWithQuestion(narration: string): boolean {
+  return /[?？]\s*$/.test(narration);
+}
+
 export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const { state, askQuestion, goToStep, next, pause, resume, finishAnswer } = classroom;
-  const { phase, lesson, currentStep, answer } = state;
+  const { phase, lesson, currentStep, answer, level } = state;
   const copy = useStrings();
+  const lang = useLang();
 
   const [isMuted, setIsMuted] = useState(false);
-  const { speech, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(isMuted);
-  const { supported, listening, interim, error, start, stop } = useStt(useLang());
+  const { speech, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(isMuted, level);
+  const { supported, listening, interim, error, start, stop } = useStt(lang);
+
+  /**
+   * What the last run of the narration effect was for, so a re-entry can be told from a new step.
+   *
+   * The effect re-runs on a pause/resume and on a mute toggle with the same step and the same
+   * words, and replaying sentences the student has already heard is a real annoyance now that
+   * there is a sentence index to keep. Identity alone is NOT the rule: `goToStep` back onto a step
+   * already heard has identical text and must restart, which is why `togglePlay` clears this.
+   */
+  const lastRun = useRef<{ step: number; text: string } | null>(null);
+  /** A think pause owed to the NEXT step, because this one ended on a question. */
+  const leadIn = useRef<{ step: number; ms: number } | null>(null);
 
   const stepNarration = lesson?.steps[currentStep]?.narration ?? null;
   const answerNarration = answer?.narration ?? null;
@@ -50,8 +68,28 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   useEffect(() => {
     if (phase !== "teaching" || stepNarration === null) return;
     mark("step-text-shown", stepScope(currentStep));
-    return narrate(stepNarration, next);
-  }, [phase, currentStep, stepNarration, narrate, next]);
+
+    const again = lastRun.current?.step === currentStep && lastRun.current?.text === stepNarration;
+    lastRun.current = { step: currentStep, text: stepNarration };
+
+    // Only a natural advance carries the pause forward, so `previous`, `goToStep` and an answer
+    // returning to teaching never inherit one.
+    const owed = leadIn.current?.step === currentStep ? leadIn.current.ms : 0;
+    if (owed > 0) leadIn.current = null;
+
+    const onStepDone = () => {
+      // The FINAL step's closing question gets no pause and wants none: nothing follows it, so a
+      // timer before the finished screen would be a silence with nothing on the other side.
+      const isLast = currentStep === (lesson?.steps.length ?? 0) - 1;
+      leadIn.current =
+        !isLast && endsWithQuestion(stepNarration)
+          ? { step: currentStep + 1, ms: tempo(level, lang, 1.0).thinkMs }
+          : null;
+      next();
+    };
+
+    return narrate(stepNarration, onStepDone, { resume: again, leadInMs: owed });
+  }, [phase, currentStep, stepNarration, narrate, next, lesson, level, lang]);
 
   useEffect(() => {
     if (phase !== "answering" || answerNarration === null) return;
@@ -64,7 +102,12 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const togglePlay = useCallback(() => {
     if (phase === "teaching") pause();
     else if (phase === "paused") resume();
-    else if (phase === "finished") goToStep(0);
+    else if (phase === "finished") {
+      // Replaying the class starts step 0 from its first sentence, not from wherever it was left.
+      lastRun.current = null;
+      leadIn.current = null;
+      goToStep(0);
+    }
   }, [phase, pause, resume, goToStep]);
 
   const toggleMute = useCallback(() => setIsMuted((muted) => !muted), []);

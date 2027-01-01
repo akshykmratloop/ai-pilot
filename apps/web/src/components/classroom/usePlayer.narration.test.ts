@@ -102,7 +102,7 @@ describe("usePlayer - step narration", () => {
 
     expect(tts.speak).not.toHaveBeenCalled();
     expect(result.current.speech).toBe(STEP_ONE);
-    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE)));
+    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
 
@@ -121,7 +121,7 @@ describe("usePlayer - step narration", () => {
     expect(tts.speak).not.toHaveBeenCalled();
     expect(result.current.voiceMissing).toBe(true);
     expect(result.current.speech).toBe(STEP_ONE);
-    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE)));
+    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
 
@@ -137,7 +137,7 @@ describe("usePlayer - step narration", () => {
     expect(tts.speak).toHaveBeenCalledTimes(1);
     expect(result.current.speech).toBe(STEP_ONE);
 
-    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE)));
+    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
 
@@ -149,7 +149,7 @@ describe("usePlayer - step narration", () => {
 
     act(() => speakOptions(tts)?.onError?.(new VoiceError("unknown", "synthesis failed")));
     expect(classroom.next).not.toHaveBeenCalled();
-    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE)));
+    act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
 
