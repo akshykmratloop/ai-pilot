@@ -184,9 +184,11 @@ describe("ClassroomScreen", () => {
        * body which takes ~0.4 s in isolation. It was 1 s (failed ~1 run in 3), then 5 s, and still
        * timed out on CI once three more test files were added.
        *
-       * The root cause is the per-file jsdom, not this assertion. `vitest.config.ts` records why
-       * the two pool-level fixes for it are unavailable, so this is the deliberate fallback rather
-       * than a number nudged until the suite went quiet.
+       * The root cause is the per-file jsdom, not this assertion — and it has since been ATTACKED
+       * rather than accepted: the 25 test files that need no DOM now run in the node environment,
+       * which cut jsdom time by 30% and stopped this case failing (see `vitest.config.ts`). The
+       * deadline stays generous anyway, because a CI runner is slower than the machine that
+       * measurement was taken on. It is headroom now, not a workaround.
        */
       { timeout: 15_000 },
     );

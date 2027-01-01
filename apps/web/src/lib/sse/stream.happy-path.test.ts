@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from "vitest";
 import { encodeSse, type LessonEvent } from "@aipilot/protocol";
 import { streamLessonEvents } from "./stream";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { createTts, getDefaultTts } from "./registry";
 import { VoiceError } from "../types";

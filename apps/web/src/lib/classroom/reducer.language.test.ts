@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { LessonPlan } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { boardItem } from "@/test/board.testkit";

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { buildClassroomHref } from "@/components/launcher/classroomHref";
 import { parseLessonParams } from "./lessonParams";

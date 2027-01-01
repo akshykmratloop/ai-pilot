@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { LANGUAGES } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { selectVoice } from "./voiceSelection";

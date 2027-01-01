@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { VISUAL_IDS } from "@/test/board.testkit";
 import { NetworkError, StreamProtocolError } from "../api/errors";

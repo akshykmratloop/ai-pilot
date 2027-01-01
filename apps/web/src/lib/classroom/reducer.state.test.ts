@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { classroomReducer, initialClassroomState, actions } from "./reducer";

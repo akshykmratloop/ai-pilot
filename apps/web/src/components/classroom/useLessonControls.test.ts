@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { ANSWER_VISUAL_INDEX, strings } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { actions, classroomReducer, initialClassroomState } from "@/lib/classroom/reducer";

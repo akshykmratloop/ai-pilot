@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { MAX_STEP_INDEX } from "@aipilot/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pairCoverage, pairDeltas, sinceRunStart, snapshot } from "./markQuery";

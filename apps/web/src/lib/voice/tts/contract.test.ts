@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Shared TTS provider contract: all implementations must pass these tests.
  */

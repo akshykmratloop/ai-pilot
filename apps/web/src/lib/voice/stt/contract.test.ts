@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Shared STT provider contract: all implementations must pass these tests.
  */

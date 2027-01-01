@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from "vitest";
 import { ApiError, NetworkError, StreamProtocolError } from "../api/errors";
 import { streamLessonEvents } from "./stream";

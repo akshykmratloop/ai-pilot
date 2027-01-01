@@ -23,8 +23,18 @@ export default defineConfig({
      * reason: it shares the module registry across files, and this suite leans heavily on
      * `vi.mock`, so mock bleed between files is the likely result.
      *
-     * The contention is therefore accepted, and the one test it starves carries a deadline with
-     * headroom plus an explanation. See `ClassroomScreen.test.tsx`'s repair case.
+     * What DID work is neither of those. `jsdom` stays the default, and the 25 test files that
+     * need no DOM at all declare `// @vitest-environment node` on their first line. Measured over
+     * the whole suite: jsdom time 118.0 s -> 82.3 s, environment share 58% -> 48%. The starved
+     * repair case in `ClassroomScreen.test.tsx` went from failing about 1 run in 5 to passing
+     * three consecutive full runs, and takes 2.9 s when its own file runs alone.
+     *
+     * So the remedy for a starved test here is to ask whether its file needs a DOM, NOT to raise
+     * a deadline. The rule for a new file: no `document`, no `window`, no React render and no
+     * `MessagePort` means the node environment. Two files look DOM-free and are not —
+     * `tokens.drift.test.ts` parses the built sandbox document, and webSpeech
+     * `chunking.test.ts` needs the speech globals — so the test run, never a grep, is what
+     * decides which ones qualify.
      */
   },
 });
