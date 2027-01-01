@@ -53,6 +53,26 @@ answer `503` instead of crashing. To run the UI with no key and no spend, set `L
 pnpm typecheck && pnpm lint && pnpm test && pnpm format:check
 ```
 
+### Keeping lessons across a restart
+
+A lesson lives in the API's memory. Set `LESSON_STORE_PATH` and it is written to disk as well, so a
+restart does not end a class that is under way and a browser reload does not buy a second one.
+
+```bash
+LESSON_STORE_PATH=/var/lib/aria/lessons   # or D:\aria-lessons on Windows
+```
+
+- **Unset is the default, and nothing is written.** The directory holds lesson text, and the topic is
+  the student's own words, so no clone of this repository starts storing it without being asked.
+- **Point it outside a synced folder.** Under OneDrive or Dropbox a rename over an existing file can
+  fail while the sync client holds it. The store warns and carries on, but the class then has no copy
+  on disk. If you do keep it in the repository during development, use `.lessons/`, which is ignored.
+- **Memory grows either way.** A lesson now keeps its pictures so a reload can put them back, and a
+  picture is an HTML document of up to 120,000 characters. Worst case is about 1.4 MB per lesson
+  against about 10 KB before, so the `MAX_LESSONS` default of 500 is roughly 700 MB of resident memory
+  in the worst case and about 480 MB at a realistic eight pictures. Lower `MAX_LESSONS` if that is
+  more than the deployment has; it is deliberately unchanged here.
+
 ## Current state
 
 Measured over 9 real lessons and 41 steps, then partly fixed. Honest numbers, not targets:

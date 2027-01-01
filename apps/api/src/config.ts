@@ -42,6 +42,19 @@ const AppEnvSchema = z.object({
    */
   MAX_LESSONS: z.coerce.number().int().min(1).max(100_000).default(500),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
+  /*
+   * Where lessons are kept so they survive a restart (K8). **No default, on purpose.**
+   *
+   * Defaulting it would start writing student-derived lesson text — the topic is the student's
+   * own words — to disk in every clone of a public repository. Unset means nothing is written and
+   * no directory is created, so the feature has a real kill switch; what it does NOT switch off
+   * is the memory above, because the resume response is served from memory either way.
+   *
+   * Point it outside a synced folder. Under OneDrive or Dropbox a `rename` over an existing file
+   * can fail with EPERM while the sync client or an AV scanner holds it; the store warns and
+   * carries on, but the class then has no copy on disk, which is the thing this is for.
+   */
+  LESSON_STORE_PATH: z.string().min(1).optional(),
   // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no
   // second wave. A lower number makes the last steps wait for the first ones to finish.
   VISUAL_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(8),

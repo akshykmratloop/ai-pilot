@@ -36,6 +36,48 @@ export interface StoreLogger {
 export const ITEM_ORPHANED_MESSAGE = "board item has no lesson to belong to";
 
 /**
+ * Somewhere a lesson outlives the process (task 1.12, commit 2).
+ *
+ * Every write ENQUEUES and returns, so the store's own API stays synchronous and no caller — none
+ * of which can wait — changes shape. `drain()` is the answer to "fire and forget loses the last
+ * write on exit": the shutdown handler awaits it after `app.close()`.
+ *
+ * One picture per call rather than the whole record, because a record with twelve pictures is
+ * ~1.4 MB and rewriting all of it for each new one is work a live class pays for.
+ */
+export interface LessonPersistence {
+  /**
+   * Read once, at construction, newest last so the LRU evicts the oldest first.
+   *
+   * `now` is the STORE's clock, not the filesystem's: a store built with a fake clock must judge
+   * what it loads by the same clock it judges everything else by, or an expiry check on disk and
+   * an expiry check in memory disagree.
+   */
+  load(now: number): Array<[string, StoredLesson]>;
+  /** The record without its pictures, plus the ordered ids that name them. */
+  write(lessonId: string, lesson: StoredLesson): void;
+  writeItem(lessonId: string, item: BoardItem): void;
+  /** One picture's file, after an eviction or a language switch dropped it from the record. */
+  removeItem(lessonId: string, visualId: string): void;
+  remove(lessonId: string): void;
+  drain(): Promise<void>;
+}
+
+/**
+ * What the store uses when `LESSON_STORE_PATH` is unset: nothing is written, no directory is
+ * created, and `drain()` is a resolved promise — so the feature has a real kill switch rather
+ * than a configured path that happens to be empty.
+ */
+export const NO_PERSISTENCE: LessonPersistence = {
+  load: () => [],
+  write: () => undefined,
+  writeItem: () => undefined,
+  removeItem: () => undefined,
+  remove: () => undefined,
+  drain: () => Promise.resolve(),
+};
+
+/**
  * The record as the store holds it: a complete lesson, or one whose plan has not arrived yet.
  *
  * It exists because step 0's picture is drawn by the opener and reaches the store two to six
@@ -75,9 +117,9 @@ function slotFor(held: readonly BoardItem[], item: BoardItem): number {
  * because the client only ever holds the latest one. If only plan items remain the oldest of those
  * goes, which cannot happen below nine steps.
  */
-function evictOne(held: BoardItem[]): void {
+function evictOne(held: BoardItem[]): BoardItem[] {
   const oldestTalk = held.findIndex((candidate) => candidate.origin === "talk");
-  held.splice(oldestTalk >= 0 ? oldestTalk : 0, 1);
+  return held.splice(oldestTalk >= 0 ? oldestTalk : 0, 1);
 }
 
 const MAX_HISTORY = 4;
@@ -97,7 +139,16 @@ export class LessonStore {
      * no logger to give it; the one production construction site has one in scope already.
      */
     private readonly log: StoreLogger = { warn: () => undefined },
-  ) {}
+    /** Unset means in-memory only, which is the shipped default; see `NO_PERSISTENCE`. */
+    private readonly disk: LessonPersistence = NO_PERSISTENCE,
+  ) {
+    for (const [lessonId, lesson] of disk.load(now())) this.lessons.set(lessonId, lesson);
+  }
+
+  /** Waits for every queued write, so a shutdown does not lose the last picture. */
+  drain(): Promise<void> {
+    return this.disk.drain();
+  }
 
   /**
    * Opens the record at `plan_started`, before the plan exists.
@@ -127,6 +178,7 @@ export class LessonStore {
     open.lang = lang;
     open.style = style;
     open.expiresAt = this.now() + this.ttlMs;
+    this.persist(plan.lessonId, open);
   }
 
   get(lessonId: string): StoredLesson {
@@ -153,10 +205,13 @@ export class LessonStore {
     const lesson = this.get(lessonId);
     lesson.plan = plan;
     lesson.lang = lang;
-    lesson.items = lesson.items.filter(
-      (item) => item.origin !== "plan" || item.stepIndex < fromStepIndex,
+    const stale = lesson.items.filter(
+      (item) => item.origin === "plan" && item.stepIndex >= fromStepIndex,
     );
+    lesson.items = lesson.items.filter((item) => !stale.includes(item));
     lesson.expiresAt = this.now() + this.ttlMs;
+    for (const item of stale) this.disk.removeItem(lessonId, item.visualId);
+    this.persist(lessonId, lesson);
   }
 
   /**
@@ -178,11 +233,22 @@ export class LessonStore {
     const reused = held.findIndex((candidate) => candidate.visualId === item.visualId);
     const slot = reused >= 0 ? reused : slotFor(held, item);
     if (slot >= 0) {
+      const replaced = held[slot];
       held[slot] = item;
-      return;
+      if (replaced && replaced.visualId !== item.visualId) {
+        this.disk.removeItem(lessonId, replaced.visualId);
+      }
+    } else {
+      if (held.length >= MAX_STORED_ITEMS) {
+        const [evicted] = evictOne(held);
+        if (evicted) this.disk.removeItem(lessonId, evicted.visualId);
+      }
+      held.push(item);
     }
-    if (held.length >= MAX_STORED_ITEMS) evictOne(held);
-    held.push(item);
+    /* The picture's own file is written even while the record is planless: step 0's picture
+       arrives first, and `save()` then writes the record that names it. */
+    this.disk.writeItem(lessonId, item);
+    this.persist(lessonId, lesson);
   }
 
   /**
@@ -205,19 +271,20 @@ export class LessonStore {
    */
   discard(lessonId: string): void {
     const lesson = this.lessons.get(lessonId);
-    if (lesson?.plan === null) this.lessons.delete(lessonId);
+    if (lesson?.plan === null) this.forget(lessonId);
   }
 
   recordExchange(lessonId: string, turn: ExchangeTurn): void {
     const lesson = this.get(lessonId);
     lesson.history = [...lesson.history, turn].slice(-MAX_HISTORY);
     lesson.expiresAt = this.now() + this.ttlMs;
+    this.persist(lessonId, lesson);
   }
 
   sweep(): void {
     const now = this.now();
     for (const [id, lesson] of this.lessons) {
-      if (lesson.expiresAt <= now) this.lessons.delete(id);
+      if (lesson.expiresAt <= now) this.forget(id);
     }
   }
 
@@ -230,7 +297,7 @@ export class LessonStore {
     const lesson = this.lessons.get(lessonId);
     if (!lesson) return undefined;
     if (lesson.expiresAt <= this.now()) {
-      this.lessons.delete(lessonId);
+      this.forget(lessonId);
       return undefined;
     }
     return lesson;
@@ -240,8 +307,26 @@ export class LessonStore {
     this.sweep();
     if (this.lessons.size >= this.maxLessons) {
       const oldest = this.lessons.keys().next().value;
-      if (oldest !== undefined) this.lessons.delete(oldest);
+      if (oldest !== undefined) this.forget(oldest);
     }
-    this.lessons.set(lessonId, { ...record, expiresAt: this.now() + this.ttlMs });
+    const lesson = { ...record, expiresAt: this.now() + this.ttlMs };
+    this.lessons.set(lessonId, lesson);
+    this.persist(lessonId, lesson);
+  }
+
+  /** Gone from memory and from disk, in that order and through the one write queue. */
+  private forget(lessonId: string): void {
+    this.lessons.delete(lessonId);
+    this.disk.remove(lessonId);
+  }
+
+  /**
+   * Writes the record, but only once it has a plan.
+   *
+   * A planless record is never persisted: there is nothing to resume until a plan exists, and a
+   * half-written class on disk would have to be described by a schema of its own.
+   */
+  private persist(lessonId: string, lesson: OpenLesson): void {
+    if (hasPlan(lesson)) this.disk.write(lessonId, lesson);
   }
 }

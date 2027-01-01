@@ -24,3 +24,7 @@ packages/**/.claude/
 
 # Per-package vitest JSON reports, written by `pnpm test:report` for the traceability gate
 .vitest-report.json
+
+# The lesson store, when LESSON_STORE_PATH points inside the repo during development. It holds
+# lesson text written from the student's own topic, and this repository is public.
+.lessons/
