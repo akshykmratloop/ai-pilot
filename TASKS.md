@@ -55,7 +55,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                           | E1–E3, E5          | 7 commits below |
 | 🔄 WIP  | 1.7b 35 thumbnails + `/style-sheet` built; acceptance is the owner reviewing the sheet                                                                                                            | E1, I5             | 5fd5d8d         |
 | ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                  | K4, B2, C3         | b87e7d9 b10f520 |
-| 🔄 WIP  | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock (4 of 7 commits)                                                                                                   | D1–D6, B6          | 4 commits below |
+| ✅ DONE | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock, `pacingCheck`                                                                                                     | D1–D6, B6          | 7 commits below |
 | ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
 | 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf         |
 | ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —               |
@@ -226,20 +226,25 @@ consecutive full runs. Two files looked DOM-free and were not — `tokens.drift.
 built sandbox document, webSpeech `chunking.test.ts` needs the speech globals — so the test run,
 never a grep, decides which qualify.
 
-### Task 1.10 — seven commits; four have landed
+### Task 1.10 — seven commits, all landed
 
 The owner-proxy approved the plan at 91 with five conditions, all binding: the commits land strictly
 in order, each independently green with react-doctor exit 0 before its push and pushed only over
 green CI; the caption stays a single seam so D1 can be reverted in one place; and the three items
 below reach this ledger and the **1.19** agenda.
 
-| #   | Commit    | What                                                                                                |
-| --- | --------- | --------------------------------------------------------------------------------------------------- |
-| 1   | `5f4863d` | `pacing.ts`: the per-level, per-language table, `tempo()`, the rate floor absorbed by longer gaps   |
-| 2   | `564ee03` | The synthesiser reports position: `onBoundary`, `onStart`, `prime()`, `prepared`                    |
-| 3   | `7c407fc` | `sequencer.ts` — one sentence per utterance, gaps between them, the think pause after a question    |
-| 4   | `d6e3a3b` | Tiered captions A/B/C, the announced/decorative split, the word clock                               |
-| 5–7 | —         | Cue grammar `[[pause:]]`/`[[em:]]`/`[[cue:name@word]]`; speed control + audio unlock; `pacingCheck` |
+| #   | Commit    | What                                                                                                 |
+| --- | --------- | ---------------------------------------------------------------------------------------------------- |
+| 1   | `5f4863d` | `pacing.ts`: the per-level, per-language table, `tempo()`, the rate floor absorbed by longer gaps    |
+| 2   | `564ee03` | The synthesiser reports position: `onBoundary`, `onStart`, `prime()`, `prepared`                     |
+| 3   | `7c407fc` | `sequencer.ts` — one sentence per utterance, gaps between them, the think pause after a question     |
+| 4   | `d6e3a3b` | Tiered captions A/B/C, the announced/decorative split, the word clock                                |
+| 5   | `dd5e861` | `narrationScript.ts`: `[[pause:ms]]`, `[[em:word]]`, `[[cue:name@word]]`, and what each drop records |
+| 6   | `59b4b5e` | `SpeedControl`, the D4 semantics, `audioUnlock.ts` and the Start-class slate                         |
+| 7   | `0ad2382` | `paceBlock` on all five tiers; `pacingCheck.ts` measures what was written against the same table     |
+
+Tests 1309 → **1491** (protocol 166 · api 548 · web 777). react-doctor held at 90/100 with the same
+two pre-existing warnings throughout; CI green on each of the seven.
 
 **Three things this task carries to 1.19, recorded here because the proxy made it a condition.**
 
@@ -267,6 +272,31 @@ below reach this ledger and the **1.19** agenda.
   masked because `setSpeech(sameString)` made React bail out, which a caption object can never do.
   And a reading timer's duration was being recorded as the selected voice's measured pace, so
   muting mid-lesson taught the word clock a speed the voice never had.
+- **The `[[em:word]]` grammar was wrong on the first pass** (commit 5). My parser removed the
+  payload along with the marker, deleting the very word it was asking to stress — "Then we
+  [[em:see]]." was spoken as "Then we .". Caught by an end-to-end test, not by reading the regex.
+  The payload is now substituted back into the text where the marker stood.
+- **Marker anchors are literal tokens, never offsets**, and the Hindi spoken form is what proves it
+  has to be that way: `"यह [[em:340]] सेंटीमीटर है।"` has no word 340 left after the transform, so
+  the marker is dropped with a recorded reason rather than fired at a guessed position.
+- **Part 2 and Part 4 disagree on speed semantics** (commit 6). §3.8 says the new rate is heard
+  "from the start of the current sentence"; Part 4 says "from the next sentence". Part 4 wins by its
+  own precedence rule, and it is also the only one Web Speech can honour — an utterance that has
+  started cannot be re-rated, and restarting it repeats words the student already heard. That choice
+  drove the `sequencer.ts` refactor: `pauseAfter(index)` is asked at SCHEDULE time, which is what
+  makes "every pause rescales at once" true rather than approximately true.
+- **D7 (commit 6): the gesture gate reads `navigator.userActivation.hasBeenActive`**, sticky
+  activation that survives the launcher's same-document soft navigation (`router.push`). Absent ⇒
+  treated as active, so no existing auto-start test changed. Decided in an effect, not in initial
+  state, to avoid a hydration mismatch, and deliberately NOT a new `ClassroomPhase` member.
+- **`splitSentences` moved to `packages/protocol`** (commit 7). Two sides count sentences now — the
+  voice speaks them, `pacingCheck.ts` measures them — and a second splitter on the server would
+  measure something other than what the student hears, which is the drift the pacing table exists to
+  prevent. Only `narrationScript.ts` imported it.
+- **`pacingCheck` is non-blocking, and that is a decision, not an omission** (commit 7). A step that
+  runs long is worse teaching, not unsafe teaching; `stepWords` reaches the model as "about 35 to 60
+  words"; and no value in the table has been heard on a real voice yet. Blocking would trade B2 for a
+  judgement this code is not entitled to make, so findings are logged for **1.19** instead.
 
 ### Task 1.6 — the nine commits, in the order they had to land
 
