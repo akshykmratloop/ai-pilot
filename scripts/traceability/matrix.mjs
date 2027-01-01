@@ -65,10 +65,6 @@ export const MATRIX = [
       "apps/web/src/lib/perf/marks.test.ts",
       "apps/api/src/telemetry/timing.test.ts",
       "apps/web/src/components/classroom/BlackboardStage.test.tsx",
-      // The fps half, in a real browser. It proves its own instrument every run by blocking the
-      // main thread and asserting it caught the frame, because a silent observer and a smooth app
-      // both report zero.
-      "apps/web/e2e/interaction.spec.ts",
     ],
     owes: [
       /*
