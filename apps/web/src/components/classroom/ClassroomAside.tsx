@@ -5,13 +5,14 @@ import { ChatDock } from "./ChatDock";
 import { StepRail } from "./StepRail";
 import { TeacherPanel } from "./TeacherPanel";
 import type { TeacherMood } from "./types";
+import type { Caption } from "./useCaptionTrack";
 
 export interface ClassroomAsideProps {
   state: ClassroomState;
   stepTitle: string | null;
   disabled: boolean;
   mood: TeacherMood;
-  speech: string | null;
+  caption: Caption | null;
   interim: string;
   /**
    * A prop, not a hook call: the microphone belongs to `usePlayer`, which owns the recogniser and
@@ -38,7 +39,7 @@ export function ClassroomAside({
   stepTitle,
   disabled,
   mood,
-  speech,
+  caption,
   interim,
   micError,
   voiceMissing,
@@ -51,7 +52,7 @@ export function ClassroomAside({
     <aside className="flex flex-col gap-3 lg:min-h-0">
       <TeacherPanel
         mood={mood}
-        speech={speech}
+        caption={caption}
         stepTitle={stepTitle}
         isPlanning={phase === "planning" || phase === "idle"}
         voiceMissing={voiceMissing}

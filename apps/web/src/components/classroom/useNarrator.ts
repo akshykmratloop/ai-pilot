@@ -1,13 +1,16 @@
 "use client";
 
 import { tempo, type Level } from "@aipilot/protocol";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { useLang } from "@/lib/i18n";
 import { useTts } from "@/lib/voice";
 import { runSequence, type SequenceSentence } from "@/lib/voice/sequencer";
 import { splitSentences } from "@/lib/voice/sentences";
 import { speechText } from "@/lib/voice/spokenForm";
+import { pacedWpm } from "@/lib/voice/voiceCalibration";
+import { estimateDurationMs } from "@/lib/voice/wordClock";
 import { readingPlanMs } from "./playerTiming";
+import { useCaptionTrack, type Caption } from "./useCaptionTrack";
 
 export interface NarrateOptions {
   /** Continue from the sentence this step reached, instead of starting it again. */
@@ -17,8 +20,18 @@ export interface NarrateOptions {
 }
 
 export interface Narrator {
-  /** Text currently being said (or shown for reading); null when silent. */
-  speech: string | null;
+  /**
+   * The step's sentences and the one being said, which is what the caption renders.
+   *
+   * These are the SPOKEN strings, not the narration as the model wrote it. A word boundary
+   * indexes the string the synthesiser was given, and the spoken form changes word counts, so
+   * mapping back to the written text would need an alignment map across a lossy transform. The two
+   * only differ when the model failed to write spoken form — and English is identity, so the
+   * difference is Hindi-only, where the spoken words are what a child should be reading anyway.
+   */
+  caption: Caption;
+  /** Aria is speaking or reading right now. Drives her mood; `activeSentence` cannot, since 0 is falsy. */
+  isSpeaking: boolean;
   canSpeak: boolean;
   /** The browser has no voice for this lesson's language, so it is read on screen only. */
   voiceMissing: boolean;
@@ -36,7 +49,9 @@ interface Progress {
 export function useNarrator(isMuted: boolean, level: Level): Narrator {
   const lang = useLang();
   const { supported, voiceMissing, speak, cancel } = useTts(lang);
-  const [speech, setSpeech] = useState<string | null>(null);
+  // Only the stable half goes into `narrate`'s closure: `caption` changes on every word, and
+  // `usePlayer` restarts the narration whenever `narrate`'s identity changes.
+  const { caption, controls } = useCaptionTrack();
   const progress = useRef<Progress>({ text: "", index: 0 });
 
   const narrate = useCallback(
@@ -60,21 +75,40 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
       if (progress.current.text !== text) progress.current = { text, index: 0 };
       const startAt = options?.resume ? progress.current.index : 0;
 
-      const read = (_sentence: string, index: number, done: () => void): (() => void) => {
-        const timer = setTimeout(done, readFor[index] ?? 0);
+      controls.begin(parts, !silent);
+
+      const read = (sentence: string, index: number, done: () => void): (() => void) => {
+        const ms = readFor[index] ?? 0;
+        controls.enter(index, sentence, ms);
+        const timer = setTimeout(() => {
+          // Rate 0: this sentence was shown, not spoken, so it teaches no voice its pace.
+          controls.leave(0);
+          done();
+        }, ms);
         return () => clearTimeout(timer);
       };
       const talk = (
         sentence: string,
-        _index: number,
+        index: number,
         done: () => void,
         failed: () => void,
       ): (() => void) => {
+        // The clock needs a duration before the sentence ends, so it is estimated from this
+        // voice's measured pace and re-snapped from the real one when `leave` is called.
+        const words = sentence.trim() ? sentence.trim().split(/\s+/).length : 0;
+        controls.enter(index, sentence, estimateDurationMs(words, pacedWpm(null), pace.rate));
         const handle = speak(sentence, {
           lang,
           prepared: true,
           rate: pace.rate,
-          onEnd: done,
+          onStart: ({ voiceURI }) => controls.setVoice(voiceURI),
+          onBoundary: ({ charIndex, kind }) => {
+            if (kind === "word") controls.word(charIndex);
+          },
+          onEnd: () => {
+            controls.leave(pace.rate);
+            done();
+          },
           onError: failed,
         });
         return () => handle.cancel();
@@ -91,11 +125,10 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
             read,
             onSentence: (index) => {
               progress.current = { text, index };
-              setSpeech(parts[index] ?? null);
             },
             onDone: () => {
               progress.current = { text, index: 0 };
-              setSpeech(null);
+              controls.end();
               onDone();
             },
           },
@@ -121,11 +154,18 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
         if (leadInTimer !== undefined) clearTimeout(leadInTimer);
         stop?.();
         if (!silent) cancel();
-        setSpeech(null);
+        controls.end();
       };
     },
-    [isMuted, supported, voiceMissing, lang, level, speak, cancel],
+    [isMuted, supported, voiceMissing, lang, level, speak, cancel, controls],
   );
 
-  return { speech, canSpeak: supported, voiceMissing, narrate, cancelSpeech: cancel };
+  return {
+    caption,
+    isSpeaking: caption.activeSentence >= 0,
+    canSpeak: supported,
+    voiceMissing,
+    narrate,
+    cancelSpeech: cancel,
+  };
 }

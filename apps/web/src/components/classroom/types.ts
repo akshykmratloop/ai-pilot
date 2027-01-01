@@ -1,4 +1,5 @@
 import type { LessonStep } from "@aipilot/protocol";
+import type { Caption } from "./useCaptionTrack";
 import type {
   ChatMessage,
   ClassroomPhase,
@@ -32,8 +33,8 @@ export interface BlackboardStageProps {
 
 export interface TeacherPanelProps {
   mood: TeacherMood;
-  /** What Aria is saying right now (live caption); null when silent. */
-  speech: string | null;
+  /** The step's sentences and where Aria has got to; null before anything is said. */
+  caption: Caption | null;
   stepTitle: string | null;
   /** Shown instead of speech while the plan is loading. */
   isPlanning: boolean;

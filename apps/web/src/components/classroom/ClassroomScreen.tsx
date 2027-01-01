@@ -130,7 +130,7 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
                 stepTitle={controls.step?.title ?? null}
                 disabled={controls.disabled}
                 mood={player.mood}
-                speech={player.speech}
+                caption={player.caption}
                 interim={player.interim}
                 micError={player.micError}
                 voiceMissing={player.voiceMissing}

@@ -26,7 +26,7 @@ function renderAside(
       stepTitle={null}
       disabled={false}
       mood="idle"
-      speech={null}
+      caption={null}
       interim=""
       micError={null}
       voiceMissing={false}
@@ -64,7 +64,7 @@ describe("ClassroomAside", () => {
         stepTitle={null}
         disabled={false}
         mood="idle"
-        speech={null}
+        caption={null}
         interim=""
         micError={MIC_MESSAGE}
         voiceMissing={false}

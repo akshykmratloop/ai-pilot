@@ -8,6 +8,7 @@ import { mark, stepScope } from "@/lib/perf/marks";
 import { useStt } from "@/lib/voice";
 import { micMessageFor } from "./micMessage";
 import type { TeacherMood } from "./types";
+import type { Caption } from "./useCaptionTrack";
 import { useNarrator } from "./useNarrator";
 
 export type PlayerClassroom = ReturnType<UseClassroom>;
@@ -22,8 +23,10 @@ export interface PlayerApi {
   micError: string | null;
   /** No voice exists for this lesson's language; the narration is shown, not spoken. */
   voiceMissing: boolean;
-  /** What Aria is saying (or showing for reading) right now. */
-  speech: string | null;
+  /** The step's sentences and where Aria has got to, for the caption. */
+  caption: Caption;
+  /** Aria is saying something right now. Drives her mood; activeSentence 0 is falsy and cannot. */
+  isSpeaking: boolean;
   mood: TeacherMood;
   togglePlay: () => void;
   toggleMute: () => void;
@@ -44,7 +47,10 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const lang = useLang();
 
   const [isMuted, setIsMuted] = useState(false);
-  const { speech, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(isMuted, level);
+  const { caption, isSpeaking, canSpeak, voiceMissing, narrate, cancelSpeech } = useNarrator(
+    isMuted,
+    level,
+  );
   const { supported, listening, interim, error, start, stop } = useStt(lang);
 
   /**
@@ -61,6 +67,21 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
 
   const stepNarration = lesson?.steps[currentStep]?.narration ?? null;
   const answerNarration = answer?.narration ?? null;
+  const stepCount = lesson?.steps.length ?? 0;
+
+  /**
+   * Read by the narration effects, never watched by them.
+   *
+   * Restarting narration is expensive — it cancels the utterance and says the sentence again — so
+   * it must happen only when the WORDS change, never because a caller handed us a new object. A
+   * parent that rebuilds its classroom on every render (the `next` callback and the `lesson` are
+   * the two that used to be in the dependency list) would otherwise cancel and restart the
+   * narration on every render, forever. Identity was never the signal; `stepNarration` is.
+   */
+  const latest = useRef({ next, finishAnswer, stepCount });
+  useEffect(() => {
+    latest.current = { next, finishAnswer, stepCount };
+  });
 
   // Narration no longer waits for the picture. The board already shows the step's title in
   // chalk, the narration is self-contained prose, and the old gate cost up to 10 s of
@@ -80,24 +101,24 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     const onStepDone = () => {
       // The FINAL step's closing question gets no pause and wants none: nothing follows it, so a
       // timer before the finished screen would be a silence with nothing on the other side.
-      const isLast = currentStep === (lesson?.steps.length ?? 0) - 1;
+      const isLast = currentStep === latest.current.stepCount - 1;
       leadIn.current =
         !isLast && endsWithQuestion(stepNarration)
           ? { step: currentStep + 1, ms: tempo(level, lang, 1.0).thinkMs }
           : null;
-      next();
+      latest.current.next();
     };
 
     return narrate(stepNarration, onStepDone, { resume: again, leadInMs: owed });
-  }, [phase, currentStep, stepNarration, narrate, next, lesson, level, lang]);
+  }, [phase, currentStep, stepNarration, narrate, level, lang]);
 
   useEffect(() => {
     if (phase !== "answering" || answerNarration === null) return;
     // Marked here too, or scope step:20 (an answer's visual) is a permanent half-pair:
     // `visual-ready` is recorded for it but nothing ever opens the pair.
     mark("step-text-shown", stepScope(ANSWER_VISUAL_INDEX));
-    return narrate(answerNarration, finishAnswer);
-  }, [phase, answerNarration, narrate, finishAnswer]);
+    return narrate(answerNarration, () => latest.current.finishAnswer());
+  }, [phase, answerNarration, narrate]);
 
   const togglePlay = useCallback(() => {
     if (phase === "teaching") pause();
@@ -135,7 +156,7 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
   const isThinking = phase === "planning" || (phase === "answering" && answer === null);
   const mood: TeacherMood = listening
     ? "listening"
-    : speech !== null
+    : isSpeaking
       ? "speaking"
       : isThinking
         ? "thinking"
@@ -150,7 +171,8 @@ export function usePlayer(classroom: PlayerClassroom): PlayerApi {
     interim,
     micError: micMessageFor(error, copy.voice),
     voiceMissing,
-    speech,
+    caption,
+    isSpeaking,
     mood,
     togglePlay,
     toggleMute,

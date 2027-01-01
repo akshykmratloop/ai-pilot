@@ -7,6 +7,7 @@ import {
   makeClassroom,
   makeStt,
   makeTts,
+  spokenLine,
   teachingState,
   withState,
 } from "./usePlayer.testkit";
@@ -100,10 +101,10 @@ describe("usePlayer speaks a step one sentence at a time", () => {
     });
     const { result } = renderHook(() => usePlayer(classroom));
 
-    expect(result.current.speech).toBe("First we look.");
+    expect(spokenLine(result.current)).toBe("First we look.");
     endLast(tts);
     act(() => void vi.advanceTimersByTime(GAP_MS));
-    expect(result.current.speech).toBe("Then we see.");
+    expect(spokenLine(result.current)).toBe("Then we see.");
   });
 
   it("asks for the rate the level and language call for", () => {

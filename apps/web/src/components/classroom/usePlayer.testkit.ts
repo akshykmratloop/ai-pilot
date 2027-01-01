@@ -4,6 +4,7 @@ import { initialClassroomState } from "@/lib/classroom/reducer";
 import type { ClassroomLesson, ClassroomState, VisualSlot } from "@/lib/classroom/types";
 import type { UseSttResult, UseTtsResult } from "@/lib/voice";
 import { VISUAL_IDS } from "@/test/board.testkit";
+import { EMPTY_CAPTION } from "./useCaptionTrack";
 import type { PlayerApi, PlayerClassroom } from "./usePlayer";
 
 export const LESSON: LessonPlan = {
@@ -104,7 +105,8 @@ export function makePlayer(overrides: Partial<PlayerApi> = {}): PlayerApi {
     isListening: false,
     interim: "",
     micError: null,
-    speech: null,
+    caption: EMPTY_CAPTION,
+    isSpeaking: false,
     mood: "idle",
     togglePlay: vi.fn(),
     toggleMute: vi.fn(),
@@ -113,6 +115,19 @@ export function makePlayer(overrides: Partial<PlayerApi> = {}): PlayerApi {
     sendQuestion: vi.fn(),
     ...overrides,
   };
+}
+
+/**
+ * The sentence Aria is on, or null when she is on none.
+ *
+ * `usePlayer` used to return the whole spoken string as `speech`; it now returns a `Caption`, whose
+ * sentences are the strings handed to the synthesiser one at a time. For a single-sentence step the
+ * two are the same text, which is why the narration tests read it through here.
+ */
+export function spokenLine(player: PlayerApi): string | null {
+  const { caption } = player;
+  if (caption.activeSentence < 0) return null;
+  return caption.sentences[caption.activeSentence] ?? null;
 }
 
 export function makeStt(overrides: Partial<UseSttResult> = {}): UseSttResult {

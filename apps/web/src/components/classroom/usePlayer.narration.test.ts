@@ -13,6 +13,7 @@ import {
   makeStt,
   makeTts,
   partialState,
+  spokenLine,
   teachingState,
   withState,
 } from "./usePlayer.testkit";
@@ -44,12 +45,12 @@ describe("usePlayer - step narration", () => {
 
     expect(tts.speak).toHaveBeenCalledTimes(1);
     expect(tts.speak).toHaveBeenCalledWith(STEP_ONE, expect.any(Object));
-    expect(result.current.speech).toBe(STEP_ONE);
+    expect(spokenLine(result.current)).toBe(STEP_ONE);
     expect(result.current.mood).toBe("speaking");
 
     act(() => speakOptions(tts)?.onEnd?.());
     expect(classroom.next).toHaveBeenCalledTimes(1);
-    expect(result.current.speech).toBeNull();
+    expect(spokenLine(result.current)).toBeNull();
   });
 
   // The old build held the narration for up to 10 s waiting for the picture, which is the
@@ -101,7 +102,7 @@ describe("usePlayer - step narration", () => {
     const { result } = renderHook(() => usePlayer(classroom));
 
     expect(tts.speak).not.toHaveBeenCalled();
-    expect(result.current.speech).toBe(STEP_ONE);
+    expect(spokenLine(result.current)).toBe(STEP_ONE);
     act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
@@ -120,7 +121,7 @@ describe("usePlayer - step narration", () => {
 
     expect(tts.speak).not.toHaveBeenCalled();
     expect(result.current.voiceMissing).toBe(true);
-    expect(result.current.speech).toBe(STEP_ONE);
+    expect(spokenLine(result.current)).toBe(STEP_ONE);
     act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
   });
@@ -135,7 +136,7 @@ describe("usePlayer - step narration", () => {
     act(() => result.current.toggleMute());
     expect(tts.cancel).toHaveBeenCalled();
     expect(tts.speak).toHaveBeenCalledTimes(1);
-    expect(result.current.speech).toBe(STEP_ONE);
+    expect(spokenLine(result.current)).toBe(STEP_ONE);
 
     act(() => void vi.advanceTimersByTime(readingTimeMs(STEP_ONE, "primary", "en")));
     expect(classroom.next).toHaveBeenCalledTimes(1);
@@ -174,6 +175,24 @@ describe("usePlayer - step narration", () => {
     const { unmount } = renderHook(() => usePlayer(makeClassroom(teachingState())));
     unmount();
     expect(tts.cancel).toHaveBeenCalled();
+  });
+
+  /**
+   * Restarting narration is expensive — it cancels the utterance and says the sentence again — so
+   * the effect watches the WORDS, never the identity of the objects a caller hands it. The test
+   * above builds its classroom inside the render callback, so every render produces a new `next`;
+   * while that identity was a dependency, each restart updated the caption, which rendered, which
+   * restarted it again. This pins the rule rather than leaving it to be rediscovered as a hang.
+   */
+  it("does not restart narration when the caller rebuilds the classroom each render", () => {
+    const tts = makeTts();
+    vi.mocked(useTts).mockReturnValue(tts);
+    const { rerender } = renderHook(() => usePlayer(makeClassroom(teachingState())));
+
+    rerender();
+    rerender();
+    expect(tts.speak).toHaveBeenCalledTimes(1);
+    expect(tts.cancel).not.toHaveBeenCalled();
   });
 });
 
