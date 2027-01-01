@@ -61,6 +61,10 @@ export interface ClassroomStrings {
   apiUnavailable: string;
   /** The group label on the classroom header's language control. */
   languageSwitchLabel: string;
+  /** The style control in the classroom header, and what it says when a restyle fails. */
+  styleSwitchLabel: string;
+  styleSwitchBusy: string;
+  restyleFailed: string;
   /**
    * The chip on a step taught before a mid-class switch, naming the language it was taught in.
    *

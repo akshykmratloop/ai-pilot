@@ -55,6 +55,7 @@ describe("routeLimits", () => {
       question: 60,
       repair: 20,
       language: 5,
+      restyle: 10,
       windowMs: 60_000,
     });
   });
@@ -69,6 +70,18 @@ describe("routeLimits", () => {
     expect(limits.language).toBeLessThan(limits.lesson);
     expect(limits.language).toBeLessThan(limits.repair);
     expect(limits.language).toBeLessThan(limits.question);
+    expect(limits.language).toBeLessThan(limits.restyle);
+  });
+
+  /**
+   * A restyle is one call, like a repair, but a student asks for it by clicking while a repair
+   * fires by itself — so it is the cheaper of the two to cap and the one a person can actually
+   * hammer. Pinned because the ordering, not the number, is what protects the budget.
+   */
+  it("limits a restyle below a repair and takes it from the environment", () => {
+    const limits = routeLimits(loadConfig({}));
+    expect(limits.restyle).toBeLessThan(limits.repair);
+    expect(routeLimits(loadConfig({ RESTYLE_RATE_LIMIT_PER_MIN: "4" })).restyle).toBe(4);
   });
 
   it("takes the language limit from the environment", () => {

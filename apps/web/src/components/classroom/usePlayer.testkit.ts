@@ -45,6 +45,9 @@ export function makeClassroom(overrides: Partial<ClassroomState> = {}): PlayerCl
     finishAnswer: vi.fn(),
     changeLanguage: vi.fn(),
     repairVisual: vi.fn(),
+    restyleVisual: vi.fn(),
+    restyling: null,
+    restyleFailed: false,
     reset: vi.fn(),
   };
 }

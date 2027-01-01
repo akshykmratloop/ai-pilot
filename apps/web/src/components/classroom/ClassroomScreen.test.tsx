@@ -173,6 +173,7 @@ describe("ClassroomScreen", () => {
               errorMessage: "ReferenceError: boom",
               visualId: item.visualId,
               origin: "plan",
+              style: item.style,
             },
           }),
         ),

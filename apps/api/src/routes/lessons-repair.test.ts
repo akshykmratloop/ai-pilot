@@ -166,6 +166,27 @@ describe("POST /v1/lessons/:id/steps/:index/repair stream", () => {
     expect(events[0]).toMatchObject({ item: { origin: "talk", visualId: VISUAL_ID } });
   });
 
+  /**
+   * The surprise this field exists to prevent. A restyled picture's look lives on the item and
+   * never in the stored plan, so a crash after a restyle used to come back in the planner's
+   * original style: the student picks one look, the picture breaks, and it returns as another.
+   */
+  it("keeps a restyled look when the restyled picture is the one that crashed", async () => {
+    const { app: instance, lessonId } = await startLesson(makeDeps());
+    const planned = await repair(instance, lessonId, 0, VALID);
+    const plannedItem = parseSse(planned.body)[0];
+    if (plannedItem?.type !== "board_item") throw new Error("expected a board item");
+    expect(plannedItem.item.style).not.toBe("doodle");
+
+    const res = await repair(instance, lessonId, 0, { ...VALID, style: "doodle" });
+    expect(res.statusCode).toBe(200);
+    expect(parseSse(res.body)[0]).toMatchObject({
+      // Still the SAME picture — the id is reused, which is what a repair is — but in the look
+      // the student chose rather than the one the planner did.
+      item: { visualId: VISUAL_ID, stepIndex: 0, style: "doodle" },
+    });
+  });
+
   it("fails gracefully when visual generation fails", async () => {
     const deps = makeDeps({}, () => {
       throw new Error("Generation failed");

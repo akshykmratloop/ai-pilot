@@ -76,8 +76,35 @@ export const RepairVisualRequestSchema = z.object({
    * origin widens this enum when its producer ships.
    */
   origin: z.enum(["plan", "talk"]),
+  /**
+   * The look to redraw in, when the picture on screen is not the one the planner chose.
+   *
+   * Optional because a repair normally has no opinion: the stored step carries the style and the
+   * redraw inherits it. But a restyled picture's look lives only on the item, never in the plan,
+   * so without this a crash after a restyle silently reverts to the planner's original pick —
+   * the student picks one style, the picture breaks, and it comes back as another.
+   */
+  style: StyleIdSchema.optional(),
 });
 export type RepairVisualRequest = z.infer<typeof RepairVisualRequestSchema>;
+
+/**
+ * Draw this picture again in another style (E4's click path).
+ *
+ * Its own schema rather than a field on the repair request, because that one requires an
+ * `errorMessage` describing a crash that a restyle does not have — nothing broke, the student
+ * simply wants a different look.
+ *
+ * `origin` says where the step's CONTENT comes from, which is how the server knows whether to
+ * redraw a plan step or rebuild an answer. It is deliberately the same narrow pair as the repair
+ * request's, for the same reason given there.
+ */
+export const RestyleVisualRequestSchema = z.object({
+  visualId: z.uuid(),
+  style: StyleIdSchema,
+  origin: z.enum(["plan", "talk"]),
+});
+export type RestyleVisualRequest = z.infer<typeof RestyleVisualRequestSchema>;
 
 export const LessonStepSchema = z.object({
   index: z.number().int().min(0).max(MAX_STEP_INDEX),

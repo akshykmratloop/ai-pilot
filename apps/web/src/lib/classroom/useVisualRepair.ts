@@ -75,6 +75,12 @@ export function useVisualRepair(
         errorMessage: errorMessage.trim().slice(0, 500) || FALLBACK_ERROR,
         visualId,
         origin: item.origin,
+        /**
+         * The look this picture is actually in, which after a restyle is not the one the planner
+         * chose. The plan is the server's only other source, so without this a crash after a
+         * restyle silently comes back in the original style.
+         */
+        style: item.style,
       });
       // Only `plan` and `talk` have a producer. An origin the server cannot redraw is refused
       // here rather than sent and echoed back as though it had been honoured.

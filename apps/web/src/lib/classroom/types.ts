@@ -1,5 +1,5 @@
 import { CreateLessonRequestSchema } from "@aipilot/protocol";
-import type { BoardItem, ErrorCode, LangCode, LessonStep, Level } from "@aipilot/protocol";
+import type { BoardItem, ErrorCode, LangCode, LessonStep, Level, StyleId } from "@aipilot/protocol";
 import type { z } from "zod";
 
 /**
@@ -141,6 +141,21 @@ export interface ClassroomActions {
    * accepted so the board can report a crash without first proving a picture was named.
    */
   repairVisual(visualId: string | null, errorMessage: string): Promise<void>;
+  /**
+   * Draw the picture on screen again in another style (E4).
+   *
+   * Takes the ITEM, not an id: the look being replaced lives on the item, and so does the origin
+   * that decides which slot the new picture lands in. null is accepted so a control can be wired
+   * to the stage before anything has been drawn on it.
+   */
+  restyleVisual(item: BoardItem | null, style: StyleId): Promise<void>;
+  /** The picture currently being restyled, so a control can show busy without the board moving. */
+  restyling: string | null;
+  /**
+   * A restyle that produced nothing. Deliberately NOT part of the board state: the picture the
+   * student had is still on screen and must stay there, so this is chrome, not a slot.
+   */
+  restyleFailed: boolean;
   /** Aborts streams and returns to the initial idle state. */
   reset(): void;
 }

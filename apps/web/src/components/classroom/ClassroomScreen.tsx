@@ -8,6 +8,7 @@ import { useClassroom } from "@/lib/classroom/useClassroom";
 import { ClassroomAside } from "./ClassroomAside";
 import { ErrorState } from "./ClassroomStates";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { StyleSwitch } from "./StyleSwitch";
 import { StageFrame } from "./StageFrame";
 import { useLessonControls } from "./useLessonControls";
 import { usePlayer } from "./usePlayer";
@@ -22,8 +23,19 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
   const copy = useStrings().classroom;
   const classroom = useClassroom();
   const player = usePlayer(classroom);
-  const { state, startLesson, reset, goToStep, next, previous, repairVisual, changeLanguage } =
-    classroom;
+  const {
+    state,
+    startLesson,
+    reset,
+    goToStep,
+    next,
+    previous,
+    repairVisual,
+    changeLanguage,
+    restyleVisual,
+    restyling,
+    restyleFailed,
+  } = classroom;
   const { phase, lesson, error } = state;
   const controls = useLessonControls(state, topic);
   const setUiLang = useSetLang();
@@ -62,6 +74,11 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
         actions={
           <>
             <LanguageSwitch lang={state.lang} onChange={onLanguageChange} busy={state.streaming} />
+            <StyleSwitch
+              item={controls.stageItem}
+              onChange={(style) => void restyleVisual(controls.stageItem, style)}
+              busy={restyling !== null}
+            />
             <ButtonLink href="/" variant="secondary" size="sm">
               {copy.newTopic}
             </ButtonLink>
@@ -76,6 +93,23 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
           </h1>
           <span className="shrink-0 text-sm font-medium capitalize text-text-dim">{level}</span>
         </div>
+
+        {/*
+         * A restyle that failed, said once and without touching the board.
+         *
+         * `status` rather than `alert`: the picture the student had is still on screen and
+         * nothing is broken, so this must not interrupt the narration being spoken. It stays
+         * until the next style is tried — which is also what clears it — because a notice that
+         * vanishes on a timer is how a child never learns why nothing changed.
+         */}
+        {restyleFailed ? (
+          <p
+            role="status"
+            className="shrink-0 border-b border-border bg-surface-2 px-4 py-2 text-sm text-text-dim sm:px-6"
+          >
+            {copy.restyleFailed}
+          </p>
+        ) : null}
 
         {phase === "error" ? (
           <ErrorState error={error} onRetry={() => void startLesson({ topic, level, lang })} />

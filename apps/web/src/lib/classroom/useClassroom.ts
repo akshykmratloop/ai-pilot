@@ -15,6 +15,7 @@ import type { ClassroomAction } from "./reducer.actions";
 import { actions, classroomReducer, initialClassroomState } from "./reducer";
 import type { AskOptions, ClassroomState, StartLessonOptions, UseClassroom } from "./types";
 import { useVisualRepair } from "./useVisualRepair";
+import { useVisualRestyle } from "./useVisualRestyle";
 
 type StreamRef = MutableRefObject<AbortController | null>;
 
@@ -82,6 +83,10 @@ export const useClassroom: UseClassroom = () => {
   });
 
   const { repairVisual, abortRepairs } = useVisualRepair(stateRef, dispatch);
+  const { restyleVisual, abortRestyles, restyling, restyleFailed } = useVisualRestyle(
+    stateRef,
+    dispatch,
+  );
 
   useEffect(() => {
     return () => {
@@ -204,8 +209,9 @@ export const useClassroom: UseClassroom = () => {
     lessonStreamRef.current = null;
     answerStreamRef.current = null;
     abortRepairs();
+    abortRestyles();
     dispatch(actions.reset());
-  }, [abortRepairs]);
+  }, [abortRepairs, abortRestyles]);
 
   const goToStep = useCallback((index: number) => dispatch(actions.goto(index)), []);
   const next = useCallback(() => dispatch(actions.next()), []);
@@ -226,6 +232,9 @@ export const useClassroom: UseClassroom = () => {
     resume,
     finishAnswer,
     repairVisual,
+    restyleVisual,
+    restyling,
+    restyleFailed,
     reset,
   };
 };

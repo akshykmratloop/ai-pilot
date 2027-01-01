@@ -83,6 +83,9 @@ describe("useClassroom - visual repair", () => {
           errorMessage: "ReferenceError: x",
           visualId: STEP_ITEM.visualId,
           origin: "plan",
+          // The look the picture is actually in. After a restyle this is NOT the planner's
+          // pick, and the plan is the server's only other source of it.
+          style: STEP_ITEM.style,
         },
       }),
     );

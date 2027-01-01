@@ -5,6 +5,7 @@ import {
   AskQuestionRequestSchema,
   CreateLessonRequestSchema,
   RepairVisualRequestSchema,
+  RestyleVisualRequestSchema,
   strings,
 } from "@aipilot/protocol";
 import type { RouteLimits } from "../config";
@@ -14,6 +15,7 @@ import { createLessonEvents, type LessonDeps } from "../services/lessonService";
 import { LessonNotFoundError } from "../services/lessonStore";
 import { answerQuestionEvents } from "../services/questionService";
 import { repairVisualEvents } from "../services/repairService";
+import { restyleVisualEvents } from "../services/restyleService";
 import { startLessonTiming } from "../telemetry/timing";
 import { LESSON_GONE, LessonParamsSchema, pipeEvents, storedLang } from "./lessonHelpers";
 
@@ -103,6 +105,38 @@ export function registerLessonRoutes(
       }
       const stream = openSseStream(reply);
       const events = repairVisualEvents(deps, id, index, req.body, stream.signal);
+      await pipeEvents(deps, stream, events, req.id, lang);
+    },
+  );
+
+  /**
+   * Draw this step again in another style (E4's click path).
+   *
+   * Beside the repair route it mirrors, with the same params and the same two guards in the same
+   * order: an unavailable teacher is a 503 whatever the lesson's state, a missing lesson is a
+   * 404, and only then is an SSE response committed to.
+   */
+  app.post(
+    "/v1/lessons/:id/steps/:index/restyle",
+    {
+      schema: { params: RepairParamsSchema, body: RestyleVisualRequestSchema },
+      config: limit(limits.restyle),
+    },
+    async (req, reply) => {
+      const { id, index } = req.params;
+      const lang = storedLang(deps, id);
+      if (!deps.llm.isAvailable())
+        return sendProblem(reply, 503, strings(lang).api.teacherUnavailable, req.id);
+      try {
+        deps.store.get(id);
+      } catch (error) {
+        if (error instanceof LessonNotFoundError) {
+          return sendProblem(reply, 404, LESSON_GONE, req.id);
+        }
+        throw error;
+      }
+      const stream = openSseStream(reply);
+      const events = restyleVisualEvents(deps, id, index, req.body, stream.signal);
       await pipeEvents(deps, stream, events, req.id, lang);
     },
   );

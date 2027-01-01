@@ -19,6 +19,10 @@ const AppEnvSchema = z.object({
   // picture per remaining step — so it costs nearly as much as a new lesson, and unlike a new
   // lesson a student has no reason to want more than a handful of them in a minute.
   LANGUAGE_RATE_LIMIT_PER_MIN: RouteLimit.default(5),
+  // One picture, one call — the same shape as a repair. Lower than the repair limit because a
+  // repair is automatic and a restyle is a deliberate click: a student exploring looks at a
+  // picture between picks, and ten a minute is already faster than anyone reads a board.
+  RESTYLE_RATE_LIMIT_PER_MIN: RouteLimit.default(10),
   MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(1_048_576).default(8192),
   MAX_LESSONS: z.coerce.number().int().min(1).max(100_000).default(500),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
@@ -52,6 +56,7 @@ export interface RouteLimits {
   question: number;
   repair: number;
   language: number;
+  restyle: number;
   windowMs: number;
 }
 
@@ -61,6 +66,7 @@ export function routeLimits(config: AppConfig): RouteLimits {
     question: config.QUESTION_RATE_LIMIT_PER_MIN,
     repair: config.REPAIR_RATE_LIMIT_PER_MIN,
     language: config.LANGUAGE_RATE_LIMIT_PER_MIN,
+    restyle: config.RESTYLE_RATE_LIMIT_PER_MIN,
     windowMs: config.RATE_LIMIT_WINDOW_MS,
   };
 }
