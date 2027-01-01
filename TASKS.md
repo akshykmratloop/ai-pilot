@@ -53,7 +53,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                           | C2, C3, G1         | 9ae2c1b         |
 | ✅ DONE | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                              | C1–C5, A6, G4      | 9 commits below |
 | ✅ DONE | 1.7 Style catalog, picker, planner Auto, per-step style, live restyle (7 commits below)                                                                                                           | E1–E3, E5          | 7 commits below |
-| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route (awaiting owner review)                                                                                                              | E1, I5             | —               |
+| 🔄 WIP  | 1.7b 35 thumbnails + `/style-sheet` built; acceptance is the owner reviewing the sheet                                                                                                            | E1, I5             | 5fd5d8d         |
 | ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                  | K4, B2, C3         | b87e7d9 b10f520 |
 | ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —               |
 | ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
@@ -211,8 +211,20 @@ equality (**2a**); acting on an audit violation — autofit, or the one repair c
 which are arithmetic over the shell's parts and are labelled unverified in the code until **1.0b**
 measures the real stage box in Chrome.
 
-**1.7b is not done and is not claimed.** Its acceptance is "the owner reviews the contact sheet",
-which cannot be self-certified; it is on the **1.19** agenda.
+**1.7b is BUILT but not done** (`5fd5d8d`): 35 thumbnails, the `/style-sheet` route, and tests for
+everything checkable without eyes — all 35 present, no two the same drawing, no colour literal, every
+one named for a screen reader, one shared frame. Its acceptance is "the owner reviews the contact
+sheet", which cannot be self-certified, so it stays WIP and sits on the **1.19** agenda.
+
+**A test-suite flake fixed rather than noted a third time** (same commit). The per-file jsdom was the
+documented root cause, with both pool-level remedies already recorded as unavailable (`vmThreads`
+breaks 11 SSE tests for want of `ReadableStream`; `isolate: false` risks mock bleed). A third option
+neither had considered: **25 of the 67 web test files need no DOM** and now declare
+`// @vitest-environment node`. Measured, not assumed: jsdom time 118.0 s → 82.3 s, environment share
+58% → 48%, and the starved repair assertion went from failing about 1 run in 5 to passing three
+consecutive full runs. Two files looked DOM-free and were not — `tokens.drift.test.ts` parses the
+built sandbox document, webSpeech `chunking.test.ts` needs the speech globals — so the test run,
+never a grep, decides which qualify.
 
 ### Task 1.6 — the nine commits, in the order they had to land
 
