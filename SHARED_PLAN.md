@@ -43,6 +43,18 @@ vitest → react-doctor, Node 22); a red run blocks nothing automatically yet, b
 Because the remote is public, **nothing secret may enter the tree or the history** — the history was verified
 clean before publication and must stay that way. pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
 
+**Task 1.7 (in progress, seven commits) changes two things that will look like a regression from
+outside.** (1) `BoardItemSchema.style` and `LessonStepSchema.style` become **required on output**,
+so every hand-built `LessonStep` literal in the tree must carry one — that is 37 literals across 26
+files, including `apps/api/src/test/fixtures.ts`, `providers/llm/fake/cannedTeacher.ts` and several
+route and SSE tests. Typecheck forces all of them; the change is mechanical and lands as **one green
+commit**, never a red intermediate. (2) A new route `POST /v1/lessons/:id/steps/:index/restyle`
+redraws a picture in a different style. It deliberately emits the **source** origin (`plan`/`talk`)
+and a **freshly minted `visualId`**, not `origin:"restyle"` — `reducer.board.ts:5-8,31-40` files every
+non-`talk` origin onto `visuals[stepIndex]`, so an emitted `restyle` would blank a step's good
+picture, and `reducer.board.ts:16-19` would set `repaired:true` and burn the one repair budget. Do
+not "fix" that by emitting `restyle`; the reason is in `scratchpad/PLAN-1.7.md` §2.2b.
+
 **Will look like a regression but is not (`9ae2c1b`, task 1.5):** `cleanText` no longer strips HTML. `<` and
 `>` now survive validation as ordinary text, so a topic, caption or narration can contain `<script>` and it
 will be rendered — as inert text in a React text node. This is deliberate: no tag-name regex can both keep
