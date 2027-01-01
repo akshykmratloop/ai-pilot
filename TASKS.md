@@ -57,7 +57,7 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 | ✅ DONE | 1.7c Picture-quality floor, per-kind budgets, in-frame audit (commits 6–7 below)                                                                                                                  | K4, B2, C3         | b87e7d9 b10f520 |
 | ✅ DONE | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock, `pacingCheck`                                                                                                     | D1–D6, B6          | 7 commits below |
 | ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
-| 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf         |
+| ✅ DONE | 1.13 Repo hygiene: README, `.env.example`, `REQUIREMENTS.md`, **react-doctor 100/100**, plan scores, manual checks                                                                                | K9, K10, J1, J4    | 4 commits below |
 | ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —               |
 
 ### Task 1.3b — the six deviations from §3.8, and what 1.9 inherits
@@ -225,6 +225,42 @@ neither had considered: **25 of the 67 web test files need no DOM** and now decl
 consecutive full runs. Two files looked DOM-free and were not — `tokens.drift.test.ts` parses the
 built sandbox document, webSpeech `chunking.test.ts` needs the speech globals — so the test run,
 never a grep, decides which qualify.
+
+### Task 1.13 — complete
+
+| Commit    | What                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `04eabcf` | README, `.env.example` (every variable in §3.3 / §3.5 / §3.9, values never committed), `REQUIREMENTS.md` = Part 1 verbatim |
+| `cd03d65` | `docs/manual-checks/phase1.md` §3: a runnable procedure for the K12 listening check, plus 1.10's three 1.19 agenda items   |
+| `e9d44c7` | `docs/plan-scores.md`: the J4 review record                                                                                |
+| `fc96cc3` | **react-doctor 90 → 100/100, 0 issues** (K10)                                                                              |
+
+**K10 closed, and neither warning was a false positive.** Both named a real shape, which is the
+reason they are recorded here rather than silently fixed:
+
+- `StyleFanSheet` had a `onClick` on `<dialog>` for the backdrop click — a mouse-only affordance on a
+  non-interactive element. The keyboard path exists twice over here (Escape, and the close button),
+  so the rule's premise did not hold, but the honest fix is still to stop asking React to treat the
+  dialog as clickable: the handler is now a native listener in the existing mount effect. The file's
+  docblock rejects a listener-in-an-effect, and that reasoning is about `onClose` — a fresh closure
+  every render — not about a handler that closes over the element alone.
+- `Blackboard` reported an over-large visual to its parent from an effect. **The rule found a design
+  fault, not a lint nit:** `onRuntimeError` exists for faults the SANDBOX reports over the bridge,
+  which are events, while an oversized document is a synchronous property of the prop. The old shape
+  showed the student an empty board for a frame and then asked for a repair that cannot help —
+  `repairPrompt` quotes the previous HTML, so an over-long document overflows the repair too.
+  `rejectionFor(visual)` is now pure and exported, and `BlackboardStage` reads it before mounting the
+  board, showing the "couldn't draw this one" card it already had.
+
+**Recorded because it changes how that guard should be read:** it is unreachable through the event
+stream. `HtmlVisualSchema.html` caps at the same `MAX_VISUAL_HTML_CHARS` and `lib/sse/stream.ts`
+validates every frame against `LessonEventSchema`, so an over-long document is refused at the wire
+before it can become a `BoardItem`. A test pins the boundary, so if the two caps ever diverge the
+guard is known to be live again — which is why it is kept rather than deleted.
+
+The three **OWED** checks inside `docs/manual-checks/phase1.md` are not part of this task: they need
+Playwright (1.0b) or a human with speakers (K12), and the file's job is to make them runnable, which
+it now does.
 
 ### Task 1.10 — seven commits, all landed
 
