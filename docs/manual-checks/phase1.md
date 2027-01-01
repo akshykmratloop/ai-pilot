@@ -131,5 +131,28 @@ rather than discovering it later:
   both halves are tested; what is absent is the empty scaffolding. The owner may want the stubs
   anyway, as a visible map of what is coming.
 
+- **English speech is tagged `en-IN`, not `en-US` — confirm on your own microphone, on Chrome and
+  on Edge.** Task 1.6 changed the English locale for both recognition and synthesis. The reasoning:
+  a bare `en` leaves Chrome to pick a default and Edge's recogniser wants a full locale, and the
+  students this is for are in India. The consequence is that an Indian English voice now outranks a
+  US or UK one even when the US one is better named, and that English dictation is matched against
+  Indian English. It is one registry value (`LANGUAGES.en.speechLang`) if you want it back.
+
+- **The Hindi glossary is model knowledge only. No NCERT term has been verified.** Plan §3.4 asked
+  for ≈ 120 terms transcribed from the NCERT Class 6–10 Hindi science glossaries; **network egress to
+  the NCERT site failed in this environment**, so none of the 136 terms that shipped came from a
+  textbook. Every entry is marked `provenance: "model_knowledge"` and a test asserts that no entry
+  claims otherwise. What follows from it:
+  - ship gate **AG6** ("≥ 95 % of Hindi terms match the glossary") is **not claimed and cannot be**,
+    because matching this glossary would only measure the model against itself;
+  - the honest statement about the product today is that **Hindi scientific terminology is
+    unverified**, not that it matches a glossary;
+  - the fix is the native Hindi science teacher's curation (plan §2.11), which is an owner decision
+    with no date. **A date is the decision being asked for here.**
+
+- **The Hindi number words (`hindiNumbers.ts`, 0–99 plus हज़ार/लाख/करोड़) were transcribed by the
+  implementer and checked by nobody.** Same class of risk as the glossary and worth one pass by a
+  native reader at the same sitting: a number a student hears wrongly is worse than one they read.
+
 - Two English and two Hindi lessons on Chrome and Edge, the 35-style contact sheet, the language
   switch in both directions.

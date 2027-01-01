@@ -33,32 +33,32 @@ Legend: **F** a fast model implements from the spec · **A** architect designs/r
 
 ### Phase 1a — infrastructure, measurement, no-engine speed wins, language, pacing, quality floor
 
-| Status  | Task                                                                                                                                                                                              | Reqs               | Commit  |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------- |
-| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                               | B2, B3, K2         | —       |
-| ✅ DONE | 1.0 ClassroomScreen decomposition: typed `StartLessonOptions`/`AskOptions`, `useLessonControls`, `StageFrame` + `ClassroomAside`. Hook stubs **not** written — see D1 below                       | J5, I5             | c1e341a |
-| 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate, Playwright, **axe contrast run + Devanagari tofu/clip fixture (from 1.0c)** pending                                        | J4, J5, K10        | b891eca |
-| ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3). | I1, I4, C3         | a5fa8aa |
-| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                        | B2, B3, K2         | 8a674cd |
-| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                                                          | K2                 | d3114c2 |
-| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                                                                    | G5, K1, K3, K6     | 26b6463 |
-| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                                                                     | K7                 | 562637d |
-| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                                                         | B2                 | 95632ca |
-| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                                                                  | B1, B6             | dad8717 |
-| ✅ DONE | 1.3b Board-item data model + event migration (`visualId`, `board_item*`), `origin` replaces the magic index 20 on the wire                                                                        | B6, G5, K5, K8     | 2ebf84f |
-| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                                                               | B3, G5             | 5d1474f |
-| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                                                         | B2, B4, K2         | dc6641e |
-| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                                                                      | B2, B3, G5, K1, K2 | 6d12f3f |
-| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                         | G5, K1             | 03c7814 |
-| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                           | C2, C3, G1         | 9ae2c1b |
-| ⬜ TODO | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                              | C1–C5, A6, G4      | —       |
-| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                                                                                                                       | E1–E3, E5          | 6673b6d |
-| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                                                                                                                                      | E1, I5             | —       |
-| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                                                                                                                          | K4, B2, C3         | —       |
-| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —       |
-| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —       |
-| 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf |
-| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —       |
+| Status  | Task                                                                                                                                                                                              | Reqs               | Commit          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------- |
+| 🔄 WIP  | Baseline measurement lab (paid, capped): TTFT/tok-s, Hindi token ratio, HTML tokens                                                                                                               | B2, B3, K2         | —               |
+| ✅ DONE | 1.0 ClassroomScreen decomposition: typed `StartLessonOptions`/`AskOptions`, `useLessonControls`, `StageFrame` + `ClassroomAside`. Hook stubs **not** written — see D1 below                       | J5, I5             | c1e341a         |
+| 🔄 WIP  | 1.0b Execution infra: remote + CI done (`b891eca`); traceability gate, Playwright, **axe contrast run + Devanagari tofu/clip fixture (from 1.0c)** pending                                        | J4, J5, K10        | b891eca         |
+| ✅ DONE | 1.0c Tokens single source + closed-set drift guard, Devanagari faces, a11y baseline, `RoomShell` single route, step-rail bone. Board persistence **not** claimed — owed to 1.3b + 1.8a (§3.2 ¶3). | I1, I4, C3         | a5fa8aa         |
+| ✅ DONE | 1.1 Harness: counting, budget guard, server timing, client marks, scripted provider, bench                                                                                                        | B2, B3, K2         | 8a674cd         |
+| ✅ DONE | 1.1c `LLM_PROVIDER=fake` serves a real lesson (canned answers, not `{}`)                                                                                                                          | K2                 | d3114c2         |
+| ✅ DONE | 1.2a Retry/re-ask policy, lint false positive, empty-key crash                                                                                                                                    | G5, K1, K3, K6     | 26b6463         |
+| ✅ DONE | 1.2b SSE heartbeat, idle watchdog, ended-without-done, parser double-emit fix                                                                                                                     | K7                 | 562637d         |
+| ✅ DONE | 1.2c Model swap (Haiku 5.5 / Fable 5.2), reasoning effort, concurrency, per-route limiter                                                                                                         | B2                 | 95632ca         |
+| ✅ DONE | 1.3 Deterministic instant board (`plan_started`, title card, drop the 10 s gate)                                                                                                                  | B1, B6             | dad8717         |
+| ✅ DONE | 1.3b Board-item data model + event migration (`visualId`, `board_item*`), `origin` replaces the magic index 20 on the wire                                                                        | B6, G5, K5, K8     | 2ebf84f         |
+| ✅ DONE | 1.4a `stream()` on the provider seam (9 impls), retried only before the first delta                                                                                                               | B3, G5             | 5d1474f         |
+| ✅ DONE | 1.4b Opener tier owns step 0, emitted as `plan_step` with its picture raced ahead of plan                                                                                                         | B2, B4, K2         | dc6641e         |
+| ✅ DONE | 1.4c NDJSON planner, interleaved picture start, reduced plan, step-0 hedge, timing redefined                                                                                                      | B2, B3, G5, K1, K2 | 6d12f3f         |
+| ✅ DONE | 1.4d `MODEL_FALLBACK`: `attempt` on the seam, one extra hop after the retries, no backoff                                                                                                         | G5, K1             | 03c7814         |
+| ✅ DONE | 1.5 Sanitizer: invisible classes, grapheme bounds, brackets kept as text (no tag strip)                                                                                                           | C2, C3, G1         | 9ae2c1b         |
+| ✅ DONE | 1.6 Language end to end: registries, Hindi prompts, i18n, mid-class switch, glossary                                                                                                              | C1–C5, A6, G4      | 9 commits below |
+| 🔄 WIP  | 1.7 Style catalog done (`6673b6d`); picker UI + planner Auto wiring pending                                                                                                                       | E1–E3, E5          | 6673b6d         |
+| ⬜ TODO | 1.7b 35 static SVG thumbnails + `/style-sheet` contact route                                                                                                                                      | E1, I5             | —               |
+| ⬜ TODO | 1.7c HTML-path picture-quality floor + prompt compaction                                                                                                                                          | K4, B2, C3         | —               |
+| ⬜ TODO | 1.10 Pacing, sequential TTS, word-anchored cues, tiered captions, audio unlock                                                                                                                    | D1–D6, B6          | —               |
+| ⬜ TODO | 1.12 Persistence + resume (file-backed lesson store)                                                                                                                                              | K8, B2             | —               |
+| 🔄 WIP  | 1.13 Repo hygiene: README + `.env.example` done (`04eabcf`); react-doctor 0 warn, scores                                                                                                          | K9, K10, J1, J4    | 04eabcf         |
+| ⬜ TODO | 1.19 Owner review 1a (2 en + 2 hi lessons, contact sheet, language switch)                                                                                                                        | L1, J4             | —               |
 
 ### Task 1.3b — the six deviations from §3.8, and what 1.9 inherits
 
@@ -158,6 +158,54 @@ file, now **50** files; `pool: "vmThreads"` breaks 11 SSE tests, `isolate: false
 The deadline was **not** nudged again — the file forbids it, and the assertion is duplicated by two
 fast deterministic tests (`useClassroom.repair.test.ts:81-85` for the request body,
 `StageFrame.test.tsx` for board-crash → `onRepair`). The test-pool fix belongs to **1.0b**.
+
+### Task 1.6 — the nine commits, in the order they had to land
+
+The owner-proxy's condition was that these land strictly in order, each independently green with
+react-doctor exit 0 before its push, and that work stops at the first commit whose tests go red.
+None did.
+
+| #    | Commit     | What                                                                                                  |
+| ---- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| 1    | `840bbb7`  | `language.ts` registry: `speechLang` split from `htmlLang`, `numerals` removed for want of a consumer |
+| 2    | `64bee29`  | The Hindi LANGUAGE prompt block, threaded to every tier                                               |
+| 3    | `b36fc55`  | The typed i18n catalog; the API's own copy localized                                                  |
+| 4c   | `38542ae`  | The web reads the catalog (~25 components and functions)                                              |
+| 4a   | `2edbfb6`  | Launcher picker, `aria_lang` cookie, pre-paint `<html lang>`                                          |
+| 4b-i | `29c5582`  | Characterisation net for `selectVoice` and the chunker — committed green BEFORE the rewrite           |
+| 4b   | `c8e8331`  | The voice rewrite: `lang` on both contracts, danda chunking, no-voice banner                          |
+| 4d   | `37aa57d`  | Spoken form: Hindi numbers, units, comparisons; V5's negative assertion                               |
+| 5a   | `43504ad`  | `POST /v1/lessons/:id/language`, `replanFrom.ts`, `lang` on `BoardItemSchema`                         |
+| 5b   | `85f362a`  | `LanguageSwitch`, the `langChip` rule, `changeLanguage`                                               |
+| 6    | (this one) | Glossary seed, provenance enum, this ledger, the 1.19 agenda                                          |
+
+**Deviations from the approved plan, each with the reason.** Where Part 2 and reality disagreed,
+the reason is written at the code rather than only here.
+
+| #      | Plan text                                                                                                             | What shipped, and why                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **L1** | §3.4 (c): the spoken-form transform is "word-count-preserving so Tier-A/B caption indexes stay aligned"               | **Not preserved, because it cannot be.** Reading 340 correctly is three words where the source had one, so any transform that spells numerals changes the count. The alignment problem is real; the answer is a source-word index built in **1.10** where the caption tiers have a consumer for it. Building it in 1.6 would ship an array nothing reads. `spokenForm.test.ts` pins the count CHANGE so 1.10 starts from the measurement rather than the plan's claim. |
+| **L2** | §3.4: the glossary is "≈ 120 terms transcribed by the implementer from the NCERT Class 6–10 Hindi science glossaries" | **136 terms, all `provenance: "model_knowledge"`. No NCERT term was verified: network egress to the NCERT site failed in this environment.** Marking them `ncert_textbook` anyway would have been the easiest lie in this task and the hardest to detect, because the words are plausible. AG6 is therefore not claimed. On the 1.19 agenda, with a request for a date for the teacher's curation.                                                                     |
+| **L3** | §3.4: `LanguageCore` carries `numerals: 'latn'                                                                        | 'deva'`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | **Removed in commit 1,** under Part 4's own C5 amendment ("a field earns its place or it goes"): both shipped languages would carry `latn` and nothing would read it. `dir` was kept because it HAS consumers — `<html dir>`, the sandbox document and the pre-paint script. |
+| **L4** | §3.4: UI strings live in `i18n/{en,hi}.ts`                                                                            | **Five domain files per language** (`launcher`, `classroom`, `shell`, `voice`, `api`) behind `i18n/index.ts`, plus a seven-file type split. Two files would have been 400+ lines each against a 200-line limit. The plan's actual decision was "split by domain".                                                                                                                                                                                                      |
+| **L5** | §2.3 / §3.9: English speech uses `LANGUAGES.en.htmlLang` (`"en"`)                                                     | **`en-IN`,** the owner-proxy's override: a bare `en` leaves Chrome to pick a default and Edge's recogniser wants a full locale. `<html lang>` stays `en`. On the 1.19 agenda for confirmation on a real microphone.                                                                                                                                                                                                                                                    |
+| **L6** | Commit 5 is one commit                                                                                                | **Split 5a (API) / 5b (web)** and 4 into 4c/4a/4b-i/4b, the same way the order permits: each sub-commit is independently green, and 4b-i exists because the owner-proxy required the characterisation tests to be committed green before the rewrite they protect.                                                                                                                                                                                                     |
+
+**Four strings the catalog deliberately does NOT hold**, each audited and excluded with the reason
+written into `i18n/types/`: three board runtime diagnostics and `VoiceError.message` are never
+rendered, and the 404 detail on the question and repair routes can never be Hindi — it is sent
+only when no stored lesson exists whose language could be read. All four want a request-scoped
+language source (the cookie, or `Accept-Language`); recorded for **1.13**.
+
+**Defects found by measuring rather than reasoning,** each now pinned by a test: a zero remainder
+was being spoken (`100` → "एक सौ शून्य"); `x²` read as "x का वर्ग का मान", duplicating the
+postposition; `3 < 5` read as "तीन से छोटा पाँच", stating the comparison backwards, because `से`
+attaches to the second operand; and two of the characterisation assertions in 4b-i were wrong about
+the code rather than the reverse, which is exactly why that net was written first.
+
+**Still open after 1.6:** the glossary has no code consumer yet — plan task **1.15** is the L1
+check that reads it as a warning. The data, the lookup and the provenance assertion ship here
+because 1.6's row owns the seed; the gate does not.
 
 ### Later phases (expanded when the phase starts)
 

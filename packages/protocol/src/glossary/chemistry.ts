@@ -1,0 +1,31 @@
+import type { TermPair } from "./types";
+
+/** Class 6–10 chemistry: matter, atoms, reactions and the periodic table. */
+export const CHEMISTRY_TERMS: readonly TermPair[] = [
+  ["atom", "परमाणु"],
+  ["molecule", "अणु"],
+  ["element", "तत्व"],
+  ["compound", "यौगिक"],
+  ["mixture", "मिश्रण"],
+  ["solution", "विलयन"],
+  ["solvent", "विलायक"],
+  ["solute", "विलेय"],
+  ["acid", "अम्ल"],
+  ["base", "क्षार"],
+  ["salt", "लवण"],
+  ["chemical reaction", "रासायनिक अभिक्रिया"],
+  ["oxidation", "ऑक्सीकरण"],
+  ["reduction", "अपचयन"],
+  ["periodic table", "आवर्त सारणी"],
+  ["electron", "इलेक्ट्रॉन"],
+  ["proton", "प्रोटॉन"],
+  ["neutron", "न्यूट्रॉन"],
+  ["valency", "संयोजकता"],
+  ["metal", "धातु"],
+  ["non-metal", "अधातु"],
+  ["catalyst", "उत्प्रेरक"],
+  ["combustion", "दहन"],
+  ["evaporation", "वाष्पीकरण"],
+  ["condensation", "संघनन"],
+  ["sublimation", "ऊर्ध्वपातन"],
+];
