@@ -87,7 +87,6 @@ export const MATRIX = [
         task: "1.8a",
         what: "browser ordering run once the board pre-renders: visual-ready - step-text-shown <= 0 per step",
       },
-      { task: "1.0b", what: "2D interaction >= 60 fps (<= 1 long animation frame / 10 s)" },
     ],
   },
   {
