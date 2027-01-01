@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VISUAL_IDS, boardItem } from "@/test/board.testkit";
 import { Blackboard } from "./Blackboard";
 import { createBridge, type Bridge, type BridgeOptions } from "./bridge";
-import { TOO_LARGE_MESSAGE } from "./prepareVisual";
+import { TOO_LARGE_MESSAGE, rejectionFor } from "./prepareVisual";
 
 vi.mock("./bridge", () => ({
   createBridge: vi.fn((): Bridge => ({ send: vi.fn(), dispose: vi.fn() })),
@@ -163,7 +163,15 @@ describe("Blackboard lifecycle", () => {
     expect(second).toHaveBeenCalledWith("The picture broke");
   });
 
-  it("rejects an oversized visual without mounting an iframe and reports it once", () => {
+  /**
+   * The guard stays; the callback is gone.
+   *
+   * `onRuntimeError` is for faults the sandbox reports over the bridge — events. An oversized
+   * document is a synchronous property of the prop, and `BlackboardStage` now reads it with
+   * `rejectionFor` before mounting this component, so the board has nobody to tell. What it must
+   * still do is refuse to build a srcdoc for it, which is what this asserts.
+   */
+  it("refuses to mount an oversized visual, and tells no one", () => {
     const onRuntimeError = vi.fn();
     const huge: BoardItem = boardItem({
       visualId: VISUAL_IDS[3],
@@ -177,7 +185,24 @@ describe("Blackboard lifecycle", () => {
     expect(getByTestId("blackboard")).toHaveAttribute("data-state", "rejected");
     expect(mockedCreateBridge).not.toHaveBeenCalled();
     rerender(<Blackboard visual={huge} onRuntimeError={onRuntimeError} paused />);
-    expect(onRuntimeError).toHaveBeenCalledTimes(1);
-    expect(onRuntimeError).toHaveBeenCalledWith(TOO_LARGE_MESSAGE);
+    expect(onRuntimeError).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The boundary is the reason the rejection above is unreachable in practice: the same constant
+   * caps `HtmlVisualSchema.html`, and `lib/sse/stream.ts` validates every frame against
+   * `LessonEventSchema`, so an over-long document never becomes a `BoardItem`. If that ever stops
+   * being true the guard becomes live again, which is why it is kept rather than deleted.
+   */
+  it("accepts a visual at exactly the cap, which is what makes the wire the first gate", () => {
+    const atCap: BoardItem = boardItem({
+      visualId: VISUAL_IDS[3],
+      stepIndex: 3,
+      html: `<svg>${"x".repeat(MAX_VISUAL_HTML_CHARS - 11)}</svg>`,
+    });
+    expect(rejectionFor(atCap)).toBeNull();
+    expect(rejectionFor({ ...atCap, body: { ...atCap.body, html: `${atCap.body.html}x` } })).toBe(
+      TOO_LARGE_MESSAGE,
+    );
   });
 });

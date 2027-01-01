@@ -1,3 +1,4 @@
+import { MAX_VISUAL_HTML_CHARS } from "@aipilot/protocol";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlackboardStage } from "./BlackboardStage";
@@ -100,5 +101,28 @@ describe("BlackboardStage", () => {
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
     rerender(<BlackboardStage slot={READY} caption={null} paused={true} />);
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
+  });
+
+  /**
+   * The stage decides a too-big picture is a failed picture, before the board mounts.
+   *
+   * It used to learn this from the board, through an effect that fired after the empty frame had
+   * already rendered — so the student saw a blank board for a frame and a repair was requested for
+   * a document no repair could shrink. Deciding here means the card below is what they see, and it
+   * is the state the stage already had for a picture that failed.
+   */
+  it("shows the failed card for a picture too big to draw, and never mounts the board", () => {
+    const onError = vi.fn();
+    const huge: VisualSlot = {
+      state: "ready",
+      item: boardItem({ html: "x".repeat(MAX_VISUAL_HTML_CHARS + 1) }),
+    };
+    render(<BlackboardStage slot={huge} caption={null} paused={false} onRuntimeError={onError} />);
+
+    expect(screen.getByText(/couldn't draw this one/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("blackboard")).not.toBeInTheDocument();
+    // No repair is asked for: the model cannot make the same answer smaller on request, and
+    // `repairPrompt` quotes the previous HTML, so an over-long document would overflow that too.
+    expect(onError).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from "react";
 import { Skeleton } from "boneyard-js/react";
-import { Blackboard } from "@/visual-runtime";
+import { Blackboard, rejectionFor } from "@/visual-runtime";
 import { LESSON_SCOPE, mark } from "@/lib/perf/marks";
 import { OpeningCard } from "./OpeningCard";
 import type { BlackboardStageProps } from "./types";
@@ -47,9 +47,16 @@ export function BlackboardStage({
   onVisualReady,
   className,
 }: BlackboardStageProps) {
+  /*
+   * A picture too big to draw is a FAILED picture, decided here rather than reported back out of
+   * the board after it has mounted. The check is pure (`rejectionFor` needs no DOM and no origin),
+   * so the stage can make it before rendering and show the card below instead of an empty frame.
+   * The board keeps the same guard internally for any caller that bypasses this one.
+   */
+  const rejected = slot?.state === "ready" && rejectionFor(slot.item) !== null;
   const isLoading = slot === null || slot.state === "pending";
-  const isFailed = slot?.state === "failed";
-  const isReady = slot?.state === "ready";
+  const isFailed = slot?.state === "failed" || rejected;
+  const isReady = slot?.state === "ready" && !rejected;
 
   /* Marked where the opening card actually paints, not on an SSE event: `plan_started`
      changes no pixel on this board, because the card is built from the topic the URL

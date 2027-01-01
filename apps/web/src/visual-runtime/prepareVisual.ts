@@ -30,12 +30,35 @@ export function visualKey(visual: BoardItem): string {
   return `${visual.visualId}:${hashString(visual.body.html)}`;
 }
 
+/**
+ * Why this picture cannot be drawn at all, or `null`.
+ *
+ * Pure, and separated from `prepareVisual` because the caller that has to ACT on a rejection is the
+ * stage, not the board: a rejected picture is a picture the student never sees, which is the
+ * stage's own "Aria couldn't draw this one" state. Reporting it upward from inside the board meant
+ * deriving data in a child and pushing it to a parent through an effect — which renders the empty
+ * board for one frame first, and which react-doctor flags as `no-pass-data-to-parent`.
+ *
+ * It needs neither the DOM nor the page origin (only `buildSandboxDocument` does), so unlike
+ * `prepareVisual` it runs anywhere, including the server render.
+ *
+ * **Unreachable through the event stream today, deliberately kept.** `HtmlVisualSchema.html` caps
+ * at the same `MAX_VISUAL_HTML_CHARS` and `lib/sse/stream.ts` validates every frame against
+ * `LessonEventSchema`, so an over-long document is refused at the wire before it can become a
+ * `BoardItem`. This is the second lock on the same door: a `BoardItem` built by any future path
+ * that does not go through the stream still cannot reach `buildSandboxDocument`.
+ */
+export function rejectionFor(visual: BoardItem): string | null {
+  return visual.body.html.length > MAX_VISUAL_HTML_CHARS ? TOO_LARGE_MESSAGE : null;
+}
+
 /** Turns a visual into the iframe `srcdoc` (or a rejection) once, on the client only. */
 export function prepareVisual(visual: BoardItem, origin: string): PreparedVisual {
   const key = visualKey(visual);
   const { html, kind } = visual.body;
-  if (html.length > MAX_VISUAL_HTML_CHARS) {
-    return { status: "rejected", key, message: TOO_LARGE_MESSAGE };
+  const rejection = rejectionFor(visual);
+  if (rejection !== null) {
+    return { status: "rejected", key, message: rejection };
   }
   const srcDoc = buildSandboxDocument({
     html,

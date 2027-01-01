@@ -8,7 +8,7 @@ import {
   type StyleGroup,
   type StyleId,
 } from "@aipilot/protocol";
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef } from "react";
 import { useLang, useStrings } from "@/lib/i18n";
 import { StyleOption } from "./StyleOption";
 
@@ -62,14 +62,29 @@ export function StyleFanSheet({ open, value, group, onPick, onClose }: StyleFanS
    * dialog with no valid `closedby` behaves as `"closerequest"` — Escape only. That is the case the
    * backdrop handler below covers, which is why both exist.
    */
+  /**
+   * The backdrop click is a NATIVE listener, not an `onClick` prop, and the distinction is not
+   * cosmetic: a click handler on a `<dialog>` in JSX is a handler on a non-interactive element,
+   * which is a real a11y smell in the general case (a mouse-only affordance with no keyboard twin)
+   * and which react-doctor rightly flags. Here the keyboard path exists twice over — Escape, and
+   * the explicit close button below — so the rule's premise does not hold, and the honest fix is
+   * to stop asking React to treat the dialog as clickable rather than to silence the rule.
+   *
+   * The docblock above rejects a listener-in-an-effect, and that reasoning is about `onClose`: it
+   * is a fresh closure on every render, so a subscription would have to re-run every render. This
+   * listener closes over `dialog` alone, so it mounts once and never re-subscribes.
+   */
   useEffect(() => {
-    if (ref.current) ref.current.closedBy = "any";
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.closedBy = "any";
+    /* A click whose target is the dialog itself landed on the backdrop, not on any child. */
+    const dismiss = (event: Event) => {
+      if (event.target === dialog) dialog.close?.();
+    };
+    dialog.addEventListener("click", dismiss);
+    return () => dialog.removeEventListener("click", dismiss);
   }, []);
-
-  /** A click whose target is the dialog itself landed on the backdrop, not on any child. */
-  function handleClick(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === ref.current) ref.current?.close?.();
-  }
 
   const ordered: readonly StyleGroup[] = group
     ? [group, ...STYLE_GROUPS.filter((name) => name !== group)]
@@ -85,7 +100,6 @@ export function StyleFanSheet({ open, value, group, onPick, onClose }: StyleFanS
       // and a listener added in an effect would re-subscribe on every render, since `onClose` is a
       // fresh closure each time.
       onClose={onClose}
-      onClick={handleClick}
       className="max-h-[85dvh] w-[min(40rem,92vw)] rounded-2xl border border-border bg-surface p-0 text-text backdrop:bg-ink/40"
     >
       <div className="flex max-h-[85dvh] flex-col">

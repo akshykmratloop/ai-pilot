@@ -83,10 +83,20 @@ export function Blackboard({
     bridgeRef.current?.send({ type: paused ? "pause" : "resume" });
   }, [paused]);
 
-  useEffect(() => {
-    if (prepared?.status === "rejected") onErrorRef.current?.(prepared.message);
-  }, [prepared]);
-
+  /*
+   * A rejected picture is NOT reported to the parent from here.
+   *
+   * It used to be, through an effect, and that was the wrong shape twice over: `prepared` is a pure
+   * derivation of the `visual` prop, so pushing it to the parent after render renders the empty
+   * board for a frame first (react-doctor's `no-pass-data-to-parent`), and it conflated two
+   * different things on one channel — `onRuntimeError` exists for faults the SANDBOX reports over
+   * the bridge, which are events, while a rejection is a synchronous property of the input.
+   *
+   * `BlackboardStage` now asks `rejectionFor(item)` before it mounts this component at all, so a
+   * rejected picture shows the stage's own "couldn't draw this" card and the board never mounts.
+   * The rejection below therefore only guards a caller that bypassed the stage, and renders the
+   * empty frame rather than calling anyone.
+   */
   /* Ref callback with cleanup: the bridge attaches in the same task the iframe is inserted,
      so its `load` event can never be missed, and is disposed when the iframe unmounts. */
   const attachFrame = useCallback((iframe: HTMLIFrameElement | null) => {
