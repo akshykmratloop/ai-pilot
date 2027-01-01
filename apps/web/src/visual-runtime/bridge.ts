@@ -1,4 +1,4 @@
-import { parseChildMessage, type ParentMessage } from "./messages";
+import { parseChildMessage, type AuditReport, type ParentMessage } from "./messages";
 
 export const READY_TIMEOUT_MS = 8_000;
 export const READY_TIMEOUT_MESSAGE = "The picture took too long to draw";
@@ -8,6 +8,15 @@ export interface BridgeOptions {
   onReady?: () => void;
   /** Called at most once per bridge. The text is untrusted: render it as plain text only. */
   onError?: (message: string) => void;
+  /**
+   * What the frame measured about the picture. May fire more than once (first paint, loop end).
+   *
+   * Measurements, not verdicts: the caller evaluates them with `auditVisual`, which needs the
+   * level, language and planned labels that only the parent knows. The strings inside are
+   * model-written and already capped and cleaned by the schema, but they are still untrusted
+   * text: log them, never render them as markup.
+   */
+  onAudit?: (report: AuditReport) => void;
   readyTimeoutMs?: number;
 }
 
@@ -43,18 +52,35 @@ export function createBridge(iframe: HTMLIFrameElement, options: BridgeOptions):
     options.onError?.(message);
   };
 
+  /**
+   * Every message type is named here, and that is deliberate.
+   *
+   * This used to be "error, or else ready": anything that was not an error fell through to the
+   * ready branch. Adding `audit` to the protocol without adding it here would therefore have
+   * marked the picture ready on its first audit report AND swallowed the report — a channel that
+   * silently corrupts the state it was added beside. A `switch` over the union means the next
+   * message type cannot be added without the compiler asking what to do with it.
+   */
   const handleMessage = (data: unknown): void => {
     if (disposed) return;
     const message = parseChildMessage(data);
     if (message === null) return;
-    if (message.type === "error") {
-      fail(message.message);
-      return;
+    switch (message.type) {
+      case "error":
+        fail(message.message);
+        return;
+      case "audit":
+        // Reported, never fatal: a small label is a bad picture, not a broken one, and the
+        // student is better served by a flawed picture than by a fallback card. 1.11 acts on it.
+        options.onAudit?.(message.report);
+        return;
+      case "ready":
+        if (ready) return;
+        ready = true;
+        clearTimer();
+        options.onReady?.();
+        return;
     }
-    if (ready) return;
-    ready = true;
-    clearTimer();
-    options.onReady?.();
   };
 
   const connect = (): void => {

@@ -1,5 +1,6 @@
 import { LANGUAGES, langAttributes, type LangCode, type VisualKind } from "@aipilot/protocol";
 import { BOARD_FONT_STACK, BOARD_TOKENS } from "@/design/tokens";
+import { RUNTIME_AUDIT_SCRIPT } from "./runtimeAudit";
 import { RUNTIME_SCRIPT } from "./runtimeScript";
 import { sanitizeFragment } from "./sanitizeFragment";
 
@@ -17,6 +18,14 @@ export interface SandboxDocumentOptions {
    * font fallback and how a screen reader pronounces them.
    */
   lang?: LangCode;
+  /**
+   * The smallest readable text, in CSS px, for the audit's in-frame clamp.
+   *
+   * Passed in rather than derived here, because it depends on the student's level as well as
+   * the language, and the frame knows neither. 0 leaves the clamp inert, which is what a caller
+   * that does not care about the audit gets.
+   */
+  fontFloorPx?: number;
 }
 
 export class InvalidThreeUrlError extends Error {
@@ -90,7 +99,7 @@ export function buildCsp(kind: VisualKind, threeUrl: string): string {
  * the (optional) three.js script, the runtime script, and finally the sanitized fragment.
  */
 export function buildSandboxDocument(options: SandboxDocumentOptions): string {
-  const { html, kind, threeUrl, lang = "en" } = options;
+  const { html, kind, threeUrl, lang = "en", fontFloorPx = 0 } = options;
   const isThree = kind === "three";
   if (isThree) assertThreeUrl(threeUrl);
 
@@ -106,6 +115,10 @@ export function buildSandboxDocument(options: SandboxDocumentOptions): string {
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     `<style>${BASE_STYLE}</style>` +
     threeTag +
+    /* The floor first, then the measuring half, then the runtime that calls it. A number,
+       never a string, so nothing the parent passes can reach the script as code. */
+    `<script>window.__bbFloorPx=${Number(fontFloorPx) || 0};</script>` +
+    `<script>${RUNTIME_AUDIT_SCRIPT}</script>` +
     `<script>${RUNTIME_SCRIPT}</script>` +
     `</head><body>${fragment}</body></html>`
   );

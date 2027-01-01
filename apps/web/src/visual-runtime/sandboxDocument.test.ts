@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RUNTIME_AUDIT_SCRIPT } from "./runtimeAudit";
 import { RUNTIME_SCRIPT } from "./runtimeScript";
 import {
   BASE_STYLE,
@@ -17,6 +18,21 @@ function parse(html: string): Document {
 function cspOf(doc: Document): string {
   const meta = doc.head.firstChild as HTMLMetaElement | null;
   return meta?.getAttribute("content") ?? "";
+}
+
+/**
+ * Which of the three inline scripts this is.
+ *
+ * By identity against the exports, not by sniffing for a substring: the runtime CALLS
+ * `__bbAudit` and the audit DEFINES it, so any substring test that looks for the name matches
+ * both and silently mislabels the last script.
+ */
+function scriptKind(el: Element): string {
+  if (el.hasAttribute("src")) return "three";
+  const body = el.textContent ?? "";
+  if (body === RUNTIME_SCRIPT) return "runtime";
+  if (body === RUNTIME_AUDIT_SCRIPT) return "audit";
+  return body.includes("__bbFloorPx=") ? "floor" : "unknown";
 }
 
 describe("buildSandboxDocument", () => {
@@ -67,15 +83,41 @@ describe("buildSandboxDocument", () => {
     expect(external[0]?.getAttribute("src")).toBe(THREE_URL);
   });
 
-  it("orders head children: csp, charset, viewport, style, [three], runtime", () => {
+  /**
+   * The order is load-bearing twice over: the CSP must govern everything after it, and the
+   * runtime must come LAST of the three inline scripts, because it is what calls the measuring
+   * half and reads the floor — both of which have to exist by then.
+   */
+  it("orders head children: csp, charset, viewport, style, [three], floor, audit, runtime", () => {
     const doc = parse(buildSandboxDocument({ html: FRAGMENT, kind: "three", threeUrl: THREE_URL }));
     const children = Array.from(doc.head.children);
-    const describe = (el: Element) =>
-      el.tagName === "SCRIPT" ? (el.hasAttribute("src") ? "three" : "runtime") : el.tagName;
-    expect(children.map(describe)).toEqual(["META", "META", "META", "STYLE", "three", "runtime"]);
+    const label = (el: Element) => (el.tagName === "SCRIPT" ? scriptKind(el) : el.tagName);
+    expect(children.map(label)).toEqual([
+      "META",
+      "META",
+      "META",
+      "STYLE",
+      "three",
+      "floor",
+      "audit",
+      "runtime",
+    ]);
     expect(children[1]?.getAttribute("charset")).toBe("utf-8");
     expect(children[2]?.getAttribute("name")).toBe("viewport");
-    expect(children[5]?.textContent).toBe(RUNTIME_SCRIPT);
+    expect(children[7]?.textContent).toBe(RUNTIME_SCRIPT);
+  });
+
+  /** The floor reaches the frame as a number, so nothing a caller passes can arrive as code. */
+  it("injects the font floor as a bare number, and zero when none is given", () => {
+    const withFloor = buildSandboxDocument({
+      html: FRAGMENT,
+      kind: "svg",
+      threeUrl: THREE_URL,
+      fontFloorPx: 16,
+    });
+    expect(withFloor).toContain("window.__bbFloorPx=16;");
+    const without = buildSandboxDocument({ html: FRAGMENT, kind: "svg", threeUrl: THREE_URL });
+    expect(without).toContain("window.__bbFloorPx=0;");
   });
 
   it("defines every palette variable and the non-scrolling frame in the base style", () => {

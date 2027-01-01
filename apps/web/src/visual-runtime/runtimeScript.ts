@@ -6,10 +6,14 @@
  *  - posts `{type:"ready"}` after the first animation frame following `load`;
  *  - pauses/resumes CSS animations, SMIL and requestAnimationFrame on request, keeping
  *    frame timestamps and `performance.now()` continuous so clocks never jump.
+ *  - runs the picture audit once the drawing has settled, reporting `{type:"audit"}`.
  * Natives are captured up front so the fragment redefining globals cannot break it.
  */
+import { AUDIT_DELAY_MS } from "./runtimeAudit";
+
 export const RUNTIME_SCRIPT = String.raw`(function () {
   "use strict";
+  var AUDIT_DELAY_MS = ${AUDIT_DELAY_MS};
   var win = window, doc = document, perf = win.performance;
   var nativeRaf = win.requestAnimationFrame.bind(win);
   var nativeCaf = win.cancelAnimationFrame.bind(win);
@@ -104,9 +108,17 @@ export const RUNTIME_SCRIPT = String.raw`(function () {
     readySent = true;
     post({ type: "ready" });
   }
+  /* The audit runs once the picture has settled, and never blocks ready: a measured fault is a
+     picture worth improving, not a picture worth withholding. The floor is injected by the
+     parent (window.__bbFloorPx) because it depends on the level and language, which the frame
+     does not know. */
+  function runAudit() {
+    if (typeof win.__bbAudit === "function") win.__bbAudit(win.__bbFloorPx || 0, post);
+  }
   function onLoad() {
     nativeRaf(announceReady);
     nativeTimeout(announceReady, 1000);
+    nativeTimeout(runAudit, AUDIT_DELAY_MS);
   }
   if (doc.readyState === "complete") onLoad(); else win.addEventListener("load", onLoad);
 })();`;
