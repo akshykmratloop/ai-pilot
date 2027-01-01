@@ -40,7 +40,24 @@ export function buildStructuredParams<T>(
   request: StructuredRequest<T>,
   forceTool = true,
 ): Anthropic.MessageCreateParamsNonStreaming {
-  const inputSchema: Record<string, unknown> = { ...z.toJSONSchema(request.schema) };
+  // `io: "input"` is not a workaround, it is the correct side of the schema.
+  //
+  // This JSON Schema tells the MODEL what to produce, and what the model produces is the INPUT to
+  // our parse: raw text that `boundedText` (protocol `sanitize.ts:95`) then runs through
+  // `.transform(cleanText)`. The output side is the cleaned value, which the model never writes.
+  //
+  // Converting the output side also cannot work at all: zod 4.6.7 throws "Transforms cannot be
+  // represented in JSON Schema", and since every teacher schema is built from `boundedText`, the
+  // default conversion failed EVERY structured call at ~4 ms with `model: null` — before any
+  // network request. The fake provider never converts a schema, so the whole core suite stayed
+  // green while no real lesson could be generated.
+  //
+  // `{ unrepresentable: "any" }` silences the same throw, and must not be used here: it emits a
+  // bounded string as `{}`, telling the model nothing about the field. `mapper.test.ts` pins both
+  // halves — that conversion succeeds, and that the bounds survive it.
+  const inputSchema: Record<string, unknown> = {
+    ...z.toJSONSchema(request.schema, { io: "input" }),
+  };
   delete inputSchema["$schema"];
   const prompt = forceTool
     ? request.prompt

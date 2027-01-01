@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { OpenerOutputSchema } from "../../../services/teacher/opener";
+import { ModerationVerdictSchema, TutorAnswerSchema } from "../../../services/teacher/schemas";
 import { loadAnthropicConfig } from "./config";
 import {
   buildStructuredParams,
@@ -149,5 +151,60 @@ describe("loadAnthropicConfig", () => {
 
   it("still rejects a present but malformed key", () => {
     expect(() => loadAnthropicConfig({ ANTHROPIC_API_KEY: "too-short" })).toThrow();
+  });
+});
+
+/**
+ * The schemas this service really sends, converted the way the provider really converts them.
+ *
+ * This exists because the forced-tool case above uses `z.object({ title: z.string().max(5) })`,
+ * which has no transform and therefore could never catch what killed every real lesson:
+ * `boundedText` (protocol `sanitize.ts:95`) applies `.transform(cleanText)`, and zod 4.6.7's
+ * `toJSONSchema` throws "Transforms cannot be represented in JSON Schema" on its default
+ * (output-side) conversion. Every production schema is built from `boundedText`, so every
+ * structured call died — at 4 ms, with `model: null`, before a single network request.
+ *
+ * Nothing caught it because `.claude/rules/testing.md` puts core tests on the fake provider, and
+ * the fake provider never converts a schema to JSON Schema. A hand-written schema in a mapper test
+ * is not a substitute for the real ones; this suite asserts the real ones.
+ */
+describe("every structured schema the teacher sends", () => {
+  const SCHEMAS = [
+    ["moderation_verdict", ModerationVerdictSchema],
+    ["lesson_opener", OpenerOutputSchema],
+    ["teacher_answer", TutorAnswerSchema],
+  ] as const;
+
+  function inputSchemaFor(name: string, schema: z.ZodType): Record<string, unknown> {
+    const params = buildStructuredParams("m", {
+      tier: "opener",
+      system: "sys",
+      prompt: "go",
+      maxTokens: 10,
+      schema,
+      schemaName: name,
+      schemaDescription: "d",
+    });
+    return (params.tools?.[0] as { input_schema: Record<string, unknown> }).input_schema;
+  }
+
+  it.each(SCHEMAS)("converts %s to a JSON schema without throwing", (name, schema) => {
+    expect(() => inputSchemaFor(name, schema)).not.toThrow();
+    expect(inputSchemaFor(name, schema)["type"]).toBe("object");
+  });
+
+  /**
+   * Guards the OTHER way of making the throw go away. `{ unrepresentable: "any" }` also stops the
+   * error, but it emits a bounded string as `{}` — the model is then told nothing about the field
+   * it must fill, which is a silent quality regression rather than a crash. So the fix is pinned by
+   * asserting the constraints SURVIVE, not merely that conversion succeeds.
+   */
+  it("keeps the type and the length bound on a sanitized text field", () => {
+    const properties = inputSchemaFor("lesson_opener", OpenerOutputSchema)["properties"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(properties["narration"]?.["type"]).toBe("string");
+    expect(properties["narration"]?.["maxLength"]).toBeGreaterThan(0);
   });
 });
