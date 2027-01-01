@@ -13,6 +13,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["movement", "cycles", "forces", "flows", "anything that changes over time"],
+    direction:
+      "Flat vector shapes that move: ease-out entrances staged one beat apart, travel along visible paths; nothing moves without a reason the narration names.",
   },
   {
     id: "anim_3d",
@@ -29,6 +31,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "camera",
     phase1: "html_three",
     bestFor: ["orbits", "molecules", "solids", "rotation", "space"],
+    direction:
+      "Primitive solids only, spheres and boxes and cylinders, under one key and one fill light; slow continuous rotation; matte surfaces, no rigs, no textures.",
   },
   {
     id: "whiteboard",
@@ -41,6 +45,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["explaining step by step", "building up an idea", "classroom feel"],
+    direction:
+      "Marker-weight strokes appearing as if drawn live, in narration order, on a pure white ground; two marker colours; circled emphasis instead of fills.",
   },
   {
     id: "motion_graphics",
@@ -53,6 +59,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["summaries", "key numbers", "transitions between ideas"],
+    direction:
+      "Bold flat shapes on a strong grid with large type as a design element; snappy staggered transitions; one high-contrast focal element per beat.",
   },
   {
     id: "kinetic_typography",
@@ -69,6 +77,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "host",
     phase1: "scene",
     bestFor: ["definitions", "a single key sentence", "vocabulary", "quotes"],
+    direction:
+      "The words are the picture: large type scaling and settling word by word, no illustration at all; one weight or colour shift carries the emphasis.",
   },
   {
     id: "stop_motion",
@@ -85,6 +95,8 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["growth", "assembly", "slow change", "frame-by-frame ideas"],
+    direction:
+      "Stepped motion on held frames, never smooth tweens, with slight jitter between holds; paper-cut shapes with visible edges; a stop-motion look, not real film.",
   },
   {
     id: "parallax_25d",
@@ -97,5 +109,7 @@ export const ANIMATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["depth", "landscapes", "layers of the earth", "atmosphere"],
+    direction:
+      "Three depth layers, far and mid and near, drifting at different speeds with atmospheric fade on the farthest; flat art, depth from movement alone.",
   },
 ];

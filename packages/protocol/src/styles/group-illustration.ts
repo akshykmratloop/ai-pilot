@@ -13,6 +13,8 @@ export const ILLUSTRATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["biology parts", "anatomy", "field notes", "how something is built", "first drafts"],
+    direction:
+      "Pencil-weight strokes with visible overdraw and open corners; no fills, hatching for shade; handwritten labels on leader lines; one ink colour plus an accent.",
   },
   {
     id: "doodle",
@@ -25,6 +27,8 @@ export const ILLUSTRATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["playful topics", "young children", "simple ideas", "memory aids"],
+    direction:
+      "Loose single-weight outlines with a deliberate wobble; no fills; rounded friendly shapes; hand-lettered labels; two or three bright colours on bare board.",
   },
   {
     id: "flat_vector",
@@ -37,6 +41,8 @@ export const ILLUSTRATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["clear diagrams", "processes", "objects", "most science topics"],
+    direction:
+      "Clean geometric shapes, flat fills, no gradients or outlines; generous whitespace; four or five palette colours; labels set beside the shapes, never on them.",
   },
   {
     id: "comic_strip",
@@ -53,6 +59,8 @@ export const ILLUSTRATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["stories", "history", "cause and effect", "a sequence of events"],
+    direction:
+      "A ruled panel grid with thick gutters; flat fills inside bold panel borders; a caption box at each panel's top-left; action shown by arrows, never by faces.",
   },
   {
     id: "isometric",
@@ -65,5 +73,7 @@ export const ILLUSTRATION_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["buildings", "machines", "layered systems", "rooms and spaces"],
+    direction:
+      "True thirty-degree axonometric with no perspective convergence; one light and one shadow tone per face; labels floating above the object on thin leaders.",
   },
 ];

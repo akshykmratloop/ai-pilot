@@ -13,6 +13,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["processes", "decisions", "algorithms", "life cycles", "what happens next"],
+    direction:
+      "Rectangular process nodes and diamond decisions on an orthogonal grid; right-angled connectors with arrowheads; one flow direction; every branch labelled.",
   },
   {
     id: "mind_map",
@@ -25,6 +27,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["one topic and its parts", "revision", "brainstorming", "overviews"],
+    direction:
+      "One central idea with branches radiating outward, thick at the centre and thinning out; curved organic connectors; branch colour carries the grouping.",
   },
   {
     id: "system_architecture",
@@ -37,6 +41,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["body systems", "machines", "networks", "how parts connect"],
+    direction:
+      "Boxed components inside bordered zones, joined by labelled arrows that show data direction; layers stacked top to bottom; plain technical lettering.",
   },
   {
     id: "sequence",
@@ -49,6 +55,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["who does what and when", "messages", "reactions", "ordered exchanges"],
+    direction:
+      "Vertical lifelines with horizontal labelled messages between them in time order, top to bottom; activation bars on the lifelines; no decoration at all.",
   },
   {
     id: "hierarchy_tree",
@@ -61,6 +69,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["classification", "family trees", "government", "taxonomy", "parts of a whole"],
+    direction:
+      "A strict top-down tree: one root, evenly spaced siblings, elbow connectors, equal node sizes; depth shown by row position and never by size.",
   },
   {
     id: "venn",
@@ -73,6 +83,8 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["comparing", "what is shared", "sets", "similarities and differences"],
+    direction:
+      "Two or three overlapping circles with translucent fills so each overlap reads as a third tone; set labels outside, shared items inside the intersection.",
   },
   {
     id: "journey_map",
@@ -85,5 +97,7 @@ export const DIAGRAM_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["a path from start to end", "stages", "expeditions", "digestion", "migration"],
+    direction:
+      "A left-to-right path of stages with a marker at each, progress drawn as a line above the path and stage labels below; spacing even throughout.",
   },
 ];

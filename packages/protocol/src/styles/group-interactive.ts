@@ -17,6 +17,8 @@ export const INTERACTIVE_STYLES: readonly StyleRecord[] = [
     zoom: "host",
     phase1: "scene",
     bestFor: ["physics you can try", "changing a value and watching", "experiments"],
+    direction:
+      "A plain stage holding the moving body, a visible ruler or axis for scale, and labelled sliders beneath; the controls are part of the picture, not chrome.",
   },
   {
     id: "step_interactive",
@@ -29,6 +31,8 @@ export const INTERACTIVE_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["solving a problem", "working through a method", "learning at your own pace"],
+    direction:
+      "One stage revealed in numbered steps with earlier steps dimmed but still visible; the active step carries the only accent colour; a clear step indicator.",
   },
   {
     id: "interactive_3d_model",
@@ -45,6 +49,8 @@ export const INTERACTIVE_STYLES: readonly StyleRecord[] = [
     zoom: "camera",
     phase1: "html_three",
     bestFor: ["turn it and look", "shapes", "crystals", "organs", "the solar system"],
+    direction:
+      "An assembly of primitive solids in neutral studio light on a simple ground plane, with leader labels to named parts; matte, untextured, nothing imported.",
   },
   {
     id: "ar_vr",
@@ -61,5 +67,7 @@ export const INTERACTIVE_STYLES: readonly StyleRecord[] = [
     zoom: "camera",
     phase1: "html_three",
     bestFor: ["being inside a place", "scale", "standing in the scene"],
+    direction:
+      "A wide viewpoint from inside the scene rather than looking at it: horizon visible, objects at human scale; a VR viewer look, with no camera passthrough.",
   },
 ];

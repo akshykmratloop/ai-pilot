@@ -13,6 +13,8 @@ export const DATA_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["facts worth remembering", "summaries", "counts", "a whole topic on one board"],
+    direction:
+      "Numbers as the heroes: large figures with small captions, icon-and-statistic pairs, strong section rules; dense but ordered, reading clearly downward.",
   },
   {
     id: "data_viz",
@@ -25,6 +27,8 @@ export const DATA_STYLES: readonly StyleRecord[] = [
     zoom: "axis",
     phase1: "scene",
     bestFor: ["measurements", "comparisons", "trends", "rainfall", "population", "results"],
+    direction:
+      "An honest chart: labelled axes, a zero baseline, direct data labels rather than a legend; one accent colour reserved for the series that matters.",
   },
   {
     id: "timeline",
@@ -37,6 +41,8 @@ export const DATA_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["history", "dates", "eras", "the order things happened", "evolution"],
+    direction:
+      "A single spine with evenly scaled date ticks and events alternating above and below it; short labels; the spine is the only strong line in the picture.",
   },
   {
     id: "dashboard",
@@ -49,6 +55,8 @@ export const DATA_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["several numbers at once", "monitoring", "a status overview"],
+    direction:
+      "A grid of bordered tiles, each holding one number and one small chart, with consistent padding; the most important tile largest and at the top left.",
   },
   {
     id: "before_after",
@@ -61,5 +69,7 @@ export const DATA_STYLES: readonly StyleRecord[] = [
     zoom: "viewbox",
     phase1: "scene",
     bestFor: ["change", "effects", "erosion", "reactions", "two states side by side"],
+    direction:
+      "Two panes of identical size and framing split by one strong divider, both labelled, same scale and viewpoint; only the subject itself differs.",
   },
 ];
