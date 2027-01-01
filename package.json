@@ -12,6 +12,8 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test && pnpm test:bench",
+    "test:report": "pnpm -r exec vitest run --reporter=default --reporter=json --outputFile=.vitest-report.json",
+    "traceability": "node scripts/traceability.mjs",
     "bench": "node scripts/bench/run.mjs",
     "test:bench": "node scripts/bench/run.mjs --self-check",
     "build": "pnpm -r build",

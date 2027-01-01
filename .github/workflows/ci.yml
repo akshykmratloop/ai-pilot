@@ -46,8 +46,15 @@ jobs:
       - name: Build
         run: pnpm -r build
 
+      # A JSON reporter beside the default one, so the traceability gate below can see which
+      # test FILES passed. Running the suite twice to get the same answer would double CI time.
       - name: Test
-        run: pnpm -r test
+        run: pnpm test:report
+
+      # V1–V13 (plan §6, requirement J4): every row either names test files that exist and pass,
+      # or says which task owes it. Catches a requirement quietly losing its last test.
+      - name: Traceability
+        run: pnpm traceability
 
       # `scripts/` is not a workspace package, so `pnpm -r test` never reaches the
       # bench's own fixtures. They start no server and make no request.

@@ -21,3 +21,6 @@ apps/web/public/vendor/
 # Harness-created per-directory settings (the root .claude/ stays tracked)
 apps/**/.claude/
 packages/**/.claude/
+
+# Per-package vitest JSON reports, written by `pnpm test:report` for the traceability gate
+.vitest-report.json
