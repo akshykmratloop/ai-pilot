@@ -1,9 +1,12 @@
+import { LANG_CODES, type LangCode } from "@aipilot/protocol";
 import { loadConfig, visualMaxTokens } from "./config";
 import { createLogger } from "./logger";
+import type { TextRequest } from "./providers/llm/base";
 import { createLlmProvider } from "./providers/llm/registry";
 import { buildServer } from "./server";
 import { LessonStore } from "./services/lessonStore";
 import { createFileLessonStore } from "./services/lessonStoreFile";
+import { LANGUAGE_GUIDE } from "./services/teacher/prompts/shared";
 import { createLogMetricsSink, guardMetricsSink } from "./telemetry/modelMetrics";
 
 const SWEEP_INTERVAL_MS = 30_000;
@@ -15,6 +18,28 @@ const SWEEP_INTERVAL_MS = 30_000;
  * giving up is one picture missing from a resumed class, against a deploy that never finishes.
  */
 const SHUTDOWN_DRAIN_MS = 2_000;
+
+/**
+ * Which language a model call asked for, read from the prompt — for the fake provider only.
+ *
+ * It lives at the composition root because this is the one place allowed to know both halves: the
+ * prompt wording the teacher writes, and the provider that has to answer it. Putting the same
+ * knowledge inside `providers/llm/fake/` would have been this repo's first
+ * `providers/** -> services/**` import; widening `TextRequest` with a `lang` would put a
+ * fake-only field into a production interface. This is ten lines in the place that already
+ * composes everything.
+ *
+ * The marker is `LANGUAGE_GUIDE[lang]`, which `prompts/language.test.ts` pins into every
+ * language-aware builder, so it is a guarantee rather than a guess. Matching the guide rather than
+ * testing for Devanagari is deliberate and load-bearing: the language block travels in the SAME
+ * string as the topic (`plannerStream.ts` sends `plannerPrompt(topic, level, lang, style)`), so a
+ * script test would answer Hindi to an English lesson about "प्रकाश संश्लेषण".
+ *
+ * No marker means English, which is what every prompt built without a language block gets.
+ */
+function languageOf(request: TextRequest): LangCode {
+  return LANG_CODES.find((code) => request.prompt.includes(LANGUAGE_GUIDE[code])) ?? "en";
+}
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -32,6 +57,7 @@ async function main(): Promise<void> {
       : guardMetricsSink(createLogMetricsSink(logger), logger);
   const llm = createLlmProvider(config.LLM_PROVIDER, process.env, {
     log: logger,
+    languageOf,
     ...(metrics ? { metrics } : {}),
   });
   if (!llm.isAvailable()) {

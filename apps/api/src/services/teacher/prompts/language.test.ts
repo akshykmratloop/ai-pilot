@@ -3,7 +3,12 @@ import { LANG_CODES } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import { moderationPrompt } from "./moderation";
 import { openerPrompt } from "./opener";
-import { plannerPrompt } from "./planner";
+import {
+  plannerLengthRetryPrompt,
+  plannerPrompt,
+  plannerReducedPrompt,
+  replanPrompt,
+} from "./planner";
 import { LANGUAGE_GUIDE } from "./shared";
 import { tutorPrompt } from "./tutor";
 import { runtimeErrorPrompt, visualPrompt } from "./visual";
@@ -38,6 +43,24 @@ const BUILDERS: ReadonlyArray<readonly [string, (lang: LangCode) => string]> = [
     (lang) => runtimeErrorPrompt("Photosynthesis", "primary", lang, step, "x"),
   ],
   ["tutorPrompt", (lang) => tutorPrompt(plan, "primary", lang, 0, "Why green?", [], false)],
+  /*
+   * The three planner variants, added because the fake provider now resolves a lesson's language by
+   * finding this very guide in the prompt. `replanPrompt` is the one the mid-class switch sends, so
+   * an unguarded builder there would make the fake answer English to a Hindi switch — and the
+   * browser test for it would fail with no hint as to why.
+   */
+  [
+    "plannerReducedPrompt",
+    (lang) => plannerReducedPrompt("Photosynthesis", "primary", lang, "A leaf", "Leaves", "auto"),
+  ],
+  [
+    "replanPrompt",
+    (lang) => replanPrompt("Photosynthesis", "primary", lang, ["Sunlight"], 1, 2, "auto"),
+  ],
+  [
+    "plannerLengthRetryPrompt",
+    (lang) => plannerLengthRetryPrompt("Photosynthesis", "primary", lang, ["narration"]),
+  ],
 ];
 
 describe("the language block reaches every tier", () => {
