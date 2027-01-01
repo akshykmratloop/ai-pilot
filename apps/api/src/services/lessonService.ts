@@ -67,7 +67,7 @@ async function* teachPlan(
       if (item.error !== null) deps.log.warn({ err: item.error }, PLANNER_FAILED_MESSAGE);
       deps.onPlannerLines?.(planner.result());
       plan = await finishPlan(deps, request, lessonId, step0, steps, planner, signal);
-      deps.store.save(plan, request.level, request.lang);
+      deps.store.save(plan, request.level, request.lang, request.style);
       yield { type: "plan", plan };
     }
   }
@@ -137,6 +137,7 @@ export async function* createLessonEvents(
       topic: request.topic,
       level: request.level,
       lang: request.lang,
+      style: request.style,
     };
 
     const { verdict, opener, planner } = startLesson(

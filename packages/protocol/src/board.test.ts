@@ -15,6 +15,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   stepIndex: 0,
   origin: "plan",
   lang: "en",
+  style: "flat_vector",
   body: { format: "html", kind: "svg", html: "<svg></svg>" },
   ...over,
 });

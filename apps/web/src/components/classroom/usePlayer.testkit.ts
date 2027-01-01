@@ -18,6 +18,8 @@ export const LESSON: LessonPlan = {
     caption: `Caption ${index + 1}`,
     visualBrief: "A picture",
     visualKind: "svg" as const,
+    style: "flat_vector" as const,
+    labels: [],
   })),
 };
 

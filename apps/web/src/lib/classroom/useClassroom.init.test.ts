@@ -17,6 +17,8 @@ const mockPlan = {
       caption: "Step 1 caption",
       visualBrief: "Step 1 visual",
       visualKind: "svg" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
     {
       index: 1,
@@ -25,6 +27,8 @@ const mockPlan = {
       caption: "Step 2 caption",
       visualBrief: "Step 2 visual",
       visualKind: "canvas" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
   ],
 };

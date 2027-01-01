@@ -59,5 +59,13 @@ export async function generateVisual(
     problems = lintVisual(html);
   }
   if (problems.length > 0) throw new VisualRejectedError(problems);
-  return { ...identity, lang, body: { format: "html", kind: step.visualKind, html } };
+  // `step.style` is the single source: the lesson-level choice was already resolved into it at
+  // ingest, and a restyle overrides it on the way in. Re-resolving here would discard a restyle
+  // whenever the lesson carried an explicit style.
+  return {
+    ...identity,
+    lang,
+    style: step.style,
+    body: { format: "html", kind: step.visualKind, html },
+  };
 }

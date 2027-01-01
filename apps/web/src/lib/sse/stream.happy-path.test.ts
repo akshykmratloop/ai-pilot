@@ -27,6 +27,8 @@ describe("streamLessonEvents - happy path", () => {
               caption: "Sun provides energy",
               visualBrief: "Show the sun",
               visualKind: "svg",
+              style: "flat_vector",
+              labels: [],
             },
             {
               index: 1,
@@ -35,6 +37,8 @@ describe("streamLessonEvents - happy path", () => {
               caption: "Water is essential",
               visualBrief: "Show water",
               visualKind: "canvas",
+              style: "flat_vector",
+              labels: [],
             },
           ],
         },
@@ -77,6 +81,8 @@ describe("streamLessonEvents - happy path", () => {
           caption: "Test",
           visualBrief: "Test",
           visualKind: "svg" as const,
+          style: "flat_vector" as const,
+          labels: [],
         },
         {
           index: 1,
@@ -85,6 +91,8 @@ describe("streamLessonEvents - happy path", () => {
           caption: "Test",
           visualBrief: "Test",
           visualKind: "canvas" as const,
+          style: "flat_vector" as const,
+          labels: [],
         },
       ],
     };

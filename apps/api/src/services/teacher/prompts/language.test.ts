@@ -15,6 +15,8 @@ const step: LessonStep = {
   caption: "Light becomes food",
   visualBrief: "A leaf with arrows",
   visualKind: "svg",
+  style: "flat_vector",
+  labels: [],
 };
 
 const plan = {

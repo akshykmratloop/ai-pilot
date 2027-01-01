@@ -10,6 +10,8 @@ export const eventStep = (index: number): LessonStep => ({
   caption: "Light becomes food",
   visualBrief: "A leaf with arrows",
   visualKind: "svg",
+  style: "flat_vector",
+  labels: [],
 });
 
 export const planStartedEvent: LessonEvent = {
@@ -18,6 +20,7 @@ export const planStartedEvent: LessonEvent = {
   topic: "Photosynthesis",
   level: "primary",
   lang: "en",
+  style: "auto",
 };
 
 export const planEvent: LessonEvent = {
@@ -46,6 +49,7 @@ export const visualEvent = (stepIndex: number, origin: VisualOrigin = "plan"): L
     visualId: fixtureId(stepIndex),
     stepIndex,
     origin,
+    style: "flat_vector",
     lang: "en",
     body: { format: "html", kind: "svg", html: "<svg viewBox='0 0 2 2'></svg>" },
   },

@@ -6,8 +6,11 @@ import {
   type LessonPlan,
   type LessonStep,
   type RepairVisualRequest,
+  type StyleId,
+  DEFAULT_STYLE,
 } from "@aipilot/protocol";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { resolveStyle } from "./teacher/styles/registry";
 import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
 import type { ExchangeTurn } from "./teacher/prompts/tutor";
@@ -31,6 +34,7 @@ function stepToRedraw(
   stepIndex: number,
   origin: RepairVisualRequest["origin"],
   copy: ApiStrings,
+  style: StyleId,
 ): LessonStep | undefined {
   if (origin === "talk") {
     const lastExchange = history[history.length - 1];
@@ -42,6 +46,11 @@ function stepToRedraw(
       caption: copy.answerCaption,
       visualBrief: copy.answerBrief,
       visualKind: "svg",
+      // Same reconstruction gap as the caption and brief above: the original answer picture's
+      // style was never stored, so a redraw falls back to the lesson choice. Task 1.12
+      // persists board items and removes the guess.
+      style,
+      labels: [],
     };
   }
   return stepIndex < plan.steps.length ? plan.steps[stepIndex] : undefined;
@@ -74,7 +83,14 @@ export async function* repairVisualEvents(
     const stored = deps.store.get(lessonId);
     const { plan, level, history } = stored;
     lang = stored.lang;
-    const step = stepToRedraw(plan, history, stepIndex, request.origin, strings(lang).api);
+    const step = stepToRedraw(
+      plan,
+      history,
+      stepIndex,
+      request.origin,
+      strings(lang).api,
+      resolveStyle(stored.style, DEFAULT_STYLE),
+    );
     if (!step) {
       yield* withLegacy(failed(strings(lang).api.repairFailed), deps.eventsLegacy);
       yield { type: "done" };

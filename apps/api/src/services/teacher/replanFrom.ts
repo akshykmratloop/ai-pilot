@@ -141,7 +141,7 @@ export async function* replanFromEvents(
     const visuals = streamVisuals(
       deps,
       plan.topic,
-      { topic: plan.topic, level, lang: request.lang },
+      { topic: plan.topic, level, lang: request.lang, style: stored.style },
       written,
       work.signal,
     );

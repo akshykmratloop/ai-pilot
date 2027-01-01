@@ -28,6 +28,8 @@ const OPENER = {
   caption: "The whole thing",
   visualBrief: "Draw the whole thing",
   visualKind: "svg",
+  style: "flat_vector",
+  labels: [],
 };
 
 /**

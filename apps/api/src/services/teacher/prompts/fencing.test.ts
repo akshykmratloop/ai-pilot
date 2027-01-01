@@ -46,6 +46,8 @@ const step = (payload: string): LessonStep => ({
   caption: payload,
   visualBrief: payload,
   visualKind: "svg",
+  style: "flat_vector",
+  labels: [],
 });
 
 /**

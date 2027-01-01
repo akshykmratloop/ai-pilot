@@ -19,6 +19,8 @@ const step = (index: number, title: string) => ({
   caption: `Caption ${index}`,
   visualBrief: `Brief ${index}`,
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 });
 
 const LESSON_ID = "11111111-2222-4333-8444-555555555555";

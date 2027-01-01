@@ -15,6 +15,8 @@ export const step = (n: number) => ({
   caption: `Caption ${n}`,
   visualBrief: `Draw thing ${n}`,
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 });
 
 export const PLAN_HEADER = {
@@ -41,6 +43,8 @@ export const OPENER_OUTPUT = {
   caption: "Caption 0",
   visualBrief: "Draw thing 0",
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 };
 
 type Overrides = Partial<Record<string, (request: Parameters<StructuredResponder>[0]) => unknown>>;

@@ -29,6 +29,8 @@ const hindiStep = (index: number) => ({
   caption: `शीर्षक ${index}`,
   visualBrief: `चित्र ${index} बनाओ`,
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 });
 
 /**

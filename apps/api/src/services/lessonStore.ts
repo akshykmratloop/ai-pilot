@@ -1,4 +1,4 @@
-import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
+import type { LangCode, Level, LessonPlan, StyleChoice } from "@aipilot/protocol";
 import type { ExchangeTurn } from "./teacher/prompts/tutor";
 
 export class LessonNotFoundError extends Error {
@@ -18,6 +18,16 @@ export interface StoredLesson {
    * `questionService` and `repairService` both read this record to decide.
    */
   lang: LangCode;
+  /**
+   * The lesson-level style CHOICE, which may be "auto".
+   *
+   * Stored because it outlives the create call. Without it an explicit choice is lost the
+   * moment the plan is saved, and every later picture — an answer visual, a talk repair, a
+   * re-plan after a language switch — would quietly fall back to the default while the student
+   * believed they had chosen something. What each picture was actually DRAWN in lives on the
+   * board item, not here.
+   */
+  style: StyleChoice;
   history: ExchangeTurn[];
   expiresAt: number;
 }
@@ -34,7 +44,7 @@ export class LessonStore {
     private readonly now: () => number = Date.now,
   ) {}
 
-  save(plan: LessonPlan, level: Level, lang: LangCode): void {
+  save(plan: LessonPlan, level: Level, lang: LangCode, style: StyleChoice): void {
     this.sweep();
     if (this.lessons.size >= this.maxLessons) {
       const oldest = this.lessons.keys().next().value;
@@ -44,6 +54,7 @@ export class LessonStore {
       plan,
       level,
       lang,
+      style,
       history: [],
       expiresAt: this.now() + this.ttlMs,
     });

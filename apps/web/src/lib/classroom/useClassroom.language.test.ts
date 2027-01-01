@@ -29,6 +29,7 @@ const LESSON_EVENTS: LessonEvent[] = [
     topic: plan.topic,
     level: "primary",
     lang: "en",
+    style: "auto",
   },
   { type: "plan", plan },
   { type: "board_item", item: boardItem({ stepIndex: 0 }) },

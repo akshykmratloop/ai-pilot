@@ -17,6 +17,8 @@ const line = (index: number, title: string) =>
     caption: title,
     visualBrief: `Draw ${title}`,
     visualKind: "svg",
+    style: "flat_vector",
+    labels: [],
   });
 
 const HEADER = JSON.stringify({ title: "A class", summary: "A summary." });
@@ -138,6 +140,8 @@ describe("streamPlanSteps length retry", () => {
     caption: "Caption",
     visualBrief: "Draw it",
     visualKind: "svg",
+    style: "flat_vector",
+    labels: [],
   });
 
   it("asks once more for a step that was only too long, and uses the answer", async () => {

@@ -9,6 +9,7 @@ import {
   StepVisualSchema,
 } from "./lesson";
 import { boundedText } from "./sanitize";
+import { StyleChoiceSchema } from "./styles";
 
 export const ERROR_CODES = [
   "invalid_request",
@@ -35,6 +36,12 @@ export const LessonEventSchema = z.discriminatedUnion("type", [
     level: LevelSchema,
     /** Announced at t=0 so the client can set the board's language before any content arrives. */
     lang: LangCodeSchema,
+    /**
+     * The lesson-level choice, announced with the lesson so the classroom style control has a
+     * value before any picture exists. It is a CHOICE, so it can be "auto" — what each step was
+     * actually drawn in lives on the board item.
+     */
+    style: StyleChoiceSchema,
   }),
   /**
    * One step, as soon as it exists. The opener owns step 0 and the planner the rest, so a

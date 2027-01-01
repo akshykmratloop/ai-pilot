@@ -10,6 +10,7 @@ const itemAt = (stepIndex: number, origin: BoardItem["origin"]): BoardItem => ({
   stepIndex,
   origin,
   lang: "en",
+  style: "flat_vector",
   body: { format: "html", kind: "svg", html: "<svg></svg>" },
 });
 
@@ -71,7 +72,12 @@ describe("withLegacy", () => {
 });
 
 describe("EVENTS_LEGACY end to end", () => {
-  const request = { topic: "Photosynthesis", level: "primary" as const, lang: "en" as const };
+  const request = {
+    topic: "Photosynthesis",
+    level: "primary" as const,
+    lang: "en" as const,
+    style: "auto" as const,
+  };
 
   it("serves only board_item events by default", async () => {
     const events = await collect(createLessonEvents(makeDeps(), request, noAbort()));

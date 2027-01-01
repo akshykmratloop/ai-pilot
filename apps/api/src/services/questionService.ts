@@ -7,8 +7,10 @@ import {
   type Level,
   type LessonEvent,
   type LessonStep,
+  DEFAULT_STYLE,
 } from "@aipilot/protocol";
 import { errorCodeFor, errorEvent } from "./errorMapping";
+import { resolveStyle } from "./teacher/styles/registry";
 import { withLegacy } from "./legacyEvents";
 import type { LessonDeps } from "./lessonService";
 import { moderateText } from "./teacher/moderation";
@@ -88,6 +90,10 @@ export async function* answerQuestionEvents(
         caption: answer.caption,
         visualBrief: newVisual.brief,
         visualKind: newVisual.kind,
+        // An answer has no planned step to inherit from, so the lesson-level choice decides;
+        // "auto" here means the student never picked one, and the default is the honest answer.
+        style: resolveStyle(stored.style, DEFAULT_STYLE),
+        labels: [],
       };
       yield* withLegacy(
         await answerVisualEvent(deps, plan.topic, level, lang, step, work.signal),

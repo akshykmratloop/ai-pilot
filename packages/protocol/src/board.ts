@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LangCodeSchema } from "./language";
 import { MAX_STEP_INDEX, MAX_VISUAL_HTML_CHARS, VisualKindSchema } from "./lesson";
+import { StyleIdSchema } from "./styles";
 
 /**
  * Where a picture came from. This is what finally replaces addressing a picture by its step
@@ -49,6 +50,15 @@ export const BoardItemSchema = z.object({
    * pictures, so per-item is the only place this answer can live; per-lesson would relabel them.
    */
   lang: LangCodeSchema,
+  /**
+   * The style the picture was actually DRAWN in — required, because a picture is drawn in
+   * exactly one style and the board item is assembled in exactly one place.
+   *
+   * This, not the step, is what the classroom's style control reads. After a restyle the
+   * step still carries the planner's original pick, so showing `step.style` would make the
+   * control state a style that is not on screen.
+   */
+  style: StyleIdSchema,
   body: z.discriminatedUnion("format", [HtmlVisualSchema]),
 });
 export type BoardItem = z.infer<typeof BoardItemSchema>;

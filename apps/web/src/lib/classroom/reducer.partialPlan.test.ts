@@ -11,6 +11,8 @@ const STEPS: LessonStep[] = [0, 1].map((index) => ({
   caption: `Caption ${index + 1}`,
   visualBrief: `Draw ${index + 1}`,
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 }));
 
 const [FIRST, SECOND] = STEPS as [LessonStep, LessonStep];

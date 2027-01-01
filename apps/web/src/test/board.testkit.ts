@@ -1,4 +1,4 @@
-import type { LangCode, BoardItem, VisualKind, VisualOrigin } from "@aipilot/protocol";
+import type { LangCode, BoardItem, StyleId, VisualKind, VisualOrigin } from "@aipilot/protocol";
 
 /**
  * Real uuids, not readable labels like "v1".
@@ -21,6 +21,7 @@ export interface BoardItemOptions {
   kind?: VisualKind;
   html?: string;
   lang?: LangCode;
+  style?: StyleId;
 }
 
 /** One picture on the board, with the flat shape spelled out so tests never build `body` by hand. */
@@ -33,6 +34,8 @@ export function boardItem(options: BoardItemOptions = {}): BoardItem {
     html = "<svg></svg>",
     // The language the picture was DRAWN in, which after a mid-class switch is not the lesson's.
     lang = "en",
+    // The style it was DRAWN in, which after a restyle is not the step's planned style.
+    style = "flat_vector" as const,
   } = options;
-  return { visualId, stepIndex, origin, lang, body: { format: "html", kind, html } };
+  return { visualId, stepIndex, origin, lang, style, body: { format: "html", kind, html } };
 }

@@ -11,6 +11,8 @@ const step = (index: number, title: string): LessonStep => ({
   caption: title,
   visualBrief: `Draw ${title}`,
   visualKind: "svg",
+  style: "flat_vector",
+  labels: [],
 });
 
 const HEADER = { title: "A class", summary: "A summary." };

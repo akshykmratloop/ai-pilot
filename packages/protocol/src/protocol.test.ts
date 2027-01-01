@@ -16,6 +16,8 @@ const step = (index: number) => ({
   caption: "Light becomes food",
   visualBrief: "A leaf with arrows for sunlight, water and CO2",
   visualKind: "svg" as const,
+  style: "flat_vector" as const,
+  labels: [],
 });
 
 // The sanitizer's own suite is sanitize.test.ts. These two stay here because they are
@@ -33,7 +35,14 @@ describe("cleanText", () => {
 describe("CreateLessonRequestSchema", () => {
   it("accepts a topic and defaults the level and language", () => {
     const parsed = CreateLessonRequestSchema.parse({ topic: "  Photosynthesis " });
-    expect(parsed).toEqual({ topic: "Photosynthesis", level: "primary", lang: "en" });
+    expect(parsed).toEqual({
+      topic: "Photosynthesis",
+      level: "primary",
+      lang: "en",
+      // Defaulted like the other two: a student who never opened the picker gets "auto",
+      // which is the AI choosing a style per step (E2), not a style nobody asked for.
+      style: "auto",
+    });
   });
 
   it("takes a language it teaches and refuses one it does not", () => {
@@ -176,6 +185,7 @@ describe("LessonEventSchema + encodeSse", () => {
       topic: " \u202EPhotosynthesis\u200B ",
       level: "primary",
       lang: "en",
+      style: "auto",
     };
     expect(LessonEventSchema.safeParse({ ...base, lessonId: "not-a-uuid" }).success).toBe(false);
     const parsed = LessonEventSchema.parse({

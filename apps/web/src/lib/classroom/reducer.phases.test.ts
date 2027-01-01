@@ -14,6 +14,8 @@ const plan = {
       caption: "Sun provides energy",
       visualBrief: "Show the sun",
       visualKind: "svg" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
   ],
 };

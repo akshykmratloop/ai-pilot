@@ -15,6 +15,8 @@ const mockPlan = {
       caption: "Sun provides energy",
       visualBrief: "Show the sun",
       visualKind: "svg" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
     {
       index: 1,
@@ -23,6 +25,8 @@ const mockPlan = {
       caption: "Water is important",
       visualBrief: "Show water",
       visualKind: "canvas" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
   ],
 };

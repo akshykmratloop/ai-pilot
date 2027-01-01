@@ -18,6 +18,8 @@ const plan = {
       caption: "Step 1 caption",
       visualBrief: "Step 1 visual",
       visualKind: "svg" as const,
+      style: "flat_vector" as const,
+      labels: [],
     },
   ],
 };

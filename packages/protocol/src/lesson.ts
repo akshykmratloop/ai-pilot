@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LangCodeSchema } from "./language";
 import { boundedText } from "./sanitize";
+import { DEFAULT_STYLE, StyleChoiceSchema, StyleIdSchema } from "./styles";
 
 export const LEVELS = ["early", "primary", "middle", "senior"] as const;
 export const LevelSchema = z.enum(LEVELS);
@@ -35,6 +36,8 @@ export const CreateLessonRequestSchema = z.object({
    * always carries it.
    */
   lang: LangCodeSchema.default("en"),
+  /** "auto" hands the look to the planner, per topic and per step (E2, E3). Same `.default` reason. */
+  style: StyleChoiceSchema.default("auto"),
 });
 export type CreateLessonRequest = z.infer<typeof CreateLessonRequestSchema>;
 
@@ -83,6 +86,36 @@ export const LessonStepSchema = z.object({
   caption: boundedText(1, 200),
   visualBrief: boundedText(1, 800),
   visualKind: VisualKindSchema,
+  /**
+   * `.catch()` rather than a bare enum, because the cost of strictness here is a whole
+   * teaching beat.
+   *
+   * This schema is a plain `z.object`, so an unknown key is stripped in silence — a `style` in
+   * the prompt without a field here would be a no-op with no log. And a REQUIRED enum is worse
+   * than it looks: an out-of-catalog value raises `invalid_value`, `plannerLines.ts`'s
+   * `lengthFields` returns null for any non-length issue, and `parseLine` then skips the line.
+   * The whole step would be dropped because a model wrote "flat-vector" for "flat_vector".
+   *
+   * The documented consequence, confirmed against zod 4.6.7 and its own wiki: `.catch()` is
+   * emitted as a REQUIRED property carrying a `default` by `z.toJSONSchema`, in both io modes
+   * — "catch is a recovery mechanism, not a presence statement". So in a structured tool
+   * schema the model is still asked for this field. That is why `styleBlock()` sends the
+   * catalog hints to the OPENER as well as the planner: step 0 is the first picture a student
+   * sees, and it would otherwise be picking from a bare 35-value enum with no guidance.
+   */
+  style: StyleIdSchema.catch(DEFAULT_STYLE),
+  /**
+   * What the picture must label, decided with the step rather than invented by the drawing
+   * model. The visual prompt's rule is "label only these" (R7 compares the rendered strings
+   * against this list).
+   *
+   * `.catch([])` fires on ANY issue in the array, so one 29-grapheme entry or a ninth item
+   * would collapse the whole list — and a prompt told to label only what is listed would then
+   * draw nothing labelled at all. `plannerLines` therefore trims, drops empties and truncates
+   * to 8 BEFORE parsing, so the catch is the last resort it reads as, and the prompt states the
+   * empty case explicitly.
+   */
+  labels: z.array(boundedText(1, 28)).max(8).catch([]),
 });
 export type LessonStep = z.infer<typeof LessonStepSchema>;
 

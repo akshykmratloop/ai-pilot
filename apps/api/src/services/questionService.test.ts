@@ -6,7 +6,11 @@ import { answerQuestionEvents } from "./questionService";
 
 async function startLesson(deps: ReturnType<typeof makeDeps>): Promise<string> {
   const events = await collect(
-    createLessonEvents(deps, { topic: "Photosynthesis", level: "primary", lang: "en" }, noAbort()),
+    createLessonEvents(
+      deps,
+      { topic: "Photosynthesis", level: "primary", lang: "en", style: "auto" },
+      noAbort(),
+    ),
   );
   const plan = events.find((event) => event.type === "plan");
   if (plan?.type !== "plan") throw new Error("no plan");
