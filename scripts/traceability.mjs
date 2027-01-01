@@ -14,14 +14,24 @@
  * Usage:
  *   pnpm test:report        # runs every suite and writes one JSON report per package
  *   pnpm traceability       # this gate
+ *   pnpm test:traceability  # this gate's own fixtures; no suite, no browser
  *
  * Exit 0 when every row is accounted for, 1 otherwise. `--json` prints the result as JSON instead.
+ *
+ * **Browser rows.** Vitest reports cannot see Playwright, so a row naming `apps/web/e2e/*.spec.ts`
+ * would be called broken by a gate that only read them. `traceability/playwright.mjs` reads the
+ * browser report when one exists. When it does not — every local run and every CI `verify` job,
+ * which is a prerequisite of `e2e` — those paths are quiet rather than blamed, and `existsSync`
+ * still catches a renamed or deleted spec. The trade is that `verify` alone credits a browser row
+ * on its file existing; CI closes that by running this gate a second time inside the `e2e` job,
+ * where both reports are present. The summary line says which of the two ran.
  */
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MATRIX } from "./traceability/matrix.mjs";
+import { playwrightPassingFiles, quietPrefixes } from "./traceability/playwright.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -58,13 +68,14 @@ function passingFiles() {
 }
 
 /** @returns {{id: string, state: "covered"|"owed"|"broken", problems: string[]}} */
-function checkRow(row, passing, missing) {
+function checkRow(row, passing, quiet) {
   const problems = [];
   for (const file of row.satisfiedBy) {
-    // A file in a package whose report is absent is not evidence of anything either way, and
-    // saying "no passing test in it" would blame the file for a missing report. The absent
-    // report is already a top-level failure, so this stays quiet about it.
-    const unreported = missing.some((pkg) => file.startsWith(`${pkg}/`));
+    // A file under a prefix whose report is absent is not evidence of anything either way, and
+    // saying "no passing test in it" would blame the file for a missing report. For a vitest
+    // package the absent report is already a top-level failure, so this stays quiet about it; for
+    // `apps/web/e2e` it is the normal state of this job (see the header), so it stays quiet too.
+    const unreported = quiet.some((prefix) => file.startsWith(`${prefix}/`));
     if (!existsSync(join(ROOT, file))) {
       problems.push(`${file} — named by the matrix but not in the repo`);
     } else if (!unreported && !passing.has(file)) {
@@ -96,7 +107,7 @@ function checkMatrixShape() {
   return problems;
 }
 
-function report(rows, shapeProblems, missingReports) {
+function report(rows, shapeProblems, missingReports, browserPresent) {
   const lines = [];
   lines.push("V1–V13 traceability\n");
   for (const row of MATRIX) {
@@ -129,13 +140,16 @@ function report(rows, shapeProblems, missingReports) {
   const covered = rows.filter((r) => r.state === "covered").length;
   const owed = rows.filter((r) => r.state === "owed").length;
   lines.push(`\n${covered} covered, ${owed} owed, ${broken.length} broken, of ${MATRIX.length}.`);
+  lines.push(`browser report: ${browserPresent ? "present" : "absent"}.`);
   return lines.join("\n");
 }
 
 function main() {
   const { files, missing } = passingFiles();
+  const browser = playwrightPassingFiles(ROOT);
+  for (const file of browser.files) files.add(file);
   const shapeProblems = checkMatrixShape();
-  const rows = MATRIX.map((row) => checkRow(row, files, missing));
+  const rows = MATRIX.map((row) => checkRow(row, files, quietPrefixes(missing, browser.present)));
   // A missing report is a failure, not an excuse: without it a `satisfiedBy` file that exists but
   // never ran would pass as covered, which is the one thing this gate is here to notice.
   const ok =
@@ -145,10 +159,17 @@ function main() {
   // lists this directory's permitted globals by name on purpose, and widening that list to
   // print a table is the wrong trade.
   const out = process.argv.includes("--json")
-    ? JSON.stringify({ ok, rows, shapeProblems, missingReports: missing }, null, 2)
-    : report(rows, shapeProblems, missing);
+    ? JSON.stringify(
+        { ok, rows, shapeProblems, missingReports: missing, browserReport: browser.present },
+        null,
+        2,
+      )
+    : report(rows, shapeProblems, missing, browser.present);
   process.stdout.write(`${out}\n`);
   process.exitCode = ok ? 0 : 1;
 }
 
-main();
+// `--self-check` short-circuits every other flag, as `scripts/bench/options.mjs` does: it reads
+// committed fixtures, touches no report and answers only for this gate's own code.
+if (process.argv.includes("--self-check")) await import("./traceability/selfcheck.mjs");
+else main();

@@ -1,0 +1,43 @@
+{
+  "config": { "rootDir": "apps/web/e2e" },
+  "suites": [
+    {
+      "title": "fixture-pass.spec.ts",
+      "file": "fixture-pass.spec.ts",
+      "specs": [
+        {
+          "title": "a case that really ran",
+          "ok": true,
+          "file": "fixture-pass.spec.ts",
+          "tests": [{ "status": "expected", "results": [{ "status": "passed" }] }]
+        }
+      ],
+      "suites": [
+        {
+          "title": "a describe block",
+          "file": "fixture-nested.spec.ts",
+          "specs": [
+            {
+              "title": "a case inside a describe block",
+              "ok": true,
+              "file": "fixture-nested.spec.ts",
+              "tests": [{ "status": "expected", "results": [{ "status": "passed" }] }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "fixture-skip.spec.ts",
+      "file": "fixture-skip.spec.ts",
+      "specs": [
+        {
+          "title": "a case nobody runs: ok is still true, which is the trap",
+          "ok": true,
+          "file": "fixture-skip.spec.ts",
+          "tests": [{ "status": "skipped", "results": [{ "status": "skipped" }] }]
+        }
+      ]
+    }
+  ]
+}
