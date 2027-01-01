@@ -1,3 +1,4 @@
+import { strings } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import {
   ApiError,
@@ -6,6 +7,9 @@ import {
   errorCodeFor,
   userMessageFor,
 } from "./errors";
+
+/** The copy is an argument now; these assertions read the English dictionary. */
+const COPY = strings("en").classroom;
 
 describe("errorCodeFor", () => {
   it.each([
@@ -32,23 +36,23 @@ describe("errorCodeFor", () => {
 
 describe("userMessageFor", () => {
   it("never leaks raw server detail", () => {
-    const message = userMessageFor(new ApiError(500, { detail: "stack trace at line 12" }));
+    const message = userMessageFor(new ApiError(500, { detail: "stack trace at line 12" }), COPY);
     expect(message).not.toContain("stack trace");
   });
 
   it("mentions the retry delay on 429", () => {
-    expect(userMessageFor(new ApiError(429, { status: 429 }, 12))).toContain("12 seconds");
-    expect(userMessageFor(new ApiError(429, { status: 429 }))).toContain("a moment");
+    expect(userMessageFor(new ApiError(429, { status: 429 }, 12), COPY)).toContain("12 seconds");
+    expect(userMessageFor(new ApiError(429, { status: 429 }), COPY)).toContain("a moment");
   });
 
   it("covers network, 400, 404 and 503", () => {
-    expect(userMessageFor(new NetworkError("x"))).toMatch(/internet/i);
-    expect(userMessageFor(new ApiError(400, {}))).toMatch(/valid/i);
-    expect(userMessageFor(new ApiError(404, {}))).toMatch(/lesson/i);
-    expect(userMessageFor(new ApiError(503, {}))).toMatch(/unavailable/i);
+    expect(userMessageFor(new NetworkError("x"), COPY)).toMatch(/internet/i);
+    expect(userMessageFor(new ApiError(400, {}), COPY)).toMatch(/valid/i);
+    expect(userMessageFor(new ApiError(404, {}), COPY)).toMatch(/lesson/i);
+    expect(userMessageFor(new ApiError(503, {}), COPY)).toMatch(/unavailable/i);
   });
 
   it("falls back to a generic message", () => {
-    expect(userMessageFor(new Error("x"))).toBe("Something went wrong. Try again.");
+    expect(userMessageFor(new Error("x"), COPY)).toBe("Something went wrong. Try again.");
   });
 });

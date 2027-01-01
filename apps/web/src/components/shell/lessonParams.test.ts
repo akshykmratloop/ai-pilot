@@ -15,6 +15,7 @@ describe("parseLessonParams", () => {
     expect(parseLessonParams({ topic: "Why do we have seasons?", level: "senior" })).toEqual({
       topic: "Why do we have seasons?",
       level: "senior",
+      lang: "en",
     });
   });
 
@@ -36,12 +37,30 @@ describe("parseLessonParams", () => {
   it("takes the first value when a param is repeated", () => {
     expect(
       parseLessonParams({ topic: ["First topic", "Second"], level: ["middle", "early"] }),
-    ).toEqual({ topic: "First topic", level: "middle" });
+    ).toEqual({ topic: "First topic", level: "middle", lang: "en" });
   });
 
   it("sanitizes the topic the same way the API will", () => {
     expect(parseLessonParams({ topic: "  How do​ plants   make food?  " })?.topic).toBe(
       "How do plants make food?",
     );
+  });
+});
+
+describe("the lesson's language", () => {
+  /**
+   * The URL is the lesson's record of its language. A started lesson never falls back to the
+   * reader's cookie, so a Hindi link opens in Hindi on an English reader's machine (§2.4).
+   */
+  it("reads a valid language from the URL", () => {
+    expect(parseLessonParams({ topic: "प्रकाश संश्लेषण", lang: "hi" })?.lang).toBe("hi");
+  });
+
+  it("falls back to English for a language that does not exist", () => {
+    expect(parseLessonParams({ topic: "Photosynthesis", lang: "xx" })).toBeNull();
+  });
+
+  it("defaults the language when the URL omits it", () => {
+    expect(parseLessonParams({ topic: "Photosynthesis" })?.lang).toBe("en");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Level } from "@aipilot/protocol";
+import type { LangCode, Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
 import { useStrings } from "@/lib/i18n";
@@ -14,9 +14,10 @@ import { usePlayer } from "./usePlayer";
 export interface ClassroomScreenProps {
   topic: string;
   level: Level;
+  lang: LangCode;
 }
 
-export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
+export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
   const copy = useStrings().classroom;
   const classroom = useClassroom();
   const player = usePlayer(classroom);
@@ -31,12 +32,12 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
     // a `const` in the body would make it a fresh identity on every render, and a fresh identity
     // in this array fires a PAID lesson request per render — the one way this refactor could cost
     // real money.
-    const timer = setTimeout(() => void startLesson({ topic, level }), 0);
+    const timer = setTimeout(() => void startLesson({ topic, level, lang }), 0);
     return () => {
       clearTimeout(timer);
       reset();
     };
-  }, [topic, level, startLesson, reset]);
+  }, [topic, level, lang, startLesson, reset]);
 
   return (
     <>
@@ -59,7 +60,7 @@ export function ClassroomScreen({ topic, level }: ClassroomScreenProps) {
         </div>
 
         {phase === "error" ? (
-          <ErrorState error={error} onRetry={() => void startLesson({ topic, level })} />
+          <ErrorState error={error} onRetry={() => void startLesson({ topic, level, lang })} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">

@@ -82,7 +82,7 @@ describe("ClassroomScreen", () => {
         reason: "generation failed",
       },
     );
-    render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
 
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
     expect(await screen.findByText("Board: Caption 1")).toBeVisible();
@@ -109,7 +109,7 @@ describe("ClassroomScreen", () => {
       await planArrived;
       yield { type: "plan", plan: LESSON };
     });
-    render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
 
     expect(await screen.findByText("Writing: Photosynthesis")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Step 2/ })).not.toBeInTheDocument();
@@ -121,7 +121,7 @@ describe("ClassroomScreen", () => {
 
   it("explains a refused topic without offering a pointless retry", async () => {
     streamOf({ type: "error", code: "topic_not_allowed", message: "Not for kids." });
-    render(<ClassroomScreen topic="Something unsafe" level="primary" />);
+    render(<ClassroomScreen topic="Something unsafe" level="primary" lang="en" />);
 
     expect(await screen.findByText("Aria can't teach that one")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
@@ -132,7 +132,7 @@ describe("ClassroomScreen", () => {
     vi.mocked(streamLessonEvents).mockImplementation(() =>
       failingStream(new NetworkError("offline")),
     );
-    render(<ClassroomScreen topic="Volcanoes" level="middle" />);
+    render(<ClassroomScreen topic="Volcanoes" level="middle" lang="en" />);
 
     const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByRole("alert")).toHaveTextContent(/internet/i);
@@ -158,7 +158,7 @@ describe("ClassroomScreen", () => {
         yield { type: "done" };
       })(),
     );
-    render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Crash picture" }));
 

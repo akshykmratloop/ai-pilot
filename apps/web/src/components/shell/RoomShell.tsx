@@ -1,21 +1,19 @@
-import type { LangCode, Level } from "@aipilot/protocol";
+import type { LangCode } from "@aipilot/protocol";
 import { AppHeader } from "@/components/ui";
 import { ClassroomScreen } from "@/components/classroom";
 import { TopicLauncher } from "@/components/launcher";
 import { LangProvider } from "@/lib/i18n";
+import type { LessonParams } from "./lessonParams";
 
 export interface RoomShellProps {
   /** A validated lesson request, or null for the launcher. Parsed on the server — see `app/page.tsx`. */
-  lesson: { topic: string; level: Level } | null;
+  lesson: LessonParams | null;
   /**
-   * The language every string below this point is rendered in.
-   *
-   * Optional with an `en` default for exactly one commit: commit 4a reads it from `?lang=` and
-   * the `aria_lang` cookie in `app/page.tsx` and passes it here, at which point the default is
-   * the launcher’s only. Until then the catalog is wired but inert, which is the point of
-   * shipping the strings before the switch that selects them.
+   * The language every string below this point is rendered in, resolved in `app/page.tsx` from
+   * `?lang=` then the `aria_lang` cookie then `en` (§2.4). A started lesson overrides both with
+   * its own, so a shared link teaches in the language it was shared in.
    */
-  lang?: LangCode;
+  lang: LangCode;
 }
 
 /**
@@ -33,11 +31,11 @@ export interface RoomShellProps {
  * frame needs a stable `visualId` to patch instead of an HTML hash, which task 1.3b introduces, and
  * the frame itself is task 1.8a. This is the precondition for that work, not the work.
  */
-export function RoomShell({ lesson, lang = "en" }: RoomShellProps) {
+export function RoomShell({ lesson, lang }: RoomShellProps) {
   return (
     <LangProvider lang={lang}>
       {lesson ? (
-        <ClassroomScreen topic={lesson.topic} level={lesson.level} />
+        <ClassroomScreen topic={lesson.topic} level={lesson.level} lang={lesson.lang} />
       ) : (
         <>
           <AppHeader lang={lang} />

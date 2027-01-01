@@ -6,6 +6,7 @@ import { ArrowRightIcon, Button, Card, SegmentedControl, TextField } from "@/com
 import { useStrings } from "@/lib/i18n";
 import { levelOptions, TOPIC_MAX_LENGTH, TOPIC_MIN_LENGTH } from "./constants";
 import { ExampleTopics } from "./ExampleTopics";
+import { LanguagePicker } from "./LanguagePicker";
 
 export interface TopicFormProps {
   topic: string;
@@ -46,6 +47,7 @@ export function TopicForm({
         <h2 id="topic-form-title" className="sr-only">
           {copy.formTitle}
         </h2>
+        <LanguagePicker />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <TextField
             ref={inputRef}

@@ -1,7 +1,13 @@
 "use client";
 
 import { strings, type Catalog, type LangCode } from "@aipilot/protocol";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { persistLang } from "./langCookie";
+
+interface LangValue {
+  lang: LangCode;
+  setLang: (lang: LangCode) => void;
+}
 
 /**
  * The language the client tree renders in.
@@ -16,19 +22,42 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
  * lesson — `app/error.tsx`, `app/not-found.tsx` and the root layout's metadata — and a 404 that
  * crashed for want of a language would be worse than a 404 in English.
  */
-const LangContext = createContext<LangCode>("en");
+const LangContext = createContext<LangValue>({ lang: "en", setLang: () => {} });
 
 export interface LangProviderProps {
+  /** Where the language starts. The picker may change it without a navigation. */
   lang: LangCode;
   children: ReactNode;
 }
 
-export function LangProvider({ lang, children }: LangProviderProps) {
-  return <LangContext value={lang}>{children}</LangContext>;
+/**
+ * Holds the language as STATE, seeded from the server.
+ *
+ * Picking a language is not a navigation. `router.replace("/?lang=hi")` would work — `/` is
+ * already dynamic, so it costs no prerender — but it is a server round trip to change the words
+ * on a page the student is already typing into, and it risks the half-typed topic. State
+ * re-renders the copy in the same frame; `persistLang` writes the cookie and the `<html>`
+ * attributes so a reload and a deep link agree with what is on screen.
+ */
+export function LangProvider({ lang: initial, children }: LangProviderProps) {
+  const [lang, setLangState] = useState<LangCode>(initial);
+
+  const setLang = useCallback((next: LangCode) => {
+    setLangState(next);
+    persistLang(next);
+  }, []);
+
+  const value = useMemo<LangValue>(() => ({ lang, setLang }), [lang, setLang]);
+  return <LangContext value={value}>{children}</LangContext>;
 }
 
 export function useLang(): LangCode {
-  return useContext(LangContext);
+  return useContext(LangContext).lang;
+}
+
+/** The picker's setter. Outside a provider it is a no-op, which is correct for the 404 page. */
+export function useSetLang(): (lang: LangCode) => void {
+  return useContext(LangContext).setLang;
 }
 
 /**

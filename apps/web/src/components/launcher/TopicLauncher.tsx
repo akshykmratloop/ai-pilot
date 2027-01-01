@@ -3,7 +3,7 @@
 import type { Level } from "@aipilot/protocol";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { useStrings } from "@/lib/i18n";
+import { useLang, useStrings } from "@/lib/i18n";
 import { buildClassroomHref } from "./classroomHref";
 import { DEFAULT_LEVEL } from "./constants";
 import { HeroBoard } from "./HeroBoard";
@@ -16,6 +16,7 @@ import { validateTopic } from "./validateTopic";
 export function TopicLauncher() {
   const router = useRouter();
   const copy = useStrings().launcher;
+  const lang = useLang();
   const inputRef = useRef<HTMLInputElement>(null);
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<Level>(DEFAULT_LEVEL);
@@ -46,7 +47,7 @@ export function TopicLauncher() {
     }
     setError(null);
     setSubmitting(true);
-    router.push(buildClassroomHref(check.topic, check.level));
+    router.push(buildClassroomHref(check.topic, check.level, lang));
   }
 
   return (

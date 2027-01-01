@@ -39,21 +39,21 @@ afterEach(() => {
  */
 describe("ClassroomScreen start effect", () => {
   it("requests the lesson once, however many times the screen re-renders", async () => {
-    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
 
     // Same props: a re-render must not look like a new lesson.
-    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" />);
-    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
+    view.rerender(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
 
     expect(streamLessonEvents).toHaveBeenCalledTimes(1);
   });
 
   it("requests a new lesson when the topic really changes", async () => {
-    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" />);
+    const view = render(<ClassroomScreen topic="Photosynthesis" level="primary" lang="en" />);
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();
 
-    view.rerender(<ClassroomScreen topic="Volcanoes" level="primary" />);
+    view.rerender(<ClassroomScreen topic="Volcanoes" level="primary" lang="en" />);
 
     // Two, not one: the guard above must not be a blanket "never start again".
     expect(await screen.findByRole("heading", { level: 1, name: LESSON.title })).toBeVisible();

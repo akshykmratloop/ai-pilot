@@ -3,6 +3,7 @@
 import { AskQuestionRequestSchema, CreateLessonRequestSchema } from "@aipilot/protocol";
 import { useCallback, useEffect, useReducer, useRef, type MutableRefObject } from "react";
 import { errorCodeFor, userMessageFor } from "../api/errors";
+import { useStrings } from "../i18n";
 import { LESSON_SCOPE, beginRun, mark } from "../perf/marks";
 import { streamLessonEvents, type LessonEvent } from "../sse/stream";
 import type { ClassroomAction } from "./reducer.actions";
@@ -11,9 +12,6 @@ import type { AskOptions, ClassroomState, StartLessonOptions, UseClassroom } fro
 import { useVisualRepair } from "./useVisualRepair";
 
 type StreamRef = MutableRefObject<AbortController | null>;
-
-const INVALID_TOPIC_MESSAGE = "That doesn't look like a topic I can teach. Try different words.";
-const INVALID_QUESTION_MESSAGE = "I couldn't read that question. Try asking it another way.";
 
 /** Makes the switch below exhaustive at COMPILE time: a `default: return null` is what let
  *  `board_item` — and any future variant — be dropped without a word. */
@@ -54,6 +52,7 @@ function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction 
 }
 
 export const useClassroom: UseClassroom = () => {
+  const copy = useStrings().classroom;
   const [state, dispatch] = useReducer(classroomReducer, initialClassroomState());
   const stateRef = useRef<ClassroomState>(state);
   const lessonStreamRef: StreamRef = useRef(null);
@@ -102,7 +101,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             error instanceof Error ? error : new Error(String(error)),
-            userMessageFor(error),
+            userMessageFor(error, copy),
             errorCodeFor(error),
           ),
         );
@@ -114,7 +113,7 @@ export const useClassroom: UseClassroom = () => {
         }
       }
     },
-    [],
+    [copy],
   );
 
   const startLesson = useCallback(
@@ -130,7 +129,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             new Error("Invalid lesson request"),
-            INVALID_TOPIC_MESSAGE,
+            copy.invalidTopic,
             "invalid_request",
           ),
         );
@@ -138,7 +137,7 @@ export const useClassroom: UseClassroom = () => {
       }
       await run(lessonStreamRef, "/v1/lessons", request.data, true);
     },
-    [run],
+    [run, copy],
   );
 
   const askQuestion = useCallback(
@@ -155,7 +154,7 @@ export const useClassroom: UseClassroom = () => {
         dispatch(
           actions.requestFailed(
             new Error("Invalid question"),
-            INVALID_QUESTION_MESSAGE,
+            copy.invalidQuestion,
             "invalid_request",
           ),
         );
@@ -164,7 +163,7 @@ export const useClassroom: UseClassroom = () => {
       dispatch(actions.studentAsked(request.data.question));
       await run(answerStreamRef, `/v1/lessons/${lessonId}/questions`, request.data, false);
     },
-    [run],
+    [run, copy],
   );
 
   const reset = useCallback((): void => {

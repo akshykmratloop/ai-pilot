@@ -3,6 +3,7 @@ import { Baloo_2, Mukta, Nunito } from "next/font/google";
 import type { ReactNode } from "react";
 import { strings } from "@aipilot/protocol";
 import { BoneyardRegistry, THEME_INIT_SCRIPT } from "@/components/ui";
+import { LANG_INIT_SCRIPT } from "@/lib/i18n";
 import { PAPER_TOKENS_DARK, PAPER_TOKENS_LIGHT } from "@/design/tokens";
 import "./globals.css";
 
@@ -65,7 +66,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // suppressHydrationWarning: the inline theme script may add data-theme before React hydrates.
+    // suppressHydrationWarning: the inline scripts may set data-theme and lang/dir before React
+    // hydrates. `lang="en"` below is the server's answer; the script corrects it from the cookie.
     <html
       lang="en"
       className={`${display.variable} ${body.variable} ${bodyHi.variable}`}
@@ -73,6 +75,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Sets <html lang>/<html dir> before paint. Attributes only — see `langCookie.ts`. */}
+        <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
       </head>
       <body className="font-sans">
         <BoneyardRegistry />

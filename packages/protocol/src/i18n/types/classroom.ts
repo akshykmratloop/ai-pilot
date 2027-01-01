@@ -1,0 +1,62 @@
+export interface ClassroomStrings {
+  phaseIdle: string;
+  phasePlanning: string;
+  phaseTeaching: string;
+  phasePaused: string;
+  phaseAnswering: string;
+  phaseFinished: string;
+  phaseError: string;
+  controlsLabel: string;
+  previousStep: string;
+  nextStep: string;
+  pause: string;
+  play: string;
+  raiseHand: string;
+  stopListening: string;
+  micUnsupportedTitle: string;
+  explainDeeper: string;
+  mute: string;
+  unmute: string;
+  stepRailLabel: string;
+  planningStatus: string;
+  teacherName: string;
+  teacherPlanning: string;
+  teacherReady: string;
+  chatLogLabel: string;
+  chatEmpty: string;
+  messageLabel: string;
+  chatPlaceholder: string;
+  sendMessage: string;
+  openingPreparing: string;
+  openingDrawing: string;
+  errorRefusedTitle: string;
+  errorRefusedDetail: string;
+  errorGenericTitle: string;
+  errorGenericDetail: string;
+  tryAnotherTopic: string;
+  tryAgain: string;
+  finishedTitle: string;
+  finishedText: string;
+  replay: string;
+  newTopic: string;
+  /** Sent to the tutor model by `usePlayer`, so it is content, not chrome. */
+  deeperPrompt: string;
+  /** `<iframe title>` on the board frame. */
+  boardTitle: string;
+  /**
+   * What the client says when a request fails before any stream event arrives.
+   *
+   * The client-side twin of `ApiStrings.kidSafe`: the API never answered, so there is no server
+   * message to show. They render through the same `ErrorState`, and the audit in commit 4c missed
+   * them — `lib/api/errors.ts` and `useClassroom.ts` hold them, and neither reads like a copy file.
+   */
+  invalidTopic: string;
+  invalidQuestion: string;
+  apiGeneric: string;
+  apiOffline: string;
+  apiBadRequest: string;
+  apiLessonGone: string;
+  apiBusy: string;
+  apiBusyIn: (seconds: number) => string;
+  apiUnavailable: string;
+}

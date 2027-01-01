@@ -54,10 +54,17 @@ describe("validateTopic", () => {
 
 describe("buildClassroomHref", () => {
   /** `/`, not `/classroom`: the classroom is a screen of the single route (§3.11). */
-  it("encodes the topic and level into the room route", () => {
-    expect(buildClassroomHref("How does a black hole bend light?", "middle")).toBe(
-      "/?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle",
+  it("encodes the topic, level and language into the room route", () => {
+    expect(buildClassroomHref("How does a black hole bend light?", "middle", "en")).toBe(
+      "/?topic=How%20does%20a%20black%20hole%20bend%20light%3F&level=middle&lang=en",
     );
-    expect(buildClassroomHref("a&b=c", "early")).toBe("/?topic=a%26b%3Dc&level=early");
+    expect(buildClassroomHref("a&b=c", "early", "en")).toBe(
+      "/?topic=a%26b%3Dc&level=early&lang=en",
+    );
+  });
+
+  /** A shared link must reopen in the language it was shared in, whatever the reader picked. */
+  it("carries a Hindi lesson's language", () => {
+    expect(buildClassroomHref("प्रकाश संश्लेषण", "primary", "hi")).toContain("&lang=hi");
   });
 });

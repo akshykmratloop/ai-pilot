@@ -8,6 +8,10 @@ import { parseLessonParams, type SearchParams } from "@/components/shell";
  *
  * It re-validates rather than forwarding params blindly: an invalid request still lands on the
  * launcher, which is what this page did before it became a redirect.
+ *
+ * `lang` is carried through the redirect. Rebuilding the href from `{topic, level}` alone, as this
+ * line did, would have dropped the language from every deep link — silently, and only for the
+ * students who were sent one.
  */
 export default async function ClassroomPage({
   searchParams,
@@ -15,5 +19,5 @@ export default async function ClassroomPage({
   searchParams: Promise<SearchParams>;
 }) {
   const lesson = parseLessonParams(await searchParams);
-  redirect(lesson ? buildClassroomHref(lesson.topic, lesson.level) : "/");
+  redirect(lesson ? buildClassroomHref(lesson.topic, lesson.level, lesson.lang) : "/");
 }

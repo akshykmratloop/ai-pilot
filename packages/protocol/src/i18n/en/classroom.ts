@@ -43,4 +43,13 @@ export const EN_CLASSROOM: ClassroomStrings = {
   newTopic: "New topic",
   deeperPrompt: "Please explain this step in more depth, with a simple example.",
   boardTitle: "Blackboard",
+  invalidTopic: "That doesn't look like a topic I can teach. Try different words.",
+  invalidQuestion: "I couldn't read that question. Try asking it another way.",
+  apiGeneric: "Something went wrong. Try again.",
+  apiOffline: "Check your internet connection and try again.",
+  apiBadRequest: "That request wasn't valid. Please try again.",
+  apiLessonGone: "The lesson has ended. Start a new one!",
+  apiBusy: "The teacher is busy. Try again in a moment.",
+  apiBusyIn: (seconds) => `The teacher is busy. Try again in ${seconds} seconds.`,
+  apiUnavailable: "The teacher is unavailable. Try again later.",
 };

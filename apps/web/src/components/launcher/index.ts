@@ -1,4 +1,5 @@
 export { TopicLauncher } from "./TopicLauncher";
+export { LanguagePicker } from "./LanguagePicker";
 export { buildClassroomHref } from "./classroomHref";
 export {
   validateTopic,

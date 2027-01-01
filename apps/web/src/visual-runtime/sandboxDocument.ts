@@ -1,4 +1,4 @@
-import type { VisualKind } from "@aipilot/protocol";
+import { LANGUAGES, langAttributes, type LangCode, type VisualKind } from "@aipilot/protocol";
 import { BOARD_FONT_STACK, BOARD_TOKENS } from "@/design/tokens";
 import { RUNTIME_SCRIPT } from "./runtimeScript";
 import { sanitizeFragment } from "./sanitizeFragment";
@@ -9,6 +9,14 @@ export interface SandboxDocumentOptions {
   kind: VisualKind;
   /** Absolute URL of the vendored three.js IIFE; only embedded (and CSP-allowed) for kind "three". */
   threeUrl: string;
+  /**
+   * The board`s own language, for `<html lang>` inside the frame.
+   *
+   * A srcdoc document has an opaque origin and inherits nothing from the parent, so the frame
+   * would otherwise be `lang`-less while carrying Devanagari labels — which is what decides
+   * font fallback and how a screen reader pronounces them.
+   */
+  lang?: LangCode;
 }
 
 export class InvalidThreeUrlError extends Error {
@@ -82,16 +90,17 @@ export function buildCsp(kind: VisualKind, threeUrl: string): string {
  * the (optional) three.js script, the runtime script, and finally the sanitized fragment.
  */
 export function buildSandboxDocument(options: SandboxDocumentOptions): string {
-  const { html, kind, threeUrl } = options;
+  const { html, kind, threeUrl, lang = "en" } = options;
   const isThree = kind === "three";
   if (isThree) assertThreeUrl(threeUrl);
 
   const csp = escapeAttribute(buildCsp(kind, threeUrl));
   const threeTag = isThree ? `<script src="${escapeAttribute(threeUrl)}"></script>` : "";
   const fragment = sanitizeFragment(html);
+  const attributes = langAttributes(LANGUAGES[lang]);
 
   return (
-    "<!doctype html><html><head>" +
+    `<!doctype html><html lang="${escapeAttribute(attributes.lang)}" dir="${attributes.dir}"><head>` +
     `<meta http-equiv="Content-Security-Policy" content="${csp}">` +
     '<meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +

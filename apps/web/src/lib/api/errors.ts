@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@aipilot/protocol";
+import type { ClassroomStrings, ErrorCode } from "@aipilot/protocol";
 import { z } from "zod";
 
 /** RFC 7807 problem+json structure */
@@ -80,23 +80,25 @@ export async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, problem, parseRetryAfter(response));
 }
 
-const GENERIC_MESSAGE = "Something went wrong. Try again.";
-
-/** Kid-safe message for any failure from the API client. */
-export function userMessageFor(error: unknown): string {
-  if (error instanceof NetworkError) return "Check your internet connection and try again.";
-  if (!(error instanceof ApiError)) return GENERIC_MESSAGE;
+/**
+ * Kid-safe message for any failure from the API client, in the lesson's language.
+ *
+ * `copy` is an argument because this runs where no component does — inside `useClassroom`'s
+ * request handler. These are the client's own words: the API never answered, so there is no
+ * server message to show. (Added in task 1.6 commit 4a; commit 4c's audit missed this file.)
+ */
+export function userMessageFor(error: unknown, copy: ClassroomStrings): string {
+  if (error instanceof NetworkError) return copy.apiOffline;
+  if (!(error instanceof ApiError)) return copy.apiGeneric;
 
   const { status, retryAfterSeconds } = error;
-  if (status === 400) return "That request wasn't valid. Please try again.";
-  if (status === 404) return "The lesson has ended. Start a new one!";
+  if (status === 400) return copy.apiBadRequest;
+  if (status === 404) return copy.apiLessonGone;
   if (status === 429) {
-    return retryAfterSeconds
-      ? `The teacher is busy. Try again in ${retryAfterSeconds} seconds.`
-      : "The teacher is busy. Try again in a moment.";
+    return retryAfterSeconds ? copy.apiBusyIn(retryAfterSeconds) : copy.apiBusy;
   }
-  if (status === 503) return "The teacher is unavailable. Try again later.";
-  return GENERIC_MESSAGE;
+  if (status === 503) return copy.apiUnavailable;
+  return copy.apiGeneric;
 }
 
 /** Maps a failure that happened before any stream event arrived onto the protocol's error codes. */
