@@ -4,7 +4,8 @@
  * Why not axe: jsdom resolves no computed colour (`vitest.config.ts` does no CSS processing and
  * `src/test/setup.ts` never imports `globals.css`), so axe's `color-contrast` rule returns
  * *incomplete*, not *pass* — a green that is structurally blind to the exact thing the token work is
- * about. This cannot be incomplete. The real in-browser run is booked to task 1.0b with Playwright.
+ * about. This cannot be incomplete. The real in-browser run now exists beside it, with the rule
+ * ENABLED, in `apps/web/e2e/a11y.spec.ts`.
  *
  * Formulas: https://www.w3.org/TR/WCAG21/#dfn-relative-luminance and #dfn-contrast-ratio
  */

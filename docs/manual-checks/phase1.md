@@ -78,7 +78,8 @@ byte cost; see the deferral row in `TASKS.md`.
 
 ## 2. Contrast under a real browser
 
-**Status: OWED — booked to task 1.0b.**
+**Status: DONE — `apps/web/e2e/a11y.spec.ts`, and it is automated, not manual.** The Phase-4 matrix
+(6 screens × 2 themes × 3 widths, board identity across transitions) stays owed to task 4.7.
 
 `design/tokens.contrast.test.ts` asserts every meaningful pair as arithmetic over the token hexes,
 which cannot be incomplete and runs in milliseconds. What it does **not** prove is that the computed
@@ -86,8 +87,53 @@ colour on a rendered element is the token — a wrong `color-mix`, an unintended
 specificity accident would pass it. `design/a11y.test.tsx` runs axe with `color-contrast` **disabled**
 because jsdom resolves no colour at all and axe would report the rule _incomplete_, not _pass_.
 
-Procedure once Playwright lands: axe with `color-contrast` **enabled**, over `/` and `/?topic=…`, in
-both themes, at 375/768/1280. Pass bar: 0 serious or critical violations.
+**What was run:** axe with `color-contrast` **enabled** and every other rule on, over the launcher
+(`/`) and the classroom teaching state, in both themes, at 375/768/1280 — the widths booked here.
+The procedure said `/?topic=…`; the spec uses `/classroom?topic=…`, which 1.0c made a redirect into
+the same single-route shell, so the surface is the same one. Theme comes from
+`emulateMedia({ colorScheme })` rather than seeded storage, because "system" means no `data-theme`
+attribute and the CSS then follows `prefers-color-scheme` — so this exercises the path a visitor
+with no stored preference actually gets.
+
+**Result: 0 serious or critical violations on either surface, in either theme, at all three widths —
+after fixing one real defect the run found.** Lower-impact violations are reported as annotations
+rather than failures; none appeared.
+
+**The defect, which is the reason this row was worth doing.** `StyleSwitch` showed the style's own
+name ("Flat vector") while its accessible name was the fixed "Drawing style", which does not contain
+it — a serious `label-content-name-mismatch`, i.e. **WCAG 2.5.3 "Label in Name", Level A**. A
+sighted speech-control user says "click Flat vector", the only name they can see, and nothing
+happens. Nothing already in the repo could have caught it: `design/a11y.test.tsx` never renders the
+classroom, and the token arithmetic cannot see it because no colour changed. Fixed rather than
+excepted — `styleSwitchLabel` now takes the shown text in both dictionaries, the component derives
+the visible text and the label from one string so they cannot drift, and a three-branch unit test
+pins containment for a style name, the busy text and the em dash.
+
+**Two `incomplete` findings, which is why `resultTypes` collects them.** axe returns
+`color-contrast` as _incomplete_ — neither pass nor violation — when it cannot determine the
+effective background, so counting only violations would have made this run as blind as the jsdom
+one. Both were diagnosed in the browser, not reasoned about:
+
+1. `button[aria-label="Speak slower"]` — _"Element content contains only non-text characters"_. Its
+   glyph is **U+2212 MINUS SIGN**, which axe does not count as text, while the faster button beside
+   it — identical in every other respect — carries **U+002B ASCII PLUS**, which axe does count, and
+   is never reported. So axe declined to measure; it found no fault. The pair (`--text-dim` on
+   `--surface`) is arithmetic-proven in both themes and U+2212 is the correct minus to set beside a
+   plus, so the glyph stays and the node is listed in `CONTRAST_INCOMPLETE_EXCEPTIONS` with that
+   reason. Every entry there must carry a reason **observed in a run**, and a spec test fails if one
+   does not.
+2. A step-rail title at **1280 only** — _"partially obscured by another element"_. `elementsFromPoint`
+   at the node's centre returned nothing but its own ancestors, and the geometry says why: the `<li>`
+   spans y 417–457 while its `overflow-y-auto` container ends at 443, so the row straddles the fold
+   of a `max-h-40` rail. It is **clipped, not covered** — a scroll region working. Rather than
+   except a positional `li:nth-child(3)` selector that the next content change would invalidate, the
+   spec now tells the two cases apart: an incomplete node carrying _that one message_ is annotated
+   only when the page confirms nothing but its ancestors sits above it, and anything genuinely
+   painted over text still fails. Every other reason axe can give still needs its own stated
+   exception.
+
+**The board iframe is out of scope, deliberately.** It is opaque-origin under
+`sandbox="allow-scripts"`, so axe cannot reach into it; its six chalk colours are arithmetic-proven.
 
 ---
 

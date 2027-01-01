@@ -175,12 +175,15 @@ export const MATRIX = [
       "apps/web/src/design/a11y.test.tsx",
       "apps/web/src/design/tokens.contrast.test.ts",
       "apps/web/src/visual-runtime/sandboxDocument.test.ts",
+      // The browser half, with `color-contrast` ENABLED: two surfaces x two themes x 375/768/1280.
+      // It earned its place on the first run by finding a serious `label-content-name-mismatch` in
+      // `StyleSwitch` that neither of the rows above could see -- the jsdom baseline never renders
+      // the classroom, and the token arithmetic cannot notice a name that does not contain its own
+      // visible text. The task-number resolution behind crediting this to 1.0b rather than to
+      // plan section 3.10's "2.9" is on the 1.19 agenda for the owner to ratify.
+      "apps/web/e2e/a11y.spec.ts",
     ],
     owes: [
-      {
-        task: "1.0b",
-        what: "axe with color-contrast ENABLED; jsdom resolves no colour, so the unit run reports incomplete",
-      },
       {
         task: "4.7",
         what: "the Phase-4 matrix: 6 screens x 2 themes x 3 widths, board identity across transitions",

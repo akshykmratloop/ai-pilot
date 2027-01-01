@@ -13,8 +13,9 @@ import { TopicLauncher } from "@/components/launcher";
  * and every element resolves to no colour at all. axe cannot evaluate contrast without computed
  * styles — it reports the rule *incomplete*, not *pass* — so leaving it on would publish a green
  * baseline that is structurally blind to contrast. Contrast is instead asserted as arithmetic over
- * the token values in `tokens.contrast.test.ts`, and the real in-browser run is booked to task 1.0b
- * with Playwright.
+ * the token values in `tokens.contrast.test.ts`, and with the rule ENABLED in a real browser by
+ * `apps/web/e2e/a11y.spec.ts` — which is where a wrong `color-mix`, an unintended opacity or a
+ * specificity accident is caught, since none of those change a token hex.
  *
  * Everything axe CAN judge in jsdom — roles, names, labels, landmarks, heading order, aria-* — runs.
  *
