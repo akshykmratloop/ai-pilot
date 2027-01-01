@@ -37,7 +37,7 @@ describe("StepRail", () => {
    * unconditionally so this state is actually reached in a live lesson, not only on the capture page.
    */
   it("shows the step-rail skeleton while no steps have arrived", () => {
-    render(<StepRail steps={[]} visuals={{}} currentStep={0} onSelect={vi.fn()} />);
+    render(<StepRail steps={[]} visuals={{}} currentStep={0} langChip={null} onSelect={vi.fn()} />);
 
     expect(screen.getByRole("navigation", { name: "Lesson steps" })).toBeInTheDocument();
     expect(document.querySelector('[data-bone="step-rail"]')).not.toBeNull();
@@ -47,7 +47,15 @@ describe("StepRail", () => {
 
   it("renders all steps in an ordered list with proper nav", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     expect(screen.getByRole("navigation", { name: "Lesson steps" })).toBeInTheDocument();
     expect(screen.getByRole("list")).toBeInTheDocument();
@@ -59,7 +67,15 @@ describe("StepRail", () => {
 
   it("marks current step with aria-current='step'", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={1} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={1}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "Main Concept" })).toHaveAttribute(
       "aria-current",
@@ -72,7 +88,15 @@ describe("StepRail", () => {
 
   it("calls onSelect with index when step is clicked", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Example" }));
     expect(onSelect).toHaveBeenCalledWith(2);
@@ -80,7 +104,15 @@ describe("StepRail", () => {
 
   it("shows ready indicator for ready visuals", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     const introButton = screen.getByRole("button", { name: "Introduction" });
     expect(introButton.querySelector('[class*="bg-brand"]')).toBeInTheDocument();
@@ -88,7 +120,15 @@ describe("StepRail", () => {
 
   it("shows pending spinner for pending visuals", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     const conceptButton = screen.getByRole("button", { name: "Main Concept" });
     expect(conceptButton.querySelector('[class*="animate-spin"]')).toBeInTheDocument();
@@ -96,7 +136,15 @@ describe("StepRail", () => {
 
   it("shows failed indicator for failed visuals", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     const exampleButton = screen.getByRole("button", { name: /Example/ });
     expect(exampleButton.querySelector('[class*="bg-text-dim"]')).toBeInTheDocument();
@@ -104,9 +152,50 @@ describe("StepRail", () => {
 
   it("supports keyboard navigation with focus ring", () => {
     const onSelect = vi.fn();
-    render(<StepRail steps={steps} visuals={visuals} currentStep={0} onSelect={onSelect} />);
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={onSelect}
+      />,
+    );
 
     const button = screen.getByRole("button", { name: "Main Concept" });
     expect(button).toHaveClass("focus:ring-2", "focus:ring-ring");
+  });
+
+  /**
+   * The chip after a mid-class language switch. Without it the student sees the steps they were
+   * taught in English sitting in a class the header now calls Hindi, with nothing to explain why
+   * those titles did not change.
+   */
+  it("marks only the steps taught before a language switch", () => {
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={1}
+        langChip={{ fromStepIndex: 1, previousLang: "en" }}
+        onSelect={vi.fn()}
+      />,
+    );
+    const chips = screen.getAllByText("English");
+    expect(chips).toHaveLength(1);
+    expect(chips[0]?.closest("li")).toHaveTextContent(steps[0]!.title);
+  });
+
+  it("marks nothing when the class never switched", () => {
+    render(
+      <StepRail
+        steps={steps}
+        visuals={visuals}
+        currentStep={0}
+        langChip={null}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("English")).toBeNull();
   });
 });

@@ -1,6 +1,11 @@
 "use client";
 
-import { AskQuestionRequestSchema, CreateLessonRequestSchema } from "@aipilot/protocol";
+import {
+  AskQuestionRequestSchema,
+  ChangeLanguageRequestSchema,
+  CreateLessonRequestSchema,
+  type LangCode,
+} from "@aipilot/protocol";
 import { useCallback, useEffect, useReducer, useRef, type MutableRefObject } from "react";
 import { errorCodeFor, userMessageFor } from "../api/errors";
 import { useStrings } from "../i18n";
@@ -13,20 +18,34 @@ import { useVisualRepair } from "./useVisualRepair";
 
 type StreamRef = MutableRefObject<AbortController | null>;
 
+/**
+ * Which stream an event arrived on.
+ *
+ * A boolean was enough while only two existed. The language switch is a third: it carries
+ * `plan_step` and `plan` like a lesson — they are the replacement class — but no
+ * `plan_started`, and it must not re-fire the first-step timing mark, because the student was
+ * taught something minutes ago and a second mark would report a first picture that never was.
+ */
+export type StreamKind = "lesson" | "answer" | "language";
+
 /** Makes the switch below exhaustive at COMPILE time: a `default: return null` is what let
  *  `board_item` — and any future variant — be dropped without a word. */
 function assertNever(event: never): never {
   throw new Error(`Unhandled lesson event: ${JSON.stringify(event)}`);
 }
 
-function toAction(event: LessonEvent, isLessonStream: boolean): ClassroomAction | null {
+function toAction(event: LessonEvent, kind: StreamKind): ClassroomAction | null {
+  // A replacement plan is still a plan; an answer's stream carries neither.
+  const carriesPlan = kind === "lesson" || kind === "language";
   switch (event.type) {
     case "plan_started":
-      return isLessonStream ? actions.planStarted(event.lessonId, event.topic, event.level) : null;
+      return kind === "lesson"
+        ? actions.planStarted(event.lessonId, event.topic, event.level, event.lang)
+        : null;
     case "plan_step":
-      return isLessonStream ? actions.planStep(event.step) : null;
+      return carriesPlan ? actions.planStep(event.step) : null;
     case "plan":
-      if (!isLessonStream) return null;
+      if (!carriesPlan) return null;
       // Since the planner streams, this means "the plan is COMPLETE" — not "the first
       // content arrived", which it used to mean and which is now `first-step-received`.
       mark("plan-received", LESSON_SCOPE);
@@ -72,12 +91,7 @@ export const useClassroom: UseClassroom = () => {
   }, []);
 
   const run = useCallback(
-    async (
-      ref: StreamRef,
-      path: string,
-      body: Record<string, unknown>,
-      isLessonStream: boolean,
-    ) => {
+    async (ref: StreamRef, path: string, body: Record<string, unknown>, kind: StreamKind) => {
       ref.current?.abort();
       const controller = new AbortController();
       ref.current = controller;
@@ -89,11 +103,11 @@ export const useClassroom: UseClassroom = () => {
       try {
         for await (const event of streamLessonEvents({ path, body, signal: controller.signal })) {
           if (controller.signal.aborted) return;
-          if (isLessonStream && event.type === "plan_step" && !firstStepMarked) {
+          if (kind === "lesson" && event.type === "plan_step" && !firstStepMarked) {
             firstStepMarked = true;
             mark("first-step-received", LESSON_SCOPE);
           }
-          const action = toAction(event, isLessonStream);
+          const action = toAction(event, kind);
           if (action) dispatch(action);
         }
       } catch (error) {
@@ -135,7 +149,7 @@ export const useClassroom: UseClassroom = () => {
         );
         return;
       }
-      await run(lessonStreamRef, "/v1/lessons", request.data, true);
+      await run(lessonStreamRef, "/v1/lessons", request.data, "lesson");
     },
     [run, copy],
   );
@@ -161,9 +175,27 @@ export const useClassroom: UseClassroom = () => {
         return;
       }
       dispatch(actions.studentAsked(request.data.question));
-      await run(answerStreamRef, `/v1/lessons/${lessonId}/questions`, request.data, false);
+      await run(answerStreamRef, `/v1/lessons/${lessonId}/questions`, request.data, "answer");
     },
     [run, copy],
+  );
+
+  /**
+   * Teach the rest of the class in another language, from where the student is standing.
+   *
+   * It runs on the LESSON stream ref, not the answer one: the replacement plan supersedes the
+   * class being taught, so a plan still streaming in must be abandoned rather than raced — two
+   * planners writing into one step list is how a lesson ends up with two step 3s.
+   */
+  const changeLanguage = useCallback(
+    async (lang: LangCode): Promise<void> => {
+      const { lessonId, currentStep, lang: current } = stateRef.current;
+      if (!lessonId || lang === current) return;
+      const request = ChangeLanguageRequestSchema.safeParse({ lang, fromStepIndex: currentStep });
+      if (!request.success) return;
+      await run(lessonStreamRef, `/v1/lessons/${lessonId}/language`, request.data, "language");
+    },
+    [run],
   );
 
   const reset = useCallback((): void => {
@@ -186,6 +218,7 @@ export const useClassroom: UseClassroom = () => {
     state,
     startLesson,
     askQuestion,
+    changeLanguage,
     goToStep,
     next,
     previous,

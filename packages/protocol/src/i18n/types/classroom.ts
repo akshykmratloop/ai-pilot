@@ -59,4 +59,13 @@ export interface ClassroomStrings {
   apiBusy: string;
   apiBusyIn: (seconds: number) => string;
   apiUnavailable: string;
+  /** The group label on the classroom header's language control. */
+  languageSwitchLabel: string;
+  /**
+   * The chip on a step taught before a mid-class switch, naming the language it was taught in.
+   *
+   * A function because the language is named in its own script — "Taught in हिन्दी" — and the
+   * name comes from the registry, not from this dictionary.
+   */
+  stepTaughtIn: (nativeName: string) => string;
 }

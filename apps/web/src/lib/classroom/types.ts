@@ -1,5 +1,5 @@
 import { CreateLessonRequestSchema } from "@aipilot/protocol";
-import type { BoardItem, ErrorCode, LessonStep, Level } from "@aipilot/protocol";
+import type { BoardItem, ErrorCode, LangCode, LessonStep, Level } from "@aipilot/protocol";
 import type { z } from "zod";
 
 /**
@@ -99,12 +99,34 @@ export interface ClassroomState {
   error: ClassroomError | null;
   /** True while an SSE request is open. */
   streaming: boolean;
+  /**
+   * The language the class is being taught in NOW, announced by `plan_started` and changed by
+   * a mid-class switch. Separate from the UI language in `LangProvider`: the chrome switches the
+   * moment the student presses the chip, while the lesson only switches once the server has
+   * re-planned it, and for the seconds in between the two genuinely disagree.
+   */
+  lang: LangCode;
+  /**
+   * Where a mid-class switch happened, and what the class was in before it.
+   *
+   * Null until a switch. Steps BELOW `fromStepIndex` were taught in `previousLang` and keep
+   * their original words and pictures, so the rail marks them — without this the student sees
+   * three English steps in a lesson the header calls Hindi and has no way to know why.
+   */
+  langChip: { fromStepIndex: number; previousLang: LangCode } | null;
 }
 
 export interface ClassroomActions {
   startLesson(options: StartLessonOptions): Promise<void>;
   /** Aborts any in-flight answer, sends the question, and moves to phase "answering". */
   askQuestion(question: string, options?: AskOptions): Promise<void>;
+  /**
+   * Teach the rest of the class in `lang`, from the step the student is on.
+   *
+   * Resolves when the replacement has streamed in. The UI language is the caller's to change —
+   * `LanguageSwitch` does both — because the chrome should answer the press immediately.
+   */
+  changeLanguage(lang: LangCode): Promise<void>;
   goToStep(index: number): void;
   next(): void;
   previous(): void;

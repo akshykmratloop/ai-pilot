@@ -20,6 +20,8 @@ export function initialClassroomState(): ClassroomState {
     chat: [],
     error: null,
     streaming: false,
+    lang: "en",
+    langChip: null,
   };
 }
 
@@ -47,6 +49,9 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
         lessonId: action.lessonId,
         topic: action.topic,
         level: action.level,
+        // The server's answer, not the picker's: a resumed lesson is in the language it was
+        // taught in, whatever the cookie says.
+        lang: action.lang,
       };
 
     case "plan_step":

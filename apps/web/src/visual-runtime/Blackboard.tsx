@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { BOARD_TOKENS } from "@/design/tokens";
-import { useLang, useStrings } from "@/lib/i18n";
+import { useStrings } from "@/lib/i18n";
 import { createBridge, type Bridge } from "./bridge";
 import { prepareVisual, type PreparedVisual } from "./prepareVisual";
 import type { BlackboardProps } from "./types";
@@ -63,15 +63,14 @@ export function Blackboard({
 }: BlackboardProps) {
   const isClient = useIsClient();
   const copy = useStrings().classroom;
-  const lang = useLang();
   const bridgeRef = useRef<Bridge | null>(null);
   const pausedRef = useRef(paused);
   const onErrorRef = useRef(onRuntimeError);
   const onReadyRef = useRef(onReady);
 
   const prepared = useMemo<PreparedVisual | null>(
-    () => (isClient && visual ? prepareVisual(visual, window.location.origin, lang) : null),
-    [isClient, visual, lang],
+    () => (isClient && visual ? prepareVisual(visual, window.location.origin) : null),
+    [isClient, visual],
   );
 
   useEffect(() => {

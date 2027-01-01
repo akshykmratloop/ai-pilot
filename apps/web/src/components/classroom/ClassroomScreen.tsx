@@ -3,10 +3,11 @@
 import type { LangCode, Level } from "@aipilot/protocol";
 import { useEffect } from "react";
 import { AppHeader, ButtonLink, ThemeToggle } from "@/components/ui";
-import { useStrings } from "@/lib/i18n";
+import { useSetLang, useStrings } from "@/lib/i18n";
 import { useClassroom } from "@/lib/classroom/useClassroom";
 import { ClassroomAside } from "./ClassroomAside";
 import { ErrorState } from "./ClassroomStates";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { StageFrame } from "./StageFrame";
 import { useLessonControls } from "./useLessonControls";
 import { usePlayer } from "./usePlayer";
@@ -21,9 +22,25 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
   const copy = useStrings().classroom;
   const classroom = useClassroom();
   const player = usePlayer(classroom);
-  const { state, startLesson, reset, goToStep, next, previous, repairVisual } = classroom;
+  const { state, startLesson, reset, goToStep, next, previous, repairVisual, changeLanguage } =
+    classroom;
   const { phase, lesson, error } = state;
   const controls = useLessonControls(state, topic);
+  const setUiLang = useSetLang();
+
+  /**
+   * Both halves of a switch, in this order on purpose.
+   *
+   * The chrome answers the press immediately — it is a UI preference and the student should see
+   * it move — while the lesson only changes once the server has re-planned the rest of it. For
+   * those seconds the two genuinely disagree, which is why `ClassroomState.lang` is separate
+   * from the provider's. If the request fails, `request_failed` puts the reason in the notebook
+   * in the language the student just chose, which is the one they can read.
+   */
+  const onLanguageChange = (next: LangCode) => {
+    setUiLang(next);
+    void changeLanguage(next);
+  };
 
   useEffect(() => {
     // Deferred a tick so React StrictMode's mount/unmount/mount never fires a second paid lesson request.
@@ -44,6 +61,7 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
       <AppHeader
         actions={
           <>
+            <LanguageSwitch lang={state.lang} onChange={onLanguageChange} busy={state.streaming} />
             <ButtonLink href="/" variant="secondary" size="sm">
               {copy.newTopic}
             </ButtonLink>

@@ -1,4 +1,5 @@
 import type {
+  LangCode,
   BoardItem,
   ErrorCode,
   LessonPlan,
@@ -21,6 +22,8 @@ export interface PlanStartedAction {
   lessonId: string;
   topic: string;
   level: Level;
+  /** Announced at t=0, so the board's language is set before any content arrives. */
+  lang: LangCode;
 }
 
 /** One step, arriving before the plan it belongs to; the opener sends step 0 this way. */
@@ -139,11 +142,17 @@ export type ClassroomAction =
 export const actions = {
   streamStarted: (): StreamStartedAction => ({ type: "stream_started" }),
   streamEnded: (): StreamEndedAction => ({ type: "stream_ended" }),
-  planStarted: (lessonId: string, topic: string, level: Level): PlanStartedAction => ({
+  planStarted: (
+    lessonId: string,
+    topic: string,
+    level: Level,
+    lang: LangCode,
+  ): PlanStartedAction => ({
     type: "plan_started",
     lessonId,
     topic,
     level,
+    lang,
   }),
   planStep: (step: LessonStep): PlanStepAction => ({ type: "plan_step", step }),
   plan: (plan: LessonPlan): PlanAction => ({ type: "plan", plan }),

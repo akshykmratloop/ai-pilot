@@ -1,5 +1,10 @@
 import type { LessonStep } from "@aipilot/protocol";
-import type { ChatMessage, ClassroomPhase, VisualSlot } from "@/lib/classroom/types";
+import type {
+  ChatMessage,
+  ClassroomPhase,
+  ClassroomState,
+  VisualSlot,
+} from "@/lib/classroom/types";
 
 /** How Aria (the teacher avatar) should look right now. */
 export type TeacherMood = "idle" | "speaking" | "listening" | "thinking";
@@ -47,6 +52,8 @@ export interface StepRailProps {
   steps: ReadonlyArray<Pick<LessonStep, "index" | "title">>;
   visuals: Readonly<Record<number, VisualSlot>>;
   currentStep: number;
+  /** Set only after a mid-class language switch; see `ClassroomState.langChip`. */
+  langChip: ClassroomState["langChip"];
   onSelect: (index: number) => void;
   className?: string;
 }

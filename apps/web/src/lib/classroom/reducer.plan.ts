@@ -45,12 +45,34 @@ function finishedPhase(phase: ClassroomPhase): ClassroomPhase {
 function visualsFor(
   steps: readonly LessonStep[],
   kept: Readonly<Record<number, VisualSlot>>,
+  replacedFrom = Number.POSITIVE_INFINITY,
 ): Record<number, VisualSlot> {
   const visuals: Record<number, VisualSlot> = {};
   for (const step of steps) {
-    visuals[step.index] = kept[step.index] ?? { state: "pending", visualId: null };
+    // A replaced step's old picture illustrates words that are no longer being taught, so it
+    // goes back to pending and the student sees it being redrawn rather than a stale diagram
+    // under new narration. Steps below the join keep theirs — that is the point of the join.
+    const existing = step.index >= replacedFrom ? undefined : kept[step.index];
+    visuals[step.index] = existing ?? { state: "pending", visualId: null };
   }
   return visuals;
+}
+
+/**
+ * What a plan says about a language switch, if it is one.
+ *
+ * `replacedFrom` is absent on a first plan, so the chip is only ever set by a switch — and the
+ * language it records as "before" is the one the class was actually being taught in, read off
+ * the state rather than guessed from the plan.
+ */
+function langFields(
+  state: ClassroomState,
+  plan: LessonPlan,
+): Pick<ClassroomState, "lang" | "langChip"> {
+  if (plan.replacedFrom === undefined) return { lang: state.lang, langChip: state.langChip };
+  const lang = plan.lang ?? state.lang;
+  if (lang === state.lang) return { lang, langChip: state.langChip };
+  return { lang, langChip: { fromStepIndex: plan.replacedFrom, previousLang: state.lang } };
 }
 
 /** One step, before the plan: creates the lesson or grows it, and resumes a held narration. */
@@ -77,7 +99,13 @@ export function reducePlanStep(state: ClassroomState, step: LessonStep): Classro
  */
 export function reducePlan(state: ClassroomState, plan: LessonPlan): ClassroomState {
   const lesson: ClassroomLesson = { title: plan.title, steps: plan.steps };
-  const base = { ...state, lessonId: plan.lessonId, lesson, planComplete: true };
+  const base = {
+    ...state,
+    lessonId: plan.lessonId,
+    lesson,
+    planComplete: true,
+    ...langFields(state, plan),
+  };
   if (!state.lesson) {
     return {
       ...base,
@@ -94,7 +122,7 @@ export function reducePlan(state: ClassroomState, plan: LessonPlan): ClassroomSt
   // Narration was holding for a step the finished plan does not have: the lesson really is over.
   return {
     ...base,
-    visuals: visualsFor(plan.steps, state.visuals),
+    visuals: visualsFor(plan.steps, state.visuals, plan.replacedFrom),
     currentStep,
     pendingAdvance: false,
     phase: pendingAdvance ? finishedPhase(state.phase) : state.phase,

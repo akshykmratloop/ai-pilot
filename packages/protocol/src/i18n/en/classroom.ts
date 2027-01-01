@@ -52,4 +52,6 @@ export const EN_CLASSROOM: ClassroomStrings = {
   apiBusy: "The teacher is busy. Try again in a moment.",
   apiBusyIn: (seconds) => `The teacher is busy. Try again in ${seconds} seconds.`,
   apiUnavailable: "The teacher is unavailable. Try again later.",
+  languageSwitchLabel: "Class language",
+  stepTaughtIn: (nativeName) => `Taught in ${nativeName}`,
 };

@@ -52,4 +52,6 @@ export const HI_CLASSROOM: ClassroomStrings = {
   apiBusy: "शिक्षिका अभी व्यस्त हैं। थोड़ी देर में फिर कोशिश करो।",
   apiBusyIn: (seconds) => `शिक्षिका अभी व्यस्त हैं। ${seconds} सेकंड बाद फिर कोशिश करो।`,
   apiUnavailable: "शिक्षिका अभी उपलब्ध नहीं हैं। कुछ देर बाद कोशिश करो।",
+  languageSwitchLabel: "कक्षा की भाषा",
+  stepTaughtIn: (nativeName) => `${nativeName} में पढ़ाया गया`,
 };

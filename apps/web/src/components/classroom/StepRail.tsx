@@ -1,5 +1,6 @@
 "use client";
 
+import { LANGUAGES } from "@aipilot/protocol";
 import { Skeleton } from "boneyard-js/react";
 import type { StepRailProps } from "./types";
 import { cx } from "@/components/ui";
@@ -20,7 +21,14 @@ function StepRailFixture() {
   );
 }
 
-export function StepRail({ steps, visuals, currentStep, onSelect, className }: StepRailProps) {
+export function StepRail({
+  steps,
+  visuals,
+  currentStep,
+  langChip,
+  onSelect,
+  className,
+}: StepRailProps) {
   const copy = useStrings().classroom;
   /**
    * The rail is empty between `plan_started` and the first `plan_step`. Since 1.4c streams the plan
@@ -89,6 +97,18 @@ export function StepRail({ steps, visuals, currentStep, onSelect, className }: S
                   )}
                 </div>
                 <span className="text-sm font-semibold truncate">{step.title}</span>
+                {/* Only below the join: these steps were taught in the previous language and
+                    still carry its words and its picture. Without the chip the student sees
+                    English steps in a class the header calls Hindi, with no way to know why. */}
+                {langChip && step.index < langChip.fromStepIndex && (
+                  <span className="ml-auto shrink-0 rounded-sm border border-border px-1 text-[0.625rem] text-text-dim">
+                    {LANGUAGES[langChip.previousLang].nativeName}
+                    <span className="sr-only">
+                      {" "}
+                      {copy.stepTaughtIn(LANGUAGES[langChip.previousLang].nativeName)}
+                    </span>
+                  </span>
+                )}
               </button>
             </li>
           );

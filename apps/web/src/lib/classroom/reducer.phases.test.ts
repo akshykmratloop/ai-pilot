@@ -32,7 +32,7 @@ describe("classroomReducer - phases", () => {
     const started = classroomReducer(initialClassroomState(), actions.streamStarted());
     const state = classroomReducer(
       started,
-      actions.planStarted(plan.lessonId, "Photosynthesis", "middle"),
+      actions.planStarted(plan.lessonId, "Photosynthesis", "middle", "en"),
     );
     expect(state.lessonId).toBe(plan.lessonId);
     expect(state.topic).toBe("Photosynthesis");

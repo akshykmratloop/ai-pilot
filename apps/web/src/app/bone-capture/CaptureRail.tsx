@@ -15,6 +15,7 @@ export function CaptureRail() {
       steps={[]}
       visuals={{}}
       currentStep={0}
+      langChip={null}
       onSelect={() => undefined}
       className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
     />

@@ -45,7 +45,7 @@ export function ClassroomAside({
   onSelectStep,
   onSend,
 }: ClassroomAsideProps) {
-  const { phase, lesson, visuals, currentStep, chat, answer } = state;
+  const { phase, lesson, visuals, currentStep, chat, answer, langChip } = state;
 
   return (
     <aside className="flex flex-col gap-3 lg:min-h-0">
@@ -63,6 +63,7 @@ export function ClassroomAside({
         steps={lesson?.steps ?? []}
         visuals={visuals}
         currentStep={currentStep}
+        langChip={langChip}
         onSelect={onSelectStep}
         className="max-h-40 shrink-0 rounded-lg border bg-surface lg:max-h-32"
       />
