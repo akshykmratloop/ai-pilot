@@ -39,7 +39,12 @@ eval/**
 `https://github.com/akshykmratloop/ai-pilot` (`origin`, branch `main`) — as of 2026-12-31 there was none, so
 any session holding unpushed local commits should rebase onto `origin/main` rather than assume it is alone.
 CI runs on every push (`.github/workflows/ci.yml`: frozen lockfile → typecheck → lint → format → build →
-vitest → react-doctor, Node 22); a red run blocks nothing automatically yet, but do not push over one.
+vitest → traceability → bench → react-doctor, Node 22); a red run blocks nothing automatically yet, but do
+not push over one. **Since task 1.0b there is a second job, `e2e` (`needs: verify`)**: Playwright 1.66.1
+drives `apps/web/e2e/*.spec.ts` in headless Chromium against servers it starts itself on ports **4100/3100**
+with `LLM_PROVIDER=fake` and `reuseExistingServer: false` — never the development ports, so a suite run can
+never reach a real-keyed provider. Run it with `pnpm test:e2e`; it rebuilds `apps/web/.next` pointed at
+:4100, so run an ordinary `pnpm build` afterwards before using a dev server.
 Because the remote is public, **nothing secret may enter the tree or the history** — the history was verified
 clean before publication and must stay that way. pnpm workspaces; LLM, voice and content-safety vendors live behind provider seams (`providers/<capability>/<vendor>/`, core imports `base`+`registry` only — this now includes a **web-side** seam at `apps/web/src/providers/{stt,tts}/`). `REQUIREMENTS.md` is the requirement contract and is owned by this session's Phase-1a task 1.13. Phase 1a introduces `VISUAL_FORMAT` and `EVENTS_LEGACY` kill switches; `step_visual*` and `ANSWER_VISUAL_INDEX` are deprecated in favour of `board_item` keyed by `visualId` and are retired in Phase 1b.
 

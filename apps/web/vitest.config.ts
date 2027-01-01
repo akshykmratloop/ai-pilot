@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
@@ -9,6 +9,16 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     globals: false,
+    /**
+     * `e2e/` is Playwright's, not vitest's.
+     *
+     * Vitest's default `include` collects every `.test.*` AND `.spec.*` file under the project, so
+     * without this the Playwright specs are picked up by `pnpm -r test` and die on their
+     * `@playwright/test` import. The exclusion is here rather than by naming the specs something
+     * vitest ignores, because `.spec.ts` is what every Playwright convention and editor integration
+     * expects.
+     */
+    exclude: [...configDefaults.exclude, "e2e/**"],
     /**
      * DO NOT set `pool: "vmThreads"` here. Measured 2027-01-01, and it does not work.
      *

@@ -65,3 +65,73 @@ jobs:
       - name: react-doctor
         working-directory: apps/web
         run: npx react-doctor@latest . --fail-on error --offline
+
+  # The L3 layer of plan §6 (task 1.0b). A separate job because it needs a browser and two servers,
+  # and because "the browser case failed" is a more useful result than step 9 of 12 failing.
+  #
+  # `needs: verify` is a trade-off, stated: every green push pays both jobs in sequence, to avoid
+  # spending a browser run on a push that fails lint. The runner is free on a public repo, so the
+  # only cost is wall time.
+  #
+  # There is NO build step here. `packages/protocol` exports its source and has no build, and the web
+  # build happens inside Playwright's own webServer command, which has to own it because
+  # NEXT_PUBLIC_API_URL is inlined at build time.
+  e2e:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The cache key carries the resolved Playwright version, so a version bump re-downloads
+      # instead of silently running against the wrong Chromium revision.
+      - name: Resolve Playwright version
+        id: pw-version
+        working-directory: apps/web
+        run: echo "v=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.pw-version.outputs.v }}
+
+      # Split on the cache hit: --with-deps runs apt install-deps (sudo + network) every time, so on
+      # a hit only the OS dependencies are installed, not the browser. --only-shell because the
+      # config launches the headless shell and never a full Chromium.
+      - name: Install browser and OS dependencies
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: apps/web
+        run: pnpm exec playwright install --only-shell --with-deps chromium
+
+      - name: Install OS dependencies
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: apps/web
+        run: pnpm exec playwright install-deps chromium
+
+      # LLM_PROVIDER=fake is set by the config on the server it starts, so this job makes no paid
+      # model call and needs no repository secret.
+      - name: E2E
+        run: pnpm test:e2e
+
+      # Both directories: the HTML report and the retain-on-failure traces live in different places.
+      # Failure-only, so a passing run uploads nothing.
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+          if-no-files-found: ignore
