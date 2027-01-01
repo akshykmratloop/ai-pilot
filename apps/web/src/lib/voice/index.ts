@@ -14,6 +14,8 @@ export type {
 } from "./types";
 
 export { cleanForSpeech } from "./speechClean";
+export { hindiCardinal, hindiNumber, toLatinDigits } from "./hindiNumbers";
+export { SPOKEN_FORM_LANGS, speechText, spokenForm } from "./spokenForm";
 
 export { createTts, getDefaultTts } from "./tts/registry";
 export { useTts, type UseTtsResult } from "./useTts";

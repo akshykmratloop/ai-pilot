@@ -62,6 +62,18 @@ function runContractTests(name: string, createProvider: () => TtsProvider) {
       return handle.finished;
     });
 
+    /**
+     * Every provider takes the lesson's language and still finishes. What each one DOES with it
+     * differs — a voice, a locale tag, nothing at all for the silent one — so the contract can
+     * only assert that passing it is never a failure. The Hindi spoken form is asserted on the
+     * fake below, where the text it sends is observable.
+     */
+    it("accepts the lesson's language and still completes", () => {
+      const onEnd = vi.fn();
+      const handle = provider.speak("पौधे 340 सेमी लंबे होते हैं।", { lang: "hi", onEnd });
+      return handle.finished.then(() => expect(onEnd).toHaveBeenCalledOnce());
+    });
+
     it("cancelAll stops all speech", () => {
       const onEnd1 = vi.fn();
       const onEnd2 = vi.fn();
@@ -79,3 +91,22 @@ function runContractTests(name: string, createProvider: () => TtsProvider) {
 // Run contract against all implementations
 runContractTests("Fake", () => new FakeTtsProvider());
 runContractTests("Silent", () => new SilentTtsProvider());
+
+/**
+ * The wiring, not the function: `spokenForm` has its own tests, and this asserts that a provider
+ * actually runs the text through it. Without this, every unit test could pass while the string the
+ * student hears still carried "340" and "50%".
+ */
+describe("what a provider sends to the synthesiser", () => {
+  it("is the Hindi spoken form for a Hindi lesson", async () => {
+    const provider = new FakeTtsProvider();
+    await provider.speak("**340** सेमी और 50% पानी", { lang: "hi" }).finished;
+    expect(provider.spokenTexts).toEqual(["तीन सौ चालीस सेमी और पचास प्रतिशत पानी"]);
+  });
+
+  it("is the text as written for an English lesson, markup aside", async () => {
+    const provider = new FakeTtsProvider();
+    await provider.speak("**340** cm and 50% water", { lang: "en" }).finished;
+    expect(provider.spokenTexts).toEqual(["340 cm and 50% water"]);
+  });
+});

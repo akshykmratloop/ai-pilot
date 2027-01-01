@@ -3,7 +3,7 @@
  */
 
 import type { SpeakOptions, SpeechHandle, TtsProvider } from "../../types";
-import { cleanForSpeech } from "../../speechClean";
+import { speechText } from "../../spokenForm";
 
 export class FakeTtsProvider implements TtsProvider {
   readonly name = "fake";
@@ -31,7 +31,9 @@ export class FakeTtsProvider implements TtsProvider {
   }
 
   speak(text: string, options?: SpeakOptions): SpeechHandle {
-    const cleanText = cleanForSpeech(text);
+    // The same transform as the real provider, because `spokenTexts` is what the contract
+    // suite and the V5 assertion read: a fake that skipped it would prove nothing about Hindi.
+    const cleanText = speechText(text, options?.lang ?? "en");
     this.spokenTexts.push(cleanText);
 
     let finishResolver: (() => void) | null = null;

@@ -7,7 +7,7 @@
 import { LANGUAGES, type LangCode } from "@aipilot/protocol";
 import { VoiceError } from "../../types";
 import type { SpeakOptions, SpeechHandle, TtsProvider } from "../../types";
-import { cleanForSpeech } from "../../speechClean";
+import { speechText } from "../../spokenForm";
 import { chunkText } from "./chunking";
 import { createSpeechHandle } from "./helpers";
 import { getVoices, selectVoice } from "./voiceSelection";
@@ -29,10 +29,11 @@ export class WebSpeechTtsProvider implements TtsProvider {
       return createSpeechHandle(Promise.resolve(), () => {});
     }
 
-    const cleanText = cleanForSpeech(text);
+    const lang = options?.lang ?? "en";
+    const cleanText = speechText(text, lang);
     const rate = Math.max(0.5, Math.min(options?.rate ?? 1, 1.5));
 
-    return this.queueSpeech(cleanText, rate, options?.lang ?? "en", options);
+    return this.queueSpeech(cleanText, rate, lang, options);
   }
 
   async hasVoiceFor(lang: LangCode): Promise<boolean> {

@@ -4,7 +4,7 @@
  */
 
 import type { SpeakOptions, SpeechHandle, TtsProvider } from "../../types";
-import { cleanForSpeech } from "../../speechClean";
+import { speechText } from "../../spokenForm";
 
 const WORDS_PER_SECOND = 2.6;
 const MIN_DURATION_MS = 1200;
@@ -17,7 +17,9 @@ export class SilentTtsProvider implements TtsProvider {
   }
 
   speak(text: string, options?: SpeakOptions): SpeechHandle {
-    const cleanText = cleanForSpeech(text);
+    // Through the spoken form too: it is what decides the duration, and a Hindi number is
+    // several words where the digits were one, so the silent estimate would otherwise run short.
+    const cleanText = speechText(text, options?.lang ?? "en");
     const wordCount = cleanText.split(/\s+/).filter((w) => w.length > 0).length;
     const rate = Math.max(0.5, Math.min(options?.rate ?? 1, 1.5));
 
