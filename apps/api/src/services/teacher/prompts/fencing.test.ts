@@ -81,7 +81,19 @@ const BUILDERS: ReadonlyArray<readonly [string, (payload: string) => string]> = 
   ["runtimeErrorPrompt", (p) => runtimeErrorPrompt(p, "senior", "en", step(p), p)],
   [
     "tutorPrompt",
-    (p) => tutorPrompt(plan(p), "middle", "en", 0, p, [{ question: p, answer: p }], true),
+    // Every field of the exchange carries the payload, including the two the store gained in
+    // task 1.12. `tutorPrompt` reads only the question and the answer today; a later version that
+    // splices the stored caption or brief unfenced would fail here rather than in production.
+    (p) =>
+      tutorPrompt(
+        plan(p),
+        "middle",
+        "en",
+        0,
+        p,
+        [{ question: p, answer: p, caption: p, visualBrief: p }],
+        true,
+      ),
   ],
   [
     "tutorPrompt(no history, step index past the end)",

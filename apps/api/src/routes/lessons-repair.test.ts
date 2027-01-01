@@ -25,6 +25,7 @@ async function startLesson(deps: Deps): Promise<{ lessonId: string; app: Fastify
   });
   const plan = parseSse(res.body).find((event) => event.type === "plan");
   if (plan?.type !== "plan") throw new Error("lesson did not produce a plan");
+  hold(deps, plan.plan.lessonId, "plan");
   return { lessonId: plan.plan.lessonId, app: instance };
 }
 
@@ -37,6 +38,7 @@ const repair = (instance: FastifyInstance, id: string, index: number, payload: u
 
 const NIL_ID = "00000000-0000-0000-0000-000000000000";
 const VISUAL_ID = "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21";
+const UNHELD_ID = "1b2c3d4e-5f60-4712-8839-0a1b2c3d4e5f";
 const VALID = {
   errorMessage: "ReferenceError: x is not defined",
   visualId: VISUAL_ID,
@@ -44,6 +46,24 @@ const VALID = {
 };
 /** An answer's picture is named by its origin, not by the index it happens to be addressed at. */
 const ANSWER_REPAIR = { ...VALID, origin: "talk" };
+
+/**
+ * Puts a picture the suite can name into the store (task 1.12).
+ *
+ * The route now refuses to redraw a `visualId` the lesson does not hold, and the pictures a fake
+ * lesson really draws carry random ids. Seeding one under `VISUAL_ID` keeps every assertion in
+ * this file about the id being REUSED, which is what a repair is, rather than about plumbing.
+ */
+function hold(deps: Deps, lessonId: string, origin: "plan" | "talk", stepIndex = 0): void {
+  deps.store.saveItem(lessonId, {
+    visualId: VISUAL_ID,
+    stepIndex,
+    origin,
+    lang: "en",
+    style: "flat_vector",
+    body: { format: "html", kind: "svg", html: GOOD_SVG },
+  });
+}
 
 describe("POST /v1/lessons/:id/steps/:index/repair errors", () => {
   it("returns a 404 problem for an unknown lesson", async () => {
@@ -79,6 +99,25 @@ describe("POST /v1/lessons/:id/steps/:index/repair errors", () => {
     const index = typeof indexOrPath === "number" ? indexOrPath : 0;
     const res = await repair(started.app, started.lessonId, index, payload);
     expect(res.statusCode).toBe(400);
+  });
+
+  /**
+   * The deliverable `TASKS.md:366` recorded as deferred to 1.12. Until the store kept board
+   * items the server trusted whatever id arrived and redrew a real step under it, so a client
+   * could name a picture that never existed and be handed one that did — and pay for it.
+   */
+  it("returns a 404 for a picture this lesson does not hold, before any model call", async () => {
+    const deps = makeDeps();
+    const started = await startLesson(deps);
+    deps.llm.calls.length = 0;
+    const res = await repair(started.app, started.lessonId, 0, {
+      ...VALID,
+      visualId: UNHELD_ID,
+    });
+    expect(res.statusCode).toBe(404);
+    expect(isProblem(res.headers["content-type"])).toBe(true);
+    expect(res.json().detail).toBe("That picture is no longer on the board.");
+    expect(deps.llm.calls).toEqual([]);
   });
 
   it("returns a 503 problem when the provider is unavailable", async () => {

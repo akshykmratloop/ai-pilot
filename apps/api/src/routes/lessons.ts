@@ -11,13 +11,20 @@ import {
 import type { RouteLimits } from "../config";
 import { sendProblem } from "../http/problem";
 import { openSseStream } from "../http/sse";
+import { lessonSnapshot } from "../services/lessonSnapshot";
 import { createLessonEvents, type LessonDeps } from "../services/lessonService";
 import { LessonNotFoundError } from "../services/lessonStore";
 import { answerQuestionEvents } from "../services/questionService";
 import { repairVisualEvents } from "../services/repairService";
 import { restyleVisualEvents } from "../services/restyleService";
 import { startLessonTiming } from "../telemetry/timing";
-import { LESSON_GONE, LessonParamsSchema, pipeEvents, storedLang } from "./lessonHelpers";
+import {
+  LESSON_GONE,
+  LessonParamsSchema,
+  lessonExists,
+  pipeEvents,
+  storedLang,
+} from "./lessonHelpers";
 
 const RepairParamsSchema = z.object({
   id: z.uuid(),
@@ -59,6 +66,28 @@ export function registerLessonRoutes(
     },
   );
 
+  /**
+   * `GET /v1/lessons/:id` — the class this student was already in (K8).
+   *
+   * No `isAvailable()` guard, unlike every route beside it: a replay makes no model call, so a 503
+   * here would refuse to hand back a class that is sitting in memory. It is the one lesson route
+   * that costs nothing, which is the whole point — a browser reload used to buy a second lesson.
+   */
+  app.get(
+    "/v1/lessons/:id",
+    { schema: { params: LessonParamsSchema }, config: limit(limits.lesson) },
+    async (req, reply) => {
+      try {
+        return lessonSnapshot(deps.store, req.params.id);
+      } catch (error) {
+        if (error instanceof LessonNotFoundError) {
+          return sendProblem(reply, 404, LESSON_GONE, req.id);
+        }
+        throw error;
+      }
+    },
+  );
+
   app.post(
     "/v1/lessons/:id/questions",
     {
@@ -70,17 +99,10 @@ export function registerLessonRoutes(
       const lang = storedLang(deps, id);
       if (!deps.llm.isAvailable())
         return sendProblem(reply, 503, strings(lang).api.teacherUnavailable, req.id);
-      try {
-        deps.store.get(id);
-      } catch (error) {
-        if (error instanceof LessonNotFoundError) {
-          return sendProblem(reply, 404, LESSON_GONE, req.id);
-        }
-        throw error;
-      }
+      if (!lessonExists(deps, id)) return sendProblem(reply, 404, LESSON_GONE, req.id);
       const stream = openSseStream(reply);
       const events = answerQuestionEvents(deps, id, req.body, stream.signal);
-      await pipeEvents(deps, stream, events, req.id, lang);
+      await pipeEvents(deps, stream, events, req.id, lang, id);
     },
   );
 
@@ -95,26 +117,24 @@ export function registerLessonRoutes(
       const lang = storedLang(deps, id);
       if (!deps.llm.isAvailable())
         return sendProblem(reply, 503, strings(lang).api.teacherUnavailable, req.id);
-      try {
-        deps.store.get(id);
-      } catch (error) {
-        if (error instanceof LessonNotFoundError) {
-          return sendProblem(reply, 404, LESSON_GONE, req.id);
-        }
-        throw error;
-      }
+      if (!lessonExists(deps, id)) return sendProblem(reply, 404, LESSON_GONE, req.id);
+      if (!deps.store.findItem(id, req.body.visualId))
+        return sendProblem(reply, 404, strings(lang).api.visualGone, req.id);
       const stream = openSseStream(reply);
       const events = repairVisualEvents(deps, id, index, req.body, stream.signal);
-      await pipeEvents(deps, stream, events, req.id, lang);
+      await pipeEvents(deps, stream, events, req.id, lang, id);
     },
   );
 
   /**
    * Draw this step again in another style (E4's click path).
    *
-   * Beside the repair route it mirrors, with the same params and the same two guards in the same
-   * order: an unavailable teacher is a 503 whatever the lesson's state, a missing lesson is a
-   * 404, and only then is an SSE response committed to.
+   * Beside the repair route it mirrors, with the same params and the same three guards in the same
+   * order: an unavailable teacher is a 503 whatever the lesson's state, a missing lesson or a
+   * picture this lesson does not hold is a 404, and only then is an SSE response committed to.
+   *
+   * The `visualId` guard is a tightening, not a loosening: until the store kept board items, a
+   * client could name any id at all and be handed a redraw of a real step.
    */
   app.post(
     "/v1/lessons/:id/steps/:index/restyle",
@@ -127,17 +147,12 @@ export function registerLessonRoutes(
       const lang = storedLang(deps, id);
       if (!deps.llm.isAvailable())
         return sendProblem(reply, 503, strings(lang).api.teacherUnavailable, req.id);
-      try {
-        deps.store.get(id);
-      } catch (error) {
-        if (error instanceof LessonNotFoundError) {
-          return sendProblem(reply, 404, LESSON_GONE, req.id);
-        }
-        throw error;
-      }
+      if (!lessonExists(deps, id)) return sendProblem(reply, 404, LESSON_GONE, req.id);
+      if (!deps.store.findItem(id, req.body.visualId))
+        return sendProblem(reply, 404, strings(lang).api.visualGone, req.id);
       const stream = openSseStream(reply);
       const events = restyleVisualEvents(deps, id, index, req.body, stream.signal);
-      await pipeEvents(deps, stream, events, req.id, lang);
+      await pipeEvents(deps, stream, events, req.id, lang, id);
     },
   );
 }

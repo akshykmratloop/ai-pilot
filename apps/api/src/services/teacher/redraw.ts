@@ -1,6 +1,8 @@
 import {
   strings,
   type ApiStrings,
+  type BoardItem,
+  type ExchangeTurn,
   type LangCode,
   type LessonEvent,
   type LessonPlan,
@@ -11,7 +13,6 @@ import {
 import { errorCodeFor, errorEvent } from "../errorMapping";
 import { withLegacy } from "../legacyEvents";
 import type { LessonDeps } from "../lessonService";
-import type { ExchangeTurn } from "./prompts/tutor";
 import { resolveStyle } from "./styles/registry";
 import { generateVisual, visualBudget } from "./visualGenerator";
 
@@ -35,6 +36,15 @@ export interface RedrawRequest {
    * who changed the look would silently lose the crash protection for it.
    */
   visualId: string;
+  /**
+   * The id of the picture being redrawn FROM, which for a restyle is not the id it comes back
+   * under.
+   *
+   * Carried separately because `visualId` above is the emission id: a restyle mints a fresh one,
+   * and without this the source picture — the one holding the style and the technique the student
+   * is actually looking at — would be unreachable in the store.
+   */
+  sourceVisualId: string;
   /** Where the step's content comes from: a plan step, or the last answer. */
   origin: "plan" | "talk";
   /** Overrides the step's stored style. A restyle always sets it; a repair only after one. */
@@ -51,32 +61,32 @@ export interface RedrawRequest {
  * reserved index, so a talk-origin repair would have redrawn `plan.steps[stepIndex]` — a real
  * step, with the wrong content, replacing a picture the student was looking at.
  *
- * An answer has no stored step to redraw, so it is rebuilt from the last exchange. That
- * reconstruction is honest about what it loses: the original caption and brief were never
- * stored, so the redraw gets generic ones. Task 1.12 persists board items and removes the need.
+ * An answer has no stored step to redraw, so it is rebuilt — but it is no longer GUESSED at. The
+ * exchange supplies the narration, the real caption and the real brief, and the stored board item
+ * supplies the style and the technique the picture was actually drawn in. The fallbacks below are
+ * reached only when the item is gone (evicted, or never stored because the lesson predates the
+ * store), and the copy says so rather than pretending it was the student's picture.
  */
 function stepToRedraw(
   plan: LessonPlan,
   history: readonly ExchangeTurn[],
   stepIndex: number,
-  origin: RedrawRequest["origin"],
+  request: RedrawRequest,
+  source: BoardItem | undefined,
   copy: ApiStrings,
   style: StyleId,
 ): LessonStep | undefined {
-  if (origin === "talk") {
+  if (request.origin === "talk") {
     const lastExchange = history[history.length - 1];
     if (!lastExchange) return undefined;
     return {
       index: stepIndex,
       title: copy.answerTitle,
       narration: lastExchange.answer,
-      caption: copy.answerCaption,
-      visualBrief: copy.answerBrief,
-      visualKind: "svg",
-      // Same reconstruction gap as the caption and brief above: the original answer picture's
-      // style was never stored, so a redraw falls back to the lesson choice. Task 1.12
-      // persists board items and removes the guess.
-      style,
+      caption: lastExchange.caption,
+      visualBrief: lastExchange.visualBrief ?? copy.answerBrief,
+      visualKind: source?.body.kind ?? "svg",
+      style: source?.style ?? style,
       labels: [],
     };
   }
@@ -110,7 +120,8 @@ export async function* redrawVisualEvents(
       plan,
       history,
       stepIndex,
-      request.origin,
+      request,
+      deps.store.findItem(lessonId, request.sourceVisualId),
       strings(lang).api,
       resolveStyle(stored.style, DEFAULT_STYLE),
     );

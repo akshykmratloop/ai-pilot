@@ -19,5 +19,6 @@ export const EN_API: ApiStrings = {
   answerBrief: "An illustration of the answer",
   visualFailed: "Could not draw this picture",
   repairFailed: "Could not redraw this picture",
+  visualGone: "That picture is no longer on the board.",
   stepVisualFailed: "Could not draw this step",
 };

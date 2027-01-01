@@ -151,9 +151,21 @@ export async function* createLessonEvents(
   const work = new AbortController();
   const stop = () => work.abort();
   signal.addEventListener("abort", stop, { once: true });
+  /** Hoisted so the `finally` can drop a record that never reached a plan. */
+  let opened: string | null = null;
   try {
     const startedAt = performance.now();
     const lessonId = randomUUID();
+    /*
+     * The record opens here, with `plan: null`, seconds before `save()` fills it.
+     *
+     * Step 0's picture is drawn by the opener and reaches the store while the planner is still
+     * writing, so without a record already open the first picture a student ever sees would be
+     * the one picture a resumed class could not show. `get()` still throws while the plan is
+     * null, so every 404 guard behaves exactly as it did.
+     */
+    deps.store.open(lessonId, request.level, request.lang, request.style);
+    opened = lessonId;
     // First thing on the wire, before any model call: the board writes the topic in chalk
     // instead of shimmering for as long as the plan takes.
     yield {
@@ -201,5 +213,13 @@ export async function* createLessonEvents(
   } finally {
     signal.removeEventListener("abort", stop);
     work.abort();
+    /*
+     * A lesson that never reached a plan leaves nothing behind.
+     *
+     * `discard` only removes a planless record, so this is a no-op for every class that finished
+     * — and the one thing that stops a blocked topic, or a reload before the plan closed, from
+     * holding the student's own words in memory for the full TTL.
+     */
+    if (opened !== null) deps.store.discard(opened);
   }
 }

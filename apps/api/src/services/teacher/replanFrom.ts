@@ -137,7 +137,7 @@ export async function* replanFromEvents(
 
     lang = request.lang;
     const next = assemble(plan, kept, written, request.lang, fromStepIndex, stream.result().header);
-    deps.store.replacePlan(lessonId, next, request.lang);
+    deps.store.replacePlan(lessonId, next, request.lang, fromStepIndex);
     yield { type: "plan", plan: next };
 
     const visuals = streamVisuals(

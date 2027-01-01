@@ -105,8 +105,32 @@ describe("answerQuestionEvents", () => {
     const id = await startLesson(deps);
     await collect(answerQuestionEvents(deps, id, ask(), noAbort()));
     expect(deps.store.get(id).history).toEqual([
-      { question: "Why are leaves green?", answer: "Good question!" },
+      {
+        question: "Why are leaves green?",
+        answer: "Good question!",
+        // The caption and the brief are kept too (task 1.12): they are what a repair of this
+        // answer's picture used to invent, because the board item carries neither.
+        caption: "Nice",
+        visualBrief: null,
+      },
     ]);
+  });
+
+  /** The brief is the one a picture was actually asked for, so a redraw asks for the same thing. */
+  it("remembers the brief of the answer's picture when there is one", async () => {
+    const deps = makeDeps({
+      teacher_answer: () => ({
+        narration: "Let me draw it.",
+        caption: "A quick sketch",
+        newVisual: { brief: "A leaf with its chloroplasts", kind: "svg" },
+      }),
+    });
+    const id = await startLesson(deps);
+    await collect(answerQuestionEvents(deps, id, ask(), noAbort()));
+    expect(deps.store.get(id).history[0]).toMatchObject({
+      caption: "A quick sketch",
+      visualBrief: "A leaf with its chloroplasts",
+    });
   });
 
   it("reports lesson_not_found for an unknown lesson", async () => {

@@ -26,6 +26,8 @@ export async function* repairVisualEvents(
        * one, and it is what lets the client replace in place instead of appending.
        */
       visualId: request.visualId,
+      /** The same id: a repair redraws the picture it is emitted as. */
+      sourceVisualId: request.visualId,
       origin: request.origin,
       /**
        * Normally absent, and then the stored step's own style is kept. The client sends it only

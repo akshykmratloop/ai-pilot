@@ -32,6 +32,12 @@ export async function* restyleVisualEvents(
        */
       visualId: randomUUID(),
       /**
+       * The picture being restyled FROM. It is the request's own id — the one the client named —
+       * and it is how the redraw reaches the technique the student is looking at rather than
+       * inventing one, now that board items are stored.
+       */
+      sourceVisualId: request.visualId,
+      /**
        * The SOURCE origin, echoed back unchanged, not a `"restyle"` origin of its own. The
        * emitted item has to land in the slot the old picture occupied, and for an answer's
        * picture that slot is `answer.visual` — reached only through `origin: "talk"`. Emitting

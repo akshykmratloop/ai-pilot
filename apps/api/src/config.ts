@@ -27,6 +27,19 @@ const AppEnvSchema = z.object({
   // picture between picks, and ten a minute is already faster than anyone reads a board.
   RESTYLE_RATE_LIMIT_PER_MIN: RouteLimit.default(10),
   MAX_BODY_BYTES: z.coerce.number().int().min(1024).max(1_048_576).default(8192),
+  /*
+   * How many classes are held at once — and, since task 1.12, how much memory that is.
+   *
+   * A stored lesson now keeps its pictures so a reload can put them back, and a picture is an
+   * HTML document capped at `MAX_VISUAL_HTML_CHARS` (120,000). Worst case is 12 items ≈ 1.4 MB
+   * per lesson against ~10 KB before, so 500 is ~700 MB of resident memory in the worst case and
+   * ~480 MB at the realistic 8 planned pictures. This applies whether or not `LESSON_STORE_PATH`
+   * is set: the resume response is served from memory either way.
+   *
+   * The default is deliberately unchanged. Lower it if the deployment's memory is tighter than
+   * that; changing it here as a side effect of adding persistence is how a deployment that was
+   * sized for the old number gets surprised by the new one.
+   */
   MAX_LESSONS: z.coerce.number().int().min(1).max(100_000).default(500),
   LESSON_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(120),
   // Every step of a plan draws at once: the schema caps a plan at 8 steps, so 8 means no

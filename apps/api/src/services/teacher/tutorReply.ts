@@ -1,6 +1,6 @@
-import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
+import type { ExchangeTurn, LangCode, Level, LessonPlan } from "@aipilot/protocol";
 import type { LlmProvider } from "../../providers/llm/base";
-import { TUTOR_SYSTEM, tutorPrompt, type ExchangeTurn } from "./prompts/tutor";
+import { TUTOR_SYSTEM, tutorPrompt } from "./prompts/tutor";
 import { TutorAnswerSchema, type TutorAnswer } from "./schemas";
 
 export interface TutorReplyInput {

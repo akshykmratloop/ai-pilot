@@ -23,7 +23,12 @@ async function main(): Promise<void> {
     logger.warn({ provider: config.LLM_PROVIDER }, "LLM provider unavailable; lessons return 503");
   }
 
-  const store = new LessonStore(config.LESSON_TTL_MINUTES * 60_000, config.MAX_LESSONS);
+  const store = new LessonStore(
+    config.LESSON_TTL_MINUTES * 60_000,
+    config.MAX_LESSONS,
+    Date.now,
+    logger,
+  );
   const deps = {
     llm,
     store,

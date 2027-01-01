@@ -73,8 +73,20 @@ export async function* answerQuestionEvents(
       return;
     }
     const answer = await reply;
-    deps.store.recordExchange(lessonId, { question: request.question, answer: answer.narration });
     const { newVisual } = answer;
+    /**
+     * The caption and the brief are recorded, not only the words.
+     *
+     * They are the two things a repair of this answer's picture used to invent: `BoardItemSchema`
+     * carries neither, so before this a redraw got a generic caption and a generic brief while the
+     * real ones had simply never been kept. They are in scope right here and nowhere later.
+     */
+    deps.store.recordExchange(lessonId, {
+      question: request.question,
+      answer: answer.narration,
+      caption: answer.caption,
+      visualBrief: newVisual?.brief ?? null,
+    });
     yield {
       type: "answer",
       narration: answer.narration,

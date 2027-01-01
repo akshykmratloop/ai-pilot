@@ -97,6 +97,8 @@ describe("repairVisualEvents", () => {
     deps.store.recordExchange(id, {
       question: "Why is the sky blue?",
       answer: "Scatter of light",
+      caption: "Blue light scatters most",
+      visualBrief: "A beam splitting into colours",
     });
 
     const events = await collect(
@@ -122,7 +124,12 @@ describe("repairVisualEvents", () => {
       }),
     });
     const id = await startLesson(deps);
-    deps.store.recordExchange(id, { question: "Why is the sky blue?", answer: "Scatter of light" });
+    deps.store.recordExchange(id, {
+      question: "Why is the sky blue?",
+      answer: "Scatter of light",
+      caption: "Blue light scatters most",
+      visualBrief: "A beam splitting into colours",
+    });
 
     const events = await collect(
       repairVisualEvents(deps, id, 1, repairOf("Error", "talk"), noAbort()),

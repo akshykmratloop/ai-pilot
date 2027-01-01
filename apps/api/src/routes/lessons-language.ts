@@ -5,9 +5,14 @@ import type { RouteLimits } from "../config";
 import { sendProblem } from "../http/problem";
 import { openSseStream } from "../http/sse";
 import type { LessonDeps } from "../services/lessonService";
-import { LessonNotFoundError } from "../services/lessonStore";
 import { replanFromEvents } from "../services/teacher/replanFrom";
-import { LESSON_GONE, LessonParamsSchema, pipeEvents, storedLang } from "./lessonHelpers";
+import {
+  LESSON_GONE,
+  LessonParamsSchema,
+  lessonExists,
+  pipeEvents,
+  storedLang,
+} from "./lessonHelpers";
 
 /**
  * `POST /v1/lessons/:id/language` — teach the rest of this class in another language (C4).
@@ -42,17 +47,10 @@ export function registerLanguageRoute(
       const lang = storedLang(deps, id);
       if (!deps.llm.isAvailable())
         return sendProblem(reply, 503, strings(lang).api.teacherUnavailable, req.id);
-      try {
-        deps.store.get(id);
-      } catch (error) {
-        if (error instanceof LessonNotFoundError) {
-          return sendProblem(reply, 404, LESSON_GONE, req.id);
-        }
-        throw error;
-      }
+      if (!lessonExists(deps, id)) return sendProblem(reply, 404, LESSON_GONE, req.id);
       const stream = openSseStream(reply);
       const events = replanFromEvents(deps, id, req.body, stream.signal);
-      await pipeEvents(deps, stream, events, req.id, lang);
+      await pipeEvents(deps, stream, events, req.id, lang, id);
     },
   );
 }

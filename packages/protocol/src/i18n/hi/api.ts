@@ -19,5 +19,6 @@ export const HI_API: ApiStrings = {
   answerBrief: "जवाब को दिखाता हुआ एक चित्र",
   visualFailed: "यह चित्र नहीं बन सका",
   repairFailed: "यह चित्र दोबारा नहीं बन सका",
+  visualGone: "वह चित्र अब बोर्ड पर नहीं है।",
   stepVisualFailed: "इस चरण का चित्र नहीं बन सका",
 };

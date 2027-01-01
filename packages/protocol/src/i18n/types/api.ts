@@ -12,6 +12,10 @@ import type { ErrorCode } from "../../events";
  * no lesson language to read. Localizing any of them needs a language source of its own (the
  * `aria_lang` cookie of commit 4a, or `Accept-Language`), which is a separate decision; a key
  * nothing can reach would just be a dead entry every language has to carry.
+ *
+ * `visualGone` is the exception that proves the rule: it is a 404 detail too, but the only way to
+ * reach it is with a lesson that WAS found and simply does not hold the named picture — so the
+ * lesson's language is right there to say it in.
  */
 export interface ApiStrings {
   /**
@@ -29,5 +33,7 @@ export interface ApiStrings {
   answerBrief: string;
   visualFailed: string;
   repairFailed: string;
+  /** A repair or restyle named a picture this lesson does not hold — nothing was drawn. */
+  visualGone: string;
   stepVisualFailed: string;
 }

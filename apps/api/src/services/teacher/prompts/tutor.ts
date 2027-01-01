@@ -1,4 +1,4 @@
-import type { LangCode, Level, LessonPlan } from "@aipilot/protocol";
+import type { ExchangeTurn, LangCode, Level, LessonPlan } from "@aipilot/protocol";
 import {
   LANGUAGE_GUIDE,
   LEVEL_GUIDE,
@@ -8,11 +8,6 @@ import {
   paceBlock,
   plain,
 } from "./shared";
-
-export interface ExchangeTurn {
-  question: string;
-  answer: string;
-}
 
 export const TUTOR_SYSTEM = `${TEACHER_PERSONA}
 

@@ -25,6 +25,7 @@ async function startLesson(deps: Deps): Promise<{ lessonId: string; app: Fastify
   });
   const plan = parseSse(res.body).find((event) => event.type === "plan");
   if (plan?.type !== "plan") throw new Error("lesson did not produce a plan");
+  hold(deps, plan.plan.lessonId);
   return { lessonId: plan.plan.lessonId, app: instance };
 }
 
@@ -37,7 +38,26 @@ const restyle = (instance: FastifyInstance, id: string, index: number, payload: 
 
 const NIL_ID = "00000000-0000-0000-0000-000000000000";
 const VISUAL_ID = "9d4b7e10-2c3a-4f58-8b6d-1e5a7c9f0b21";
+const UNHELD_ID = "1b2c3d4e-5f60-4712-8839-0a1b2c3d4e5f";
 const VALID = { visualId: VISUAL_ID, style: "doodle", origin: "plan" };
+
+/**
+ * Puts the picture being restyled into the store (task 1.12).
+ *
+ * The route now refuses an id the lesson does not hold, and a restyle reads the stored item for
+ * the technique the picture was drawn in. `hand_drawn_sketch` so the "chosen style wins"
+ * assertions below cannot pass by accident.
+ */
+function hold(deps: Deps, lessonId: string): void {
+  deps.store.saveItem(lessonId, {
+    visualId: VISUAL_ID,
+    stepIndex: 0,
+    origin: "plan",
+    lang: "en",
+    style: "hand_drawn_sketch",
+    body: { format: "html", kind: "svg", html: GOOD_SVG },
+  });
+}
 
 describe("POST /v1/lessons/:id/steps/:index/restyle errors", () => {
   it("returns a 404 problem for an unknown lesson", async () => {
@@ -72,6 +92,20 @@ describe("POST /v1/lessons/:id/steps/:index/restyle errors", () => {
     const started = await startLesson(makeDeps());
     const res = await restyle(started.app, started.lessonId, index, payload);
     expect(res.statusCode).toBe(400);
+  });
+
+  /** The same tightening as the repair route's, and for the same reason. */
+  it("returns a 404 for a picture this lesson does not hold, before any model call", async () => {
+    const deps = makeDeps();
+    const started = await startLesson(deps);
+    deps.llm.calls.length = 0;
+    const res = await restyle(started.app, started.lessonId, 0, {
+      ...VALID,
+      visualId: UNHELD_ID,
+    });
+    expect(res.statusCode).toBe(404);
+    expect(isProblem(res.headers["content-type"])).toBe(true);
+    expect(deps.llm.calls).toEqual([]);
   });
 
   it("returns a 503 problem when the provider is unavailable", async () => {

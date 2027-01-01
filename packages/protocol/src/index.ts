@@ -8,3 +8,4 @@ export * from "./lesson";
 export * from "./pacing";
 export * from "./board";
 export * from "./events";
+export * from "./resume";

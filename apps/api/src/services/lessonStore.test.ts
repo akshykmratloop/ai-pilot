@@ -44,7 +44,12 @@ describe("LessonStore", () => {
     store.save(plan(ID(1)), "primary", "en", "auto");
     for (let i = 0; i < 6; i += 1) {
       now += 100;
-      store.recordExchange(ID(1), { question: `q${i}`, answer: `a${i}` });
+      store.recordExchange(ID(1), {
+        question: `q${i}`,
+        answer: `a${i}`,
+        caption: `c${i}`,
+        visualBrief: null,
+      });
     }
     const lesson = store.get(ID(1));
     expect(lesson.history.map((turn) => turn.question)).toEqual(["q2", "q3", "q4", "q5"]);
@@ -74,7 +79,7 @@ describe("LessonStore and the style choice", () => {
   it("keeps the choice across a mid-class language switch", () => {
     const store = new LessonStore(1000);
     store.save(plan(ID(1)), "primary", "en", "isometric");
-    store.replacePlan(ID(1), plan(ID(1)), "hi");
+    store.replacePlan(ID(1), plan(ID(1)), "hi", 1);
     const stored = store.get(ID(1));
     expect(stored.lang).toBe("hi");
     // Changing language is not changing style; the re-planned steps must keep the look.
