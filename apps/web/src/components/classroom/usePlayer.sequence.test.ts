@@ -116,6 +116,43 @@ describe("usePlayer speaks a step one sentence at a time", () => {
   });
 });
 
+/**
+ * Markers reach the player as part of the model's narration, so the end-to-end assertion is the one
+ * that matters: the gap obeys them and the synthesiser never hears them.
+ */
+describe("usePlayer obeys the narration's markers", () => {
+  const MARKED = "First we look.[[pause:1200]] Then we [[em:see]] it.";
+
+  it("waits the marked pause instead of the level's gap", () => {
+    const tts = makeTts();
+    vi.mocked(useTts).mockReturnValue(tts);
+    const classroom = withState(makeClassroom(teachingState()), {
+      lesson: lessonWhere({ 0: MARKED }),
+    });
+    renderHook(() => usePlayer(classroom));
+
+    endLast(tts);
+    act(() => void vi.advanceTimersByTime(GAP_MS));
+    expect(spokenTexts(tts)).toHaveLength(1);
+
+    act(() => void vi.advanceTimersByTime(1_200 - GAP_MS));
+    expect(spokenTexts(tts)).toEqual(["First we look.", "Then we see it."]);
+  });
+
+  it("never speaks a marker aloud", () => {
+    const tts = makeTts();
+    vi.mocked(useTts).mockReturnValue(tts);
+    const classroom = withState(makeClassroom(teachingState()), {
+      lesson: lessonWhere({ 0: MARKED }),
+    });
+    renderHook(() => usePlayer(classroom));
+
+    endLast(tts);
+    act(() => void vi.advanceTimersByTime(1_200));
+    expect(spokenTexts(tts).join(" ")).not.toMatch(/\[\[|]]/);
+  });
+});
+
 describe("usePlayer resumes a step where it was left", () => {
   it("continues from the current sentence after a pause, instead of starting again", () => {
     const tts = makeTts();

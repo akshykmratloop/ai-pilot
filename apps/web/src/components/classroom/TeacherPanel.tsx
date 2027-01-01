@@ -47,7 +47,11 @@ export function TeacherPanel({
       >
         <p className="text-sm text-chalk leading-relaxed">
           {spoken && !isPlanning ? (
-            <CaptionWords sentence={spoken} activeWord={caption?.activeWord ?? null} />
+            <CaptionWords
+              sentence={spoken}
+              activeWord={caption?.activeWord ?? null}
+              emphasis={caption?.emphasis}
+            />
           ) : (
             captionText
           )}

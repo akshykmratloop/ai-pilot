@@ -44,13 +44,14 @@ describe("useCaptionTrack", () => {
       sentences: [],
       activeSentence: -1,
       activeWord: null,
+      emphasis: [],
       tier: "C",
     });
   });
 
   it("shows the step's sentences before any of them has begun", () => {
     const { result, controls } = track();
-    act(() => controls.begin(["One.", "Two."], true));
+    act(() => controls.begin({ sentences: ["One.", "Two."] }, true));
     expect(result.current.caption.sentences).toEqual(["One.", "Two."]);
     expect(result.current.caption.activeSentence).toBe(-1);
   });
@@ -60,7 +61,7 @@ describe("useCaptionTrack", () => {
   it("takes the word straight from a boundary event and promotes the voice", () => {
     const { result, controls } = track();
     act(() => controls.setVoice("Google UK English Male"));
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     expect(result.current.caption.tier).toBe("B");
 
     act(() => controls.enter(0, SENTENCE, 4_000));
@@ -78,7 +79,7 @@ describe("useCaptionTrack", () => {
    */
   it("stops the clock fighting a voice that reports its own position", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => controls.word(19));
     act(() => vi.advanceTimersByTime(CLOCK_TICK_MS * 3));
@@ -88,14 +89,14 @@ describe("useCaptionTrack", () => {
   it("remembers which voices report boundaries, per voice", () => {
     const { result, controls } = track();
     act(() => controls.setVoice("reports-them"));
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => controls.word(6));
     act(() => controls.leave(1));
     act(() => controls.end());
 
     // The next step with the same voice is tier A from its first sentence, not from its second.
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     expect(result.current.caption.tier).toBe("A");
 
     // A different voice has still told us nothing.
@@ -107,7 +108,7 @@ describe("useCaptionTrack", () => {
 
   it("walks the words across the expected duration", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     expect(result.current.caption.activeWord).toBe(0);
 
@@ -118,7 +119,7 @@ describe("useCaptionTrack", () => {
 
   it("never walks past the last word, however long the voice takes", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => vi.advanceTimersByTime(20_000));
     expect(result.current.caption.activeWord).toBe(WORDS - 1);
@@ -126,7 +127,7 @@ describe("useCaptionTrack", () => {
 
   it("runs no clock when there is no expected duration", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 0));
     act(() => vi.advanceTimersByTime(10_000));
     expect(result.current.caption.activeWord).toBe(0);
@@ -135,7 +136,7 @@ describe("useCaptionTrack", () => {
   it("re-snaps the voice's pace from what the sentence really took", () => {
     const { controls } = track();
     act(() => controls.setVoice("slow-one"));
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => vi.advanceTimersByTime(6_000));
     act(() => controls.leave(1));
@@ -150,7 +151,7 @@ describe("useCaptionTrack", () => {
   it("learns nothing from a sentence that was shown rather than spoken", () => {
     const { controls } = track();
     act(() => controls.setVoice("untouched"));
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => vi.advanceTimersByTime(6_000));
     act(() => controls.leave(0));
@@ -161,7 +162,7 @@ describe("useCaptionTrack", () => {
 
   it("has no word to point at when the step is only shown", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], false));
+    act(() => controls.begin({ sentences: [SENTENCE] }, false));
     expect(result.current.caption.tier).toBe("C");
 
     act(() => controls.enter(0, SENTENCE, 4_000));
@@ -174,13 +175,13 @@ describe("useCaptionTrack", () => {
   it("stays at tier C even for a voice known to report boundaries", () => {
     const { result, controls } = track();
     act(() => controls.setVoice("reports-them"));
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => controls.word(6));
     act(() => controls.end());
 
     // Muted now: the voice still reports boundaries, but it is not saying anything.
-    act(() => controls.begin([SENTENCE], false));
+    act(() => controls.begin({ sentences: [SENTENCE] }, false));
     act(() => controls.setVoice("reports-them"));
     expect(result.current.caption.tier).toBe("C");
   });
@@ -189,7 +190,7 @@ describe("useCaptionTrack", () => {
 
   it("clears the position and the clock when the step ends", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => controls.end());
     expect(result.current.caption).toMatchObject({ activeSentence: -1, activeWord: null });
@@ -202,7 +203,7 @@ describe("useCaptionTrack", () => {
 
   it("ignores a boundary that arrives after the sentence is over", () => {
     const { result, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => controls.leave(1));
     act(() => controls.word(19));
@@ -217,7 +218,7 @@ describe("useCaptionTrack", () => {
    */
   it("keeps one control object however much the caption moves", () => {
     const { result, rerender, controls } = track();
-    act(() => controls.begin([SENTENCE], true));
+    act(() => controls.begin({ sentences: [SENTENCE] }, true));
     act(() => controls.enter(0, SENTENCE, 4_000));
     act(() => vi.advanceTimersByTime(2_000));
     act(() => controls.word(19));

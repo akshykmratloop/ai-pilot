@@ -4,9 +4,8 @@ import { tempo, type Level } from "@aipilot/protocol";
 import { useCallback, useRef } from "react";
 import { useLang } from "@/lib/i18n";
 import { useTts } from "@/lib/voice";
-import { runSequence, type SequenceSentence } from "@/lib/voice/sequencer";
-import { splitSentences } from "@/lib/voice/sentences";
-import { speechText } from "@/lib/voice/spokenForm";
+import { stepScript, type ResolvedCue } from "@/lib/voice/narrationScript";
+import { runSequence } from "@/lib/voice/sequencer";
 import { pacedWpm } from "@/lib/voice/voiceCalibration";
 import { estimateDurationMs } from "@/lib/voice/wordClock";
 import { readingPlanMs } from "./playerTiming";
@@ -17,6 +16,16 @@ export interface NarrateOptions {
   resume?: boolean;
   /** Hold before the first sentence — the think pause owed by a previous step's question. */
   leadInMs?: number;
+  /**
+   * A `[[cue:name@word]]` has reached its word.
+   *
+   * Nothing passes this yet: the board that acts on a cue arrives with the engine in task 1.8a, so
+   * D6 is **not** claimed as satisfied here. What this commit delivers is the grammar, the
+   * resolution and the firing point — asking the model for cues before anything acts on them would
+   * be worse than not asking, which is why commit 7's prompt will name `[[pause:]]` and `[[em:]]`
+   * only.
+   */
+  onCue?: (cue: ResolvedCue) => void;
 }
 
 export interface Narrator {
@@ -56,26 +65,29 @@ export function useNarrator(isMuted: boolean, level: Level): Narrator {
 
   const narrate = useCallback(
     (text: string, onDone: () => void, options?: NarrateOptions): (() => void) => {
-      // Transform first, then split, so the sentences ARE the strings the synthesiser is given:
-      // markup can no longer hide a sentence boundary, and task 1.10's caption is built from the
-      // same array. `prepared` below is what stops the provider transforming them a second time.
-      const spokenWhole = speechText(text, lang);
-      const parts = splitSentences(spokenWhole, lang);
+      // Markers out, then the spoken form, then the split — so the sentences ARE the strings the
+      // synthesiser is given (markup can no longer hide a boundary, and no marker can be read
+      // aloud), and the caption is built from the same array. `prepared` below is what stops the
+      // provider transforming them a second time.
       const pace = tempo(level, lang, 1.0);
+      const script = stepScript(text, lang, pace);
+      const { sentences } = script;
+      const parts = sentences.map((sentence) => sentence.text);
       const readFor = readingPlanMs(parts, level, lang);
       const silent = isMuted || !supported || voiceMissing;
-
-      const sentences: SequenceSentence[] = parts.map((sentence) => ({
-        text: sentence,
-        // A question gets the think pause instead of the ordinary gap: long enough for a child to
-        // actually answer it, per level, rather than the same half second as any other sentence.
-        pauseAfterMs: /[?？]\s*$/.test(sentence) ? pace.thinkMs : pace.gapMs,
-      }));
 
       if (progress.current.text !== text) progress.current = { text, index: 0 };
       const startAt = options?.resume ? progress.current.index : 0;
 
-      controls.begin(parts, !silent);
+      controls.begin(
+        {
+          sentences: parts,
+          emphasis: script.emphasis,
+          cues: script.cues,
+          onCue: options?.onCue,
+        },
+        !silent,
+      );
 
       const read = (sentence: string, index: number, done: () => void): (() => void) => {
         const ms = readFor[index] ?? 0;

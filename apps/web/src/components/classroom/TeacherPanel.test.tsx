@@ -13,7 +13,7 @@ afterEach(cleanup);
  * test: whether a word is marked is `CaptionWords`' business and is tested beside it.
  */
 function saying(text: string): Caption {
-  return { sentences: [text], activeSentence: 0, activeWord: null, tier: "C" };
+  return { sentences: [text], activeSentence: 0, activeWord: null, emphasis: [], tier: "C" };
 }
 
 /**

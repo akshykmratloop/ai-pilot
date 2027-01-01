@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import type { ResolvedCue } from "@/lib/voice/narrationScript";
 import {
   noteSentencePace,
   noteWordBoundary,
@@ -16,6 +17,8 @@ export interface Caption {
   readonly activeSentence: number;
   /** null at tier C, where there is no word timing to have. */
   readonly activeWord: number | null;
+  /** Word indexes to emphasise in the ACTIVE sentence, from its `[[em:]]` markers. */
+  readonly emphasis: readonly number[];
   readonly tier: CaptionTier;
 }
 
@@ -23,8 +26,21 @@ export const EMPTY_CAPTION: Caption = {
   sentences: [],
   activeSentence: -1,
   activeWord: null,
+  emphasis: [],
   tier: "C",
 };
+
+const NO_WORDS: readonly number[] = [];
+
+/** A step as the caption needs it: what to show, what to stress, and what to tell the board. */
+export interface CaptionScript {
+  readonly sentences: readonly string[];
+  /** Parallel to `sentences`; the word indexes each one emphasises. */
+  readonly emphasis?: ReadonlyArray<readonly number[]>;
+  readonly cues?: readonly ResolvedCue[];
+  /** Called once per cue, when its word is reached. There is no board consumer until task 1.8a. */
+  readonly onCue?: (cue: ResolvedCue) => void;
+}
 
 /** How often the tier-B clock moves the highlight. Fine enough to look live, coarse enough to be free. */
 export const CLOCK_TICK_MS = 100;
@@ -39,7 +55,7 @@ export const CLOCK_TICK_MS = 100;
  */
 export interface CaptionControls {
   /** A new step, and whether it is going to be spoken or only shown. */
-  begin(sentences: readonly string[], spoken: boolean): void;
+  begin(script: CaptionScript, spoken: boolean): void;
   /** Which voice is speaking, from the provider's `onStart`. */
   setVoice(voiceURI: string | null): void;
   /** Sentence `index` has begun. `expectedMs` drives the clock; 0 means do not run one. */
@@ -100,18 +116,43 @@ export function useCaptionTrack(): CaptionTrack {
   const clock = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   /** Tier C's condition, as a ref, because the clock is started before a render can read the tier. */
   const spoken = useRef(false);
+  const script = useRef<CaptionScript>({ sentences: [] });
+  /** Cues already delivered, so a boundary and a clock tick cannot fire the same one twice. */
+  const fired = useRef(new Set<string>());
 
   const stopClock = useCallback(() => {
     if (clock.current !== undefined) clearInterval(clock.current);
     clock.current = undefined;
   }, []);
 
-  const begin = useCallback((sentences: readonly string[], isSpoken: boolean) => {
+  /**
+   * Deliver every cue of this sentence the voice has now reached.
+   *
+   * Called from both word paths, because which path is live is a property of the voice: tier A
+   * fires on the boundary event, tier B on the clock. Firing is a side effect, so it cannot live
+   * inside the state updater, and a `Set` rather than a high-water mark because a cue must survive
+   * a word index that moves backwards when a boundary corrects the clock.
+   */
+  const fireCues = useCallback((index: number, word: number) => {
+    const { cues, onCue } = script.current;
+    if (cues === undefined || onCue === undefined) return;
+    for (const cue of cues) {
+      const key = `${cue.name}@${cue.sentence}.${cue.word}`;
+      if (cue.sentence !== index || cue.word > word || fired.current.has(key)) continue;
+      fired.current.add(key);
+      onCue(cue);
+    }
+  }, []);
+
+  const begin = useCallback((next: CaptionScript, isSpoken: boolean) => {
     spoken.current = isSpoken;
+    script.current = next;
+    fired.current.clear();
     setCaption({
-      sentences: [...sentences],
+      sentences: [...next.sentences],
       activeSentence: -1,
       activeWord: null,
+      emphasis: NO_WORDS,
       tier: isSpoken ? speakingTier(voice.current) : "C",
     });
   }, []);
@@ -131,6 +172,7 @@ export function useCaptionTrack(): CaptionTrack {
         ...current,
         activeSentence: index,
         activeWord: current.tier === "C" ? null : 0,
+        emphasis: script.current.emphasis?.[index] ?? NO_WORDS,
       }));
       stopClock();
       // No clock at tier C: nothing is being said, so a moving word would claim a position that
@@ -138,21 +180,28 @@ export function useCaptionTrack(): CaptionTrack {
       if (expectedMs <= 0 || !spoken.current) return;
       clock.current = setInterval(() => {
         const at = live.current;
-        if (!at) return;
+        // A tier-A voice reports its own position, so the clock must neither move the word nor
+        // fire a cue: an estimate is a guessed position, and D3 forbids firing at one.
+        if (!at || speakingTier(voice.current) === "A") return;
         const word = wordAtElapsed(at.starts, at.chars, Date.now() - at.startedAt, expectedMs);
-        // A tier-A voice reports its own position, so the clock must not fight it.
-        setCaption((current) => (current.tier === "A" ? current : withWord(current, word)));
+        setCaption((current) => withWord(current, word));
+        fireCues(at.index, word);
       }, CLOCK_TICK_MS);
     },
-    [stopClock],
+    [fireCues, stopClock],
   );
 
-  const word = useCallback((charIndex: number) => {
-    noteWordBoundary(voice.current);
-    const at = live.current;
-    if (!at) return;
-    setCaption((current) => withWord(current, wordAtChar(at.starts, charIndex), "A"));
-  }, []);
+  const word = useCallback(
+    (charIndex: number) => {
+      noteWordBoundary(voice.current);
+      const at = live.current;
+      if (!at) return;
+      const word = wordAtChar(at.starts, charIndex);
+      setCaption((current) => withWord(current, word, "A"));
+      fireCues(at.index, word);
+    },
+    [fireCues],
+  );
 
   const leave = useCallback(
     (rate: number) => {

@@ -73,6 +73,30 @@ describe("CaptionWords", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("stresses the words the lesson marked", () => {
+    const { container } = render(
+      <CaptionWords sentence="Chlorophyll catches the light" activeWord={3} emphasis={[0]} />,
+    );
+    const [first] = spans(container);
+    expect(first).toHaveTextContent("Chlorophyll");
+    expect(first?.className).toContain("text-accent-1");
+    expect(first?.className).toContain("font-semibold");
+  });
+
+  /**
+   * Where Aria is now matters more than what the lesson wanted stressed, so the bright chalk wins
+   * the colour — but the weight stays, or the stress would vanish as she passed over it.
+   */
+  it("keeps the spoken word bright when it is also stressed", () => {
+    const { container } = render(
+      <CaptionWords sentence="Chlorophyll catches the light" activeWord={0} emphasis={[0]} />,
+    );
+    const [first] = spans(container);
+    expect(first?.className).toContain("text-chalk");
+    expect(first?.className).not.toContain("text-accent-1");
+    expect(first?.className).toContain("font-semibold");
+  });
+
   /**
    * The mark is colour and weight, and the word still advances under reduced motion, because which
    * word is being said is information. Only the fade between words goes.
