@@ -19,6 +19,9 @@ function node(family: NodeFamily, id: string): SceneEntry {
     numbers: [],
     strings: [],
     color: null,
+    anchors: [],
+    glyph: null,
+    keyword: null,
     options: {},
     cue: null,
   };

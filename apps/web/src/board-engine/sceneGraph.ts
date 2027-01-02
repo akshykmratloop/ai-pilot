@@ -56,6 +56,20 @@ export interface SceneNode {
   strings: string[];
   /** A palette token (`y`, `b`, ...) or a `#hex`; null when the command declared no colour. */
   color: string | null;
+  /**
+   * The ids or `x,y` pairs an `arr` connects, in order (G12). Empty for every other command.
+   *
+   * Held separately from `numbers`/`strings` because an anchor is a `word` token and used to be
+   * dropped entirely — an arrow reached the renderer not knowing what it joined.
+   */
+  anchors: readonly string[];
+  /** `ico`'s stencil name or emoji (G13); null elsewhere. */
+  glyph: string | null;
+  /**
+   * The variant a command selects: a `3d` primitive, a `chart` kind, a `sim` model, a `light` type,
+   * an `env` preset. Null when the command has no variant.
+   */
+  keyword: string | null;
   options: Readonly<Record<string, string>>;
   cue: Cue | null;
 }

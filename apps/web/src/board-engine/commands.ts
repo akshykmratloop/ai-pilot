@@ -110,7 +110,20 @@ export function isModifier(token: Token): boolean {
   );
 }
 
-export type ArityCheck = { ok: true } | { ok: false; detail: string };
+/**
+ * The outcome of an arity check, carrying WHICH token filled WHICH slot.
+ *
+ * `filled` is aligned to `spec.slots`, with `null` where an optional slot was omitted; `extra` holds
+ * the tokens a `repeat` tail absorbed. Returning this rather than a bare boolean is what fixes three
+ * defects that shipped in slice 1 and shared one cause: the walk below is the only code that knows
+ * which slot a token actually landed in, and it used to discard that. `colorOf` then re-guessed the
+ * colour by fixed index (wrong whenever an optional label was omitted) and the word-kind tokens in
+ * `anchor` and `glyph` slots were dropped on the floor, so an `arr` did not know what it connected
+ * and an `ico` had no glyph.
+ */
+export type ArityCheck =
+  | { ok: true; filled: readonly (Token | null)[]; extra: readonly Token[] }
+  | { ok: false; detail: string };
 
 /**
  * Checks a slot sequence against the argument tokens, allowing an OMITTED optional slot.
@@ -133,7 +146,10 @@ export function checkSlots(
     };
   }
 
+  const filled: (Token | null)[] = spec.slots.map(() => null);
+  const extra: Token[] = [];
   let slotIndex = 0;
+
   for (const [index, token] of args.entries()) {
     while (slotIndex < spec.slots.length) {
       const slot = spec.slots[slotIndex];
@@ -149,14 +165,18 @@ export function checkSlots(
     }
 
     if (slotIndex >= spec.slots.length) {
-      if (spec.repeat !== undefined && fitsSlot(token, spec.repeat)) continue;
+      if (spec.repeat !== undefined && fitsSlot(token, spec.repeat)) {
+        extra.push(token);
+        continue;
+      }
       return { ok: false, detail: `unexpected argument at ${index}` };
     }
+    filled[slotIndex] = token;
     slotIndex += 1;
   }
 
   return slotIndex >= spec.required
-    ? { ok: true }
+    ? { ok: true, filled, extra }
     : { ok: false, detail: `expected at least ${spec.required} arguments` };
 }
 
@@ -218,7 +238,9 @@ export function partsOf(
   return { id, keyword, args: slots.slice(1), modifiers };
 }
 
-export type NodeCheck = { ok: true; parts: LineParts } | { ok: false; detail: string };
+export type NodeCheck =
+  | { ok: true; parts: LineParts; filled: readonly (Token | null)[]; extra: readonly Token[] }
+  | { ok: false; detail: string };
 
 /**
  * Splits and validates a node line in one call — the parser's only entry point for one.
@@ -247,5 +269,7 @@ export function checkNode(tokens: readonly Token[], spec: CommandSpec): NodeChec
   }
 
   const arity = checkSlots(parts.args, spec);
-  return arity.ok ? { ok: true, parts } : { ok: false, detail: arity.detail };
+  return arity.ok
+    ? { ok: true, parts, filled: arity.filled, extra: arity.extra }
+    : { ok: false, detail: arity.detail };
 }

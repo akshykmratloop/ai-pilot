@@ -103,3 +103,99 @@ describe("parseScene never throws", () => {
     expect(result.repairs[0]).toMatchObject({ line: 0, kind: "header_mismatch" });
   });
 });
+
+/**
+ * Three defects that SHIPPED in slice 1 and were found by the slice-2 plan review. All three share
+ * one cause: `checkSlots` did the optional-slot walk and then discarded what it learned, so the node
+ * builder had to re-guess by fixed index and every word-kind token fell on the floor.
+ *
+ * Slice 1's tests asserted node counts and strings and never once asserted an anchor, a colour or a
+ * clamped coordinate — which is why a scene could report 9 nodes, 1 verb and 0 skips while the
+ * arrows did not know what they joined.
+ */
+describe("what the slot walk learns must reach the node", () => {
+  it("keeps an arrow's anchors, so it knows what it connects (G12)", () => {
+    const result = parse('S flat_vector en\narr l1 sun leaf "light" y\n');
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.anchors).toEqual(["sun", "leaf"]);
+  });
+
+  it("keeps a coordinate-pair anchor as written", () => {
+    const result = parse("S flat_vector en\narr l1 10,20 leaf\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.anchors).toEqual(["10,20", "leaf"]);
+  });
+
+  it("keeps an ico's stencil glyph (G13)", () => {
+    const result = parse("S flat_vector en\nico s 22 18 sun 14\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.glyph).toBe("sun");
+  });
+
+  it("keeps the variant keyword of every command that has one", () => {
+    const cases: Array<[string, string]> = [
+      ["3d sph earth 0 0 0 4", "sph"],
+      ['chart r bar 1 2 3 4 "A:1"', "bar"],
+      ["sim s pendulum", "pendulum"],
+    ];
+    for (const [line, expected] of cases) {
+      const result = parse(`S flat_vector en\n${line}\n`);
+      const node = result.doc.entries.find((e) => e.entry === "node");
+      expect(node?.entry === "node" && node.keyword).toBe(expected);
+    }
+  });
+
+  /**
+   * The case the review found in §3.1's flagship scene: `arr l2 co2 leaf d` omits its optional label,
+   * so the colour sits where the label would have been. Reading `args[slots.indexOf("color")]` found
+   * `undefined` and three of that scene's four arrows drew in fallback chalk.
+   */
+  it.each([
+    ["an arrow with its label omitted", "arr l1 co2 leaf d", "d"],
+    ["an arrow with both present", 'arr l1 co2 leaf "x" b', "b"],
+    ["a circle with its label omitted", "circ c 10 10 5 b", "b"],
+    ["a circle with both present", 'circ c 10 10 5 "CO₂" d', "d"],
+    ["a box with its label omitted", "box a 1 2 3 4 g", "g"],
+    ["a hex colour", "circ c 10 10 5 #a1b2c3", "#a1b2c3"],
+  ])("keeps the colour of %s", (_name, line, expected) => {
+    const result = parse(`S flat_vector en\n${line}\n`);
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.color).toBe(expected);
+  });
+
+  it("reports no colour when the command declares none", () => {
+    const result = parse("S flat_vector en\nico s 22 18 sun 14\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.color).toBeNull();
+  });
+});
+
+/** §3.1's third tolerance property. `clampNumber` shipped unit-tested and with no caller. */
+describe("numbers are clamped, not passed through", () => {
+  it("clamps a 2D coordinate past the canvas and reports a repair", () => {
+    const result = parse("S flat_vector en\nbox a 999 999 500 500\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.numbers).toEqual([160, 160, 160, 160]);
+    expect(result.repairs.some((r) => r.kind === "clamped")).toBe(true);
+    expect(result.skipped).toEqual([]);
+  });
+
+  it("clamps a negative coordinate", () => {
+    const result = parse("S flat_vector en\nbox a -900 -900 5 5\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.numbers.slice(0, 2)).toEqual([-160, -160]);
+  });
+
+  it("leaves an in-range coordinate alone and reports nothing", () => {
+    const result = parse("S flat_vector en\nbox a 10 20 30 40\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.numbers).toEqual([10, 20, 30, 40]);
+    expect(result.repairs).toEqual([]);
+  });
+
+  it("gives a 3D object the world bound, not the 2D canvas", () => {
+    const result = parse("S flat_vector en\n3d sph earth 300 -300 0 4\n");
+    const node = result.doc.entries.find((e) => e.entry === "node");
+    expect(node?.entry === "node" && node.numbers.slice(0, 3)).toEqual([200, -200, 0]);
+  });
+});

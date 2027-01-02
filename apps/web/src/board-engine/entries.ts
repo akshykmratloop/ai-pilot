@@ -6,11 +6,11 @@
  * a `State` and appends to it, everything there decides which of these to call.
  */
 
-import { checkNode, checkVerbSlots, partsOf, type LineParts, type NodeCheck } from "./commands";
+import { checkNode, checkVerbSlots, partsOf, type NodeCheck } from "./commands";
 import type { CommandSpec, VerbSpec } from "./commandTable";
 import { cueFor, openScope, type CueScope } from "./cues";
 import { CAPS, objectCountOf, type Repair, type SceneEntry, type Skip } from "./sceneGraph";
-import { boundLabel } from "./text";
+import { anchorsOf, boundStrings, clampNumbers, glyphOf, wordAt } from "./nodeFields";
 import type { Token } from "./tokens";
 
 export interface State {
@@ -78,42 +78,6 @@ export function applyHeader(
   }
 }
 
-/**
- * Bounds every quoted string on a line, recording truncations and strips as repairs.
- *
- * The cap is the COMMAND's, not a single label cap (G10). A chart's data and a layout's node list
- * get 400 graphemes, a `path` 600, a `tex` 200; capping all of them at a label's 60 would cut the
- * tail off a five-item flow and the last data points off a chart, which reads as the model having
- * omitted them rather than as a truncation.
- */
-function boundStrings(state: State, args: readonly Token[], line: number, cap: number): Token[] {
-  return args.map((token) => {
-    if (token.kind !== "string") return token;
-    const bounded = boundLabel(token.value, cap);
-    if (bounded.truncated) {
-      state.repairs.push({ line, kind: "truncated", detail: `string cut to ${cap}` });
-    }
-    if (bounded.stripped) {
-      state.repairs.push({ line, kind: "invisible_stripped", detail: "label held invisibles" });
-    }
-    return { kind: "string", value: bounded.text };
-  });
-}
-
-/**
- * The colour, read from the slot the spec DECLARES as the colour slot.
- *
- * Not "the first bare word": `arr a1 sun leaf` has two bare words before any colour, and taking the
- * first would paint every arrow in whatever its source object is called — which, for the one-letter
- * palette ids of G8, is sometimes itself a valid colour and so would pass unnoticed.
- */
-function colorOf(args: readonly Token[], slots: readonly string[]): string | null {
-  const index = slots.indexOf("color");
-  if (index < 0) return null;
-  const token = args[index];
-  return token !== undefined && token.kind === "word" ? token.value : null;
-}
-
 function inlineCue(modifiers: readonly Token[]) {
   const cue = modifiers.find((token) => token.kind === "cue");
   return cue !== undefined && cue.kind === "cue" ? cue.cue : null;
@@ -134,18 +98,28 @@ function overCap(state: State, spec: CommandSpec): boolean {
 
 function pushNode(
   state: State,
-  parts: LineParts,
+  checked: NodeCheck & { ok: true },
   line: number,
   command: string,
   spec: CommandSpec,
 ) {
+  const { parts, filled, extra } = checked;
   const bounded = boundStrings(state, parts.args, line, spec.stringCap ?? CAPS.label);
   if (command === "cap") {
     const first = bounded[0];
     state.caption = first !== undefined && first.kind === "string" ? first.value : null;
   }
-  if (parts.id !== null) state.ids.set(parts.id, line);
 
+  const raw = [...bounded, ...extra]
+    .filter((token) => token.kind === "number")
+    .map((token) => token.value);
+  const numbers = clampNumbers(state, raw, line, spec.family === "object3d");
+  if (numbers === null) {
+    skip(state, line, "malformed", "bad_number", "a coordinate was not a finite number");
+    return;
+  }
+
+  if (parts.id !== null) state.ids.set(parts.id, line);
   state.entries.push({
     entry: "node",
     line,
@@ -154,9 +128,14 @@ function pushNode(
     // A command with no id of its own still needs a handle for the renderer; it is not registered
     // in `ids`, so it cannot collide with anything a later line declares.
     id: parts.id ?? `${command}_${line}`,
-    numbers: bounded.filter((token) => token.kind === "number").map((token) => token.value),
+    numbers,
     strings: bounded.filter((token) => token.kind === "string").map((token) => token.value),
-    color: colorOf(bounded, spec.slots),
+    color: wordAt(filled, spec.slots, "color"),
+    anchors: anchorsOf(filled, spec.slots),
+    glyph: glyphOf(filled, spec.slots),
+    // For `3d` the variant precedes the id and `partsOf` lifted it out; for `chart`/`sim`/`light`/
+    // `env`/`post` it filled slot 0 like any other argument.
+    keyword: parts.keyword ?? wordAt(filled, spec.slots, "keyword"),
     options: optionsOf(parts.modifiers),
     cue: cueFor(state.scope, inlineCue(parts.modifiers)),
   });
@@ -183,7 +162,7 @@ export function addNode(
     skip(state, line, "malformed", "duplicate_id", `"${id}" is already declared`);
     return;
   }
-  pushNode(state, checked.parts, line, command, spec);
+  pushNode(state, checked, line, command, spec);
 }
 
 function secondsOf(modifiers: readonly Token[], kind: "delay" | "duration"): number | null {
