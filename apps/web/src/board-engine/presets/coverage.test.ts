@@ -15,7 +15,16 @@ import { BOARD_VARS, DRAWN_PRESETS, FALLBACK_PRESET, NOT_YET_DRAWN, presetFor } 
  * board; with it, a renamed style is a failing test.
  */
 
-const SVG_STYLE_IDS = STYLE_IDS.filter((id) => STYLE_CATALOG[id].renderer === "svg");
+/**
+ * Both renderers this slice ships, which is the set `NOT_YET_DRAWN` has to account for.
+ *
+ * It was `renderer === "svg"` alone until slice 2c: with the sketch renderer landed, a style whose
+ * catalog renderer is `"sketch"` is as drawable as an svg one, and leaving it out of the completeness
+ * check would let a fourth sketch style appear in the catalog and be accounted for by neither map.
+ */
+const DRAWABLE_STYLE_IDS = STYLE_IDS.filter(
+  (id) => STYLE_CATALOG[id].renderer === "svg" || STYLE_CATALOG[id].renderer === "sketch",
+);
 const DRAWN_IDS = DRAWN_PRESETS.map((preset) => preset.id);
 
 /** Narrow a board-side string to a catalog key, failing loudly rather than casting. */
@@ -31,9 +40,9 @@ describe("the board's preset ids agree with STYLE_CATALOG", () => {
   });
 
   /** The direction that matters most: a style nobody draws must be recorded, not discovered. */
-  it("accounts for every svg-rendered style, drawn or assigned", () => {
+  it("accounts for every svg- and sketch-rendered style, drawn or assigned", () => {
     const accounted = new Set([...DRAWN_IDS, ...Object.keys(NOT_YET_DRAWN)]);
-    expect(SVG_STYLE_IDS.filter((id) => !accounted.has(id))).toEqual([]);
+    expect(DRAWABLE_STYLE_IDS.filter((id) => !accounted.has(id))).toEqual([]);
   });
 
   it("never lists an id as both drawn and not yet drawn", () => {
@@ -45,9 +54,30 @@ describe("the board's preset ids agree with STYLE_CATALOG", () => {
     for (const id of Object.keys(NOT_YET_DRAWN)) catalogEntry(id);
   });
 
-  /** Claiming `doodle` here would draw a sketch style with flat geometry and report success. */
-  it("claims only styles whose catalog renderer is svg", () => {
-    for (const id of DRAWN_IDS) expect(catalogEntry(id)?.renderer).toBe("svg");
+  it("claims only styles one of this slice's two renderers can draw", () => {
+    for (const id of DRAWN_IDS) expect(["svg", "sketch"]).toContain(catalogEntry(id)?.renderer);
+  });
+
+  /**
+   * The assertion slice 2c exists to make, in BOTH directions — the single check that `sketch` is not
+   * merely a field somebody set.
+   *
+   * Until this slice the rule was "every claimed style's renderer is `svg`", which was true and
+   * useless the moment a sketch style was claimed: weakening it to "svg or sketch" would let
+   * `doodle` ship with `sketch: null`, draw R2's exact straight-edged geometry, and report success.
+   * The catalog's `renderer` and the preset's `sketch` are two descriptions of the same decision, so
+   * they are compared rather than both trusted.
+   *
+   * A false negative (sketch renderer, `sketch: null`) is flat geometry sold as hand-drawn. A false
+   * positive (svg renderer, a `RoughStyle`) is the reference flat look quietly redrawn by hand — and
+   * that one would also break `render.test.ts`'s "no element attribute changed" restyle assertion,
+   * at a distance, with nothing naming this table.
+   */
+  it("carries a RoughStyle if and only if the catalog calls the style sketch-rendered", () => {
+    for (const preset of DRAWN_PRESETS) {
+      const sketchRendered = catalogEntry(preset.id)?.renderer === "sketch";
+      expect(preset.sketch !== null, `${preset.id} renderer vs sketch`).toBe(sketchRendered);
+    }
   });
 
   /** This slice has no layout engine, so a claimed layout style would silently lose its layout. */
@@ -81,9 +111,12 @@ describe("presetFor", () => {
   });
 
   it("falls back and says so for a style it does not draw", () => {
-    // `doodle` is a real catalog style this renderer cannot draw, which is the case that matters:
-    // the producer asked for something legitimate and gets a board rather than an exception.
-    expect(presetFor("doodle")).toEqual({ preset: FALLBACK_PRESET, fellBack: true });
+    // `motion_graphics` is a real catalog style this slice does not draw (`NOT_YET_DRAWN`, 1.8d),
+    // which is the case that matters: the producer asked for something legitimate and gets a board
+    // rather than an exception. It was `doodle` until slice 2c drew `doodle` — a test whose subject
+    // becomes supported is a test that silently stops covering anything, so it moved rather than
+    // being deleted.
+    expect(presetFor("motion_graphics")).toEqual({ preset: FALLBACK_PRESET, fellBack: true });
   });
 
   it("falls back for a string that is not a style at all", () => {

@@ -6,18 +6,32 @@
  */
 
 import { ILLUSTRATION_PRESETS } from "./illustration";
+import { SKETCH_PRESETS } from "./sketch";
 import type { BoardPreset } from "./types";
 
+/**
+ * Every preset this renderer can draw: the two flat looks, then the three sketch looks.
+ *
+ * Flat first because `FALLBACK_PRESET` is the first entry and must stay `flat_vector` — a board that
+ * fell back to a hand-drawn style would be substituting a different KIND of picture, not a different
+ * shade of the same one.
+ */
+const ALL_PRESETS: readonly BoardPreset[] = [...ILLUSTRATION_PRESETS, ...SKETCH_PRESETS];
+
 const BY_ID: ReadonlyMap<string, BoardPreset> = new Map(
-  ILLUSTRATION_PRESETS.map((preset) => [preset.id, preset]),
+  ALL_PRESETS.map((preset) => [preset.id, preset]),
 );
 
 /** Every preset this renderer can draw, in catalog order. */
-export const DRAWN_PRESETS: readonly BoardPreset[] = ILLUSTRATION_PRESETS;
+export const DRAWN_PRESETS: readonly BoardPreset[] = ALL_PRESETS;
 
 /**
- * The styles whose `renderer` is `"svg"` and which this slice does NOT draw, mapped to the task that
- * owns each — read from §5:617-619 of the approved plan, never inferred from the `layout` field.
+ * The styles whose `renderer` is `"svg"` or `"sketch"` and which this slice does NOT draw, mapped to
+ * the task that owns each — read from §5:617-619 of the approved plan, never inferred from `layout`.
+ *
+ * Every sketch-rendered style in the catalog is drawn as of slice 2c, so none appears here; a fourth
+ * one arriving would fail `coverage.test.ts`'s completeness check rather than vanish from both maps,
+ * which is how these three went unaccounted for until now.
  *
  * A map rather than a list because "not drawn yet" and "nobody is going to draw it" read identically
  * in a list, and the first draft of this file guessed three of these from their layout and put them

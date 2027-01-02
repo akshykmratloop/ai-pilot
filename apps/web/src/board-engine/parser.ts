@@ -147,7 +147,13 @@ export function parseScene(scene: SceneInput, opts: ParseOptions): ParseResult {
   }
 
   return {
-    doc: { preset: state.preset, lang: scene.lang, caption: state.caption, entries: state.entries },
+    doc: {
+      preset: state.preset,
+      itemPreset: scene.preset,
+      lang: scene.lang,
+      caption: state.caption,
+      entries: state.entries,
+    },
     skipped: state.skipped,
     repairs: state.repairs,
     consumedLines: lines.length,

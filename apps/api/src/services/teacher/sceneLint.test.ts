@@ -125,12 +125,13 @@ describe("header reconciliation", () => {
    * normalisation the engine's effective preset follows the model, after it follows the item.
    */
   it("rewrites a disagreeing header instead of rejecting it", () => {
-    /* `anim_2d`, not `doodle`: `DRAWN_PRESETS` holds exactly the two presets this slice ships, the
-       three sketch styles arriving with the deferred slice 2b. A preset the renderer does not hold
-       is KEPT rather than applied (`entries.ts:61-65`), so using one here would have proven nothing
-       while looking like it proved everything — the engine would have ignored the model either way. */
+    /* The header must name a preset the renderer HOLDS, or this proves nothing while looking like it
+       proves everything: a preset outside `DRAWN_PRESETS` is KEPT rather than applied
+       (`entries.ts:61-65`), so the engine would have ignored the model either way. Both halves are
+       pinned, because the undrawable id has to keep being undrawable — `doodle` stood here until
+       slice 2c drew it, at which point this case silently stopped testing the rule. */
     expect(PARSE_OPTIONS.presets.has("anim_2d")).toBe(true);
-    expect(PARSE_OPTIONS.presets.has("doodle")).toBe(false);
+    expect(PARSE_OPTIONS.presets.has("motion_graphics")).toBe(false);
 
     const model = "S anim_2d hi\nbox a 10 10 20 20\ncirc b 60 40 8";
     expect(
@@ -158,15 +159,19 @@ describe("header reconciliation", () => {
   });
 
   /**
-   * `whiteboard` is a legitimate producer value that this renderer does not draw yet — the planner
-   * picks from all 35 and only two have presets until 1.8b–d land. The header still names the
-   * item's style, because the frame's fallback chain is what substitutes, visibly, and a header
+   * `motion_graphics` is a legitimate producer value that this renderer does not draw yet — the
+   * planner picks from all 35 and only five have presets until 1.8b–d land. The header still names
+   * the item's style, because the frame's fallback chain is what substitutes, visibly, and a header
    * quietly rewritten to `flat_vector` would hide which style was actually asked for.
+   *
+   * It was `whiteboard` until slice 2c shipped the three sketch presets. The id moved rather than
+   * the case being dropped: what it tests is that the lint does NOT narrow the header to what the
+   * renderer happens to support today, and that claim is only visible through an id it does not.
    */
   it("prepends a header when the model forgot one, naming the style the item claims", () => {
-    const { text } = lintScene("box a 10 10 20 20\ncirc b 60 40 8", "whiteboard", "en");
-    expect(text.split("\n")[0]).toBe("S whiteboard en");
-    expect(PARSE_OPTIONS.presets.has("whiteboard")).toBe(false);
+    const { text } = lintScene("box a 10 10 20 20\ncirc b 60 40 8", "motion_graphics", "en");
+    expect(text.split("\n")[0]).toBe("S motion_graphics en");
+    expect(PARSE_OPTIONS.presets.has("motion_graphics")).toBe(false);
   });
 
   it("matches a lower-case s header, which the engine also accepts", () => {

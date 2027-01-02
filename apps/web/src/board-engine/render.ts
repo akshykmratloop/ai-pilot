@@ -28,7 +28,7 @@ import {
 import { declaredCentre, renderedNode, type RenderedNode, type ResolvedVerb } from "./renderNode";
 // Re-exported so `index.ts` and every existing importer keep reading these from `./render`.
 export type { RenderedNode, ResolvedVerb } from "./renderNode";
-import { FALLBACK_PRESET, presetFor } from "./presets/index";
+import { presetFor } from "./presets/index";
 import type { BoardPreset } from "./presets/types";
 import {
   drawArrow,
@@ -103,19 +103,39 @@ export interface RenderResult {
  * side. The header is second, and only the entry on LINE 1: `entries.ts` pushes no entry at all when
  * the header names an unknown preset, and none when there is no `S` line, so reading "the first
  * restyle entry" would let a trailing `S whiteboard` open the frame.
+ *
+ * Third is `doc.itemPreset` and NOT `doc.preset`, which is where this rule leaked until slice 2c.
+ * `doc.preset` is the EFFECTIVE preset — the last `S` the document executed — so for a document whose
+ * header was unrecognised, or that has no header at all, it already holds the trailing restyle's
+ * preset and handed back exactly what the line-1 guard above exists to refuse. Nothing caught it
+ * because every preset the tests named was undrawable, and `presetFor` fell back to `flat_vector`:
+ * the right answer, for the wrong reason, on a board that had not yet been asked to draw a second
+ * look. `itemPreset` is the style in force on line 1, which is what "opening" means.
  */
 function openingPresetId(doc: SceneDoc, options: RenderOptions): string {
   if (options.preset !== undefined) return options.preset;
   for (const entry of doc.entries) {
     if (entry.entry === "patch" && entry.op === "restyle" && entry.line === 1) return entry.preset;
   }
-  return doc.preset;
+  return doc.itemPreset;
 }
 
 function makeRoot(doc: Document, preset: BoardPreset, floorUnits: number): SVGSVGElement {
   const root = createSvg(doc, "svg");
   setAttr(root, "viewBox", `0 0 ${BOUNDS.canvasWidth} ${BOUNDS.canvasHeight}`);
   setAttr(root, "class", "board-scene");
+  // The preset the picture was DRAWN in, recorded on the picture rather than kept by the caller.
+  //
+  // `restyle()` has to answer "can this be done with variables, or must the geometry be redrawn?",
+  // and before slice 2c there was nothing to answer it WITH: it received the root and a target id,
+  // and the root said nothing about where it came from. A host-side copy would have been a second
+  // description of the same fact, free to drift from the element it describes across a repair, a
+  // reconcile or a frame that was handed an existing root.
+  //
+  // The only non-length custom property the engine writes, and the value is `preset.id` from our own
+  // table rather than the id the producer asked for — `presetFor` resolves first, so model text never
+  // reaches the style attribute even though `setVar` makes that harmless (see `dom.ts`).
+  setVar(root, "--preset", preset.id);
   // Every preset-dependent value lives here, which is what makes a look-level restyle a few writes
   // instead of a walk. The `px` suffix is not cosmetic: a unitless value substituted through var()
   // into `font-size` is invalid CSS, so it would be dropped and the label would inherit 16 px.
@@ -275,11 +295,50 @@ export function render(doc: Document, scene: SceneDoc, options: RenderOptions = 
   return { root, unrendered, repairs, fellBack: lookup.fellBack, nodes, verbs, enters };
 }
 
-/** Rewrites only the root's custom properties — the zero-rebuild half of E4. */
-export function restyle(root: SVGSVGElement, presetId: string, floorUnits: number): boolean {
+/**
+ * What a restyle did, and therefore what the caller still owes the board.
+ *
+ * - `"variables"` — done. A few root custom properties moved, no element was touched, §2.3's
+ *   "< 50 ms, 0 calls".
+ * - `"rerender"` — **nothing was written.** The two looks differ in GEOMETRY, so the same document
+ *   has to be rendered again with the new preset. That is the host's call, not this function's: a
+ *   renderer cannot replace the picture it was handed without deciding what happens to a clock that
+ *   is mid-verb, and deciding that silently is the worse half of the bargain.
+ * - `"unknown"` — nothing was written either, and the id is not one this renderer draws.
+ *
+ * One object rather than §5's three-member union of identical shapes: with the same two fields on
+ * every arm, a discriminated union buys no narrowing, only three places to edit.
+ */
+export type RestyleMode = "variables" | "rerender" | "unknown";
+
+export interface RestyleOutcome {
+  mode: RestyleMode;
+  /** The preset now in force, or — for `"rerender"` and `"unknown"` — the one that was asked for. */
+  preset: string;
+}
+
+/**
+ * Rewrites only the root's custom properties — the zero-rebuild half of E4, when it is enough.
+ *
+ * It stopped being enough in slice 2c. A sketch preset's wobble is baked into every `d` attribute
+ * rough generated (`renderers/rough.ts`), and `RoughStyle` is what rough was given, so `flat_vector`
+ * → `doodle` cannot be a variable write: the board would keep its straight edges and the return value
+ * would say it had changed look. `"variables"` therefore requires **both sides** to be flat, and
+ * sketch → sketch is a re-render too, because D5 requires those three presets to differ in path data
+ * rather than only in weight — which is exactly what `renderers/rough.test.ts` asserts.
+ */
+export function restyle(root: SVGSVGElement, presetId: string, floorUnits: number): RestyleOutcome {
   const { preset, fellBack } = presetFor(presetId);
-  const chosen = fellBack ? FALLBACK_PRESET : preset;
-  setVar(root, "--stroke-w", units(chosen.strokeUnits));
-  setVar(root, "--label-size", units(Math.max(chosen.labelFontUnits, floorUnits)));
-  return !fellBack;
+  if (fellBack) return { mode: "unknown", preset: presetId };
+  // An unreadable `--preset` is treated as a re-render rather than guessed at: re-rendering is
+  // always CORRECT and only ever slower, while a wrong `"variables"` leaves hand-drawn geometry on
+  // screen claiming to be a flat style.
+  const current = presetFor(root.style.getPropertyValue("--preset"));
+  if (current.fellBack || current.preset.sketch !== null || preset.sketch !== null) {
+    return { mode: "rerender", preset: preset.id };
+  }
+  setVar(root, "--preset", preset.id);
+  setVar(root, "--stroke-w", units(preset.strokeUnits));
+  setVar(root, "--label-size", units(Math.max(preset.labelFontUnits, floorUnits)));
+  return { mode: "variables", preset: preset.id };
 }

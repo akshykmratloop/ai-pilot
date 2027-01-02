@@ -16,7 +16,7 @@ import { drawShape, type RenderContext } from "./svg";
  */
 
 const STYLE: RoughStyle = { roughness: 1.2, bowing: 1, maxOffsetUnits: 0.5 };
-const PRESETS = new Set([...DRAWN_PRESETS.map((preset) => preset.id), "doodle"]);
+const PRESETS = new Set(DRAWN_PRESETS.map((preset) => preset.id));
 const LANGS = new Set(["en", "hi"]);
 
 function preset(sketch: RoughStyle | null): BoardPreset {

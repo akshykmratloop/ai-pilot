@@ -11,8 +11,15 @@ import { SHIPPED_VERBS } from "./tween/verbs";
  * 200 cap and is about addressing rather than arrival.
  */
 
-/** `doodle` is in the catalog the real caller passes but is NOT one this renderer draws yet. */
-const PRESETS = new Set(["flat_vector", "anim_2d", "doodle"]);
+/**
+ * `motion_graphics` is in the catalog the real caller passes but is NOT one this renderer draws yet.
+ *
+ * It was `doodle` until slice 2c drew `doodle`, at which point the fallback case below stopped
+ * testing a fallback and started asserting that a supported preset was unsupported. The id moved
+ * rather than the test being deleted: `NOT_YET_DRAWN` still owns three layout-free SVG styles, so the
+ * case is as real as it was.
+ */
+const PRESETS = new Set(["flat_vector", "anim_2d", "motion_graphics"]);
 const LANGS = new Set(["en", "hi"]);
 
 function draw(text: string): RenderResult {
@@ -88,7 +95,7 @@ describe("the default enter", () => {
   });
 
   it("enters a node the fallback preset drew, not one the unknown style implied", () => {
-    const result = draw(`S doodle en\ncirc a 80 50 10`);
+    const result = draw(`S motion_graphics en\ncirc a 80 50 10`);
     expect(result.fellBack).toBe(true);
     expect(enterNames(result)).toEqual([`${presetFor("flat_vector").preset.enterVerb} a`]);
   });

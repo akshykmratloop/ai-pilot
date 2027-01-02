@@ -5,7 +5,9 @@ import { DRAWN_PRESETS } from "./presets/index";
 import { DEFAULT_FONT_FLOOR_UNITS, render, restyle } from "./render";
 import { BOUNDS } from "./sceneGraph";
 
-const PRESETS = new Set([...DRAWN_PRESETS.map((preset) => preset.id), "whiteboard", "doodle"]);
+// Every preset this renderer draws, which since slice 2c includes the three sketch looks — they used
+// to be listed here by hand as styles the parser accepts and the renderer does not.
+const PRESETS = new Set(DRAWN_PRESETS.map((preset) => preset.id));
 const LANGS = new Set(["en", "hi"]);
 
 function scene(text: string, preset = "flat_vector") {
@@ -95,22 +97,48 @@ describe("the opening preset follows one precedence rule (D8)", () => {
 
   /**
    * The case that broke the first draft's "read the first restyle entry" rule: `entries.ts:61-65`
-   * pushes NO entry for an unrecognised header, so the trailing `S whiteboard` was the only one and
-   * would have opened the frame in a preset the producer never asked for.
+   * pushes NO entry for an unrecognised header, so the trailing `S whiteboard` is the only one and
+   * would open the frame in a preset the producer never asked for.
+   *
+   * It is also the case that broke the SECOND draft, found in slice 2c. Until `doc.itemPreset`
+   * existed, tier 3 read `doc.preset` — the EFFECTIVE preset, which a trailing `S` moves — so the
+   * frame opened in `whiteboard` anyway, by the back door, and this test passed because `whiteboard`
+   * was not a preset this renderer drew: `presetFor` fell back to `flat_vector`, `--stroke-w` was
+   * `0.5px`, and the assertion measured the fallback rather than the rule. Drawing `whiteboard`
+   * (0.7px) is what made the two distinguishable, which is why both fixtures now name it.
    */
   it("does not open in a later S when the header was unrecognised", () => {
-    const { root } = draw(UNKNOWN_HEADER);
+    const { root, fellBack } = draw(UNKNOWN_HEADER);
     expect(root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
+    expect(fellBack, "the opening preset was drawable, so nothing fell back").toBe(false);
   });
 
-  it("falls to doc.preset when there is no header at all", () => {
-    expect(draw(NO_HEADER).root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
+  it("falls to the producer's preset, not the effective one, when there is no header at all", () => {
+    const { root, fellBack } = draw(NO_HEADER);
+    expect(root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
+    expect(fellBack).toBe(false);
+  });
+
+  /**
+   * And the negative of all three, so "0.5px" is never again the answer to two different questions:
+   * the trailing `S whiteboard` DOES reach the document as an entry and as `doc.preset`. The
+   * renderer declining to open in it is a choice, not an absence.
+   */
+  it("still parses the trailing restyle it declines to open in", () => {
+    const doc = scene(NO_HEADER);
+    expect(doc.preset).toBe("whiteboard");
+    expect(doc.itemPreset).toBe("flat_vector");
+    expect(draw(NO_HEADER).unrendered).toContainEqual({
+      line: 2,
+      command: "restyle",
+      reason: "needs_timeline",
+    });
   });
 
   /** A real style this renderer cannot draw gets a board, in a style the producer could have asked
    *  for — reported, never an exception. */
   it("falls back and says so for a style it does not draw", () => {
-    const { fellBack, root } = draw("S flat_vector en", { preset: "doodle" });
+    const { fellBack, root } = draw("S flat_vector en", { preset: "motion_graphics" });
     expect(fellBack).toBe(true);
     expect(root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
   });
@@ -187,23 +215,56 @@ describe("order and placement", () => {
   });
 });
 
-describe("restyle is the zero-rebuild half of E4", () => {
+describe("restyle is the zero-rebuild half of E4, where zero rebuilds is honest", () => {
   const SOURCE = 'S flat_vector en\ncirc a 20 50 10 "x" y\nbox b 60 20 20 20 "y" b\narr l a b "to"';
 
-  it("changes only the root's custom properties", () => {
+  it("changes only the root's custom properties between two flat looks", () => {
     const { root } = draw(SOURCE, { preset: "flat_vector" });
     const before = [...root.querySelectorAll("*")].map((element) => element.outerHTML);
-    const ok = restyle(root, "anim_2d", 2);
+    const outcome = restyle(root, "anim_2d", 2);
     const after = [...root.querySelectorAll("*")].map((element) => element.outerHTML);
-    expect(ok).toBe(true);
+    expect(outcome).toEqual({ mode: "variables", preset: "anim_2d" });
     expect(after).toEqual(before);
     expect(root.style.getPropertyValue("--stroke-w")).toBe("0.8px");
     expect(root.style.getPropertyValue("--label-size")).toBe("2.75px");
   });
 
+  /**
+   * The case slice 2c added, and the reason the return value stopped being a boolean.
+   *
+   * `doodle`'s wobble is baked into every `d` rough generated, so moving two root variables would
+   * leave the picture straight-edged and report a successful restyle. Asserted by what was NOT
+   * written: `--stroke-w` is still `flat_vector`'s `0.5px`, not `doodle`'s `0.9px`.
+   */
+  it("asks for a re-render when the target draws by hand, and writes nothing", () => {
+    const { root } = draw(SOURCE, { preset: "flat_vector" });
+    expect(restyle(root, "doodle", 2)).toEqual({ mode: "rerender", preset: "doodle" });
+    expect(root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
+    expect(root.style.getPropertyValue("--preset")).toBe("flat_vector");
+  });
+
+  /**
+   * Sketch → sketch is a re-render too, which is the half that is easy to get wrong: both presets
+   * carry a `RoughStyle`, so a weights-only swap looks sufficient. D5 requires the three to differ in
+   * `roughness`/`bowing`/`maxOffsetUnits`, and `renderers/rough.test.ts` asserts those produce
+   * different path data — so a variable write here would show `doodle`'s weight on
+   * `hand_drawn_sketch`'s strokes.
+   */
+  it("asks for a re-render between two sketch looks as well", () => {
+    const { root } = draw(SOURCE, { preset: "hand_drawn_sketch" });
+    expect(restyle(root, "doodle", 2)).toEqual({ mode: "rerender", preset: "doodle" });
+    expect(root.style.getPropertyValue("--stroke-w")).toBe("0.6px");
+  });
+
   it("reports a preset it cannot draw and keeps a usable board", () => {
     const { root } = draw(SOURCE);
-    expect(restyle(root, "doodle", 2)).toBe(false);
+    // `motion_graphics` is a catalog style no preset claims yet (`NOT_YET_DRAWN`); `__proto__` is the
+    // id that is not a style at all. Both leave the board exactly as it was drawn.
+    expect(restyle(root, "motion_graphics", 2)).toEqual({
+      mode: "unknown",
+      preset: "motion_graphics",
+    });
+    expect(restyle(root, "__proto__", 2)).toEqual({ mode: "unknown", preset: "__proto__" });
     expect(root.style.getPropertyValue("--stroke-w")).toBe("0.5px");
   });
 
@@ -211,5 +272,26 @@ describe("restyle is the zero-rebuild half of E4", () => {
     const { root } = draw(SOURCE);
     restyle(root, "anim_2d", 9);
     expect(root.style.getPropertyValue("--label-size")).toBe("9px");
+  });
+
+  /**
+   * `--preset` has to TRACK the restyle, not merely be written once at render time, because a second
+   * restyle reads it to decide its own mode. Without the write in `restyle()` the board would be in
+   * `anim_2d` while the root still said `flat_vector` — harmless between two flat looks and wrong the
+   * moment the chain reaches a sketch preset.
+   */
+  it("records the look it moved to, so a second restyle starts from the right side", () => {
+    const { root } = draw(SOURCE, { preset: "flat_vector" });
+    restyle(root, "anim_2d", 2);
+    expect(root.style.getPropertyValue("--preset")).toBe("anim_2d");
+    expect(restyle(root, "whiteboard", 2)).toEqual({ mode: "rerender", preset: "whiteboard" });
+    expect(root.style.getPropertyValue("--preset")).toBe("anim_2d");
+  });
+
+  /** A root this engine did not draw cannot be restyled by variables, however flat the target is. */
+  it("re-renders rather than guessing when the root carries no preset at all", () => {
+    const root = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    expect(restyle(root, "anim_2d", 2)).toEqual({ mode: "rerender", preset: "anim_2d" });
+    expect(root.style.getPropertyValue("--stroke-w")).toBe("");
   });
 });

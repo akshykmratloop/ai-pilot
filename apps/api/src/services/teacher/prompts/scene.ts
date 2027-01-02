@@ -160,9 +160,11 @@ pulse leaf ~2 loop`;
  * Its preset is pinned as NOT drawn and the plants preset as drawn, which is what makes the lesson
  * real rather than decorative. The prefix deliberately does not enumerate the drawn presets:
  * `scenePrompt` dictates the whole `S` line, so a list would be tokens the model never chooses from.
- * It would also be a list of TWO today — `DRAWN_PRESETS` is `flat_vector` and `anim_2d`, the three
- * sketch styles arriving with the deferred slice 2b — which would read as a far narrower grammar
- * than SceneScript actually is, when what is narrow is this slice's renderer coverage.
+ * It would also be a list of FIVE today — `flat_vector`, `anim_2d` and, since slice 2c, the three
+ * sketch looks, with the layouts, charts and iso styles still to come — which would read as a far
+ * narrower grammar than SceneScript actually is, when what is narrow is this slice's renderer
+ * coverage. `scene.pin.test.ts` pins the premise instead, which is sharper than a list and does not
+ * go stale every time a slice lands.
  */
 export const EXAMPLE_SKIPPED = `S data_viz en
 chart rain bar 16 14 128 70 "Jun:160,Jul:290,Aug:260,Sep:170"

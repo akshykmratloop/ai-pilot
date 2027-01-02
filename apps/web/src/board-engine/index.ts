@@ -16,6 +16,8 @@ export type {
   RenderResult,
   RenderedNode,
   ResolvedVerb,
+  RestyleMode,
+  RestyleOutcome,
   Unrendered,
   UnrenderedReason,
 } from "./render";

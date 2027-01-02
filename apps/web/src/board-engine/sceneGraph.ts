@@ -105,6 +105,20 @@ export interface SceneDoc {
    * header that disagrees is reported as a repair and the producer reconciles the two.
    */
   preset: string;
+  /**
+   * The PRODUCER's preset, echoed from `SceneInput.preset` — the style in force on line 1.
+   *
+   * Two fields because "the style this document ends in" and "the style this document opens in" are
+   * different questions, and slice 2c found out the hard way that one field answering both is one
+   * field answering the wrong one. `render.ts` needs the opening value and had only `preset`, so a
+   * document with no line-1 header and a trailing `S whiteboard` OPENED in whiteboard — the exact
+   * outcome its own precedence rule is written to prevent. Three tests asserted otherwise and passed
+   * for a year, because every preset they named was one this renderer could not draw and the
+   * fallback quietly produced the expected answer.
+   *
+   * An echo of the input rather than tracked state, so it cannot drift: nothing writes it.
+   */
+  itemPreset: string;
   lang: string;
   caption: string | null;
   entries: readonly SceneEntry[];
