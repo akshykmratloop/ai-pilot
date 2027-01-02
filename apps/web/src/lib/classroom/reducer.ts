@@ -1,8 +1,8 @@
 import type { ClassroomAction } from "./reducer.actions";
-import { reduceBoardItem, reduceBoardItemFailed } from "./reducer.board";
+import { abandonPendingVisuals, reduceBoardItem, reduceBoardItemFailed } from "./reducer.board";
 import { chatFromHistory, chatWith } from "./reducer.chat";
 import { reducePlan, reducePlanStep } from "./reducer.plan";
-import type { ClassroomState } from "./types";
+import { carriesPlan, type ClassroomState } from "./types";
 
 export function initialClassroomState(): ClassroomState {
   return {
@@ -95,8 +95,12 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
         };
       }
 
+      // The stream that owed the unfinished pictures has died, so they are never arriving. Only
+      // a stream that carries a plan opened them, which is why an answer's failure leaves a
+      // still-running lesson's board alone.
+      const base = carriesPlan(action.kind) ? abandonPendingVisuals(state) : state;
       return {
-        ...state,
+        ...base,
         answer: null,
         phase: state.phase === "answering" ? state.resumePhase : state.phase,
         chat: chatWith(state.chat, "teacher", action.message),
@@ -159,8 +163,11 @@ export function classroomReducer(state: ClassroomState, action: ClassroomAction)
           error: { code: action.code, message: action.userMessage },
         };
       }
+      // Same rule as `error`, and the reason `kind` is carried at all: a failed question must not
+      // blank a lesson stream that is still mid-flight on its own AbortController.
+      const base = carriesPlan(action.kind) ? abandonPendingVisuals(state) : state;
       return {
-        ...state,
+        ...base,
         answer: null,
         phase: state.phase === "answering" ? state.resumePhase : state.phase,
         chat: chatWith(state.chat, "teacher", action.userMessage),

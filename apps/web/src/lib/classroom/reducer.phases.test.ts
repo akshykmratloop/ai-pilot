@@ -52,7 +52,12 @@ describe("classroomReducer - phases", () => {
   it("shows the error phase when the first request fails", () => {
     const state = classroomReducer(
       initialClassroomState(),
-      actions.requestFailed(new Error("x"), "The teacher is unavailable.", "provider_unavailable"),
+      actions.requestFailed(
+        new Error("x"),
+        "The teacher is unavailable.",
+        "provider_unavailable",
+        "lesson",
+      ),
     );
     expect(state.phase).toBe("error");
     expect(state.error).toEqual({
@@ -64,7 +69,7 @@ describe("classroomReducer - phases", () => {
   it("shows the error phase for a stream error before any plan", () => {
     const state = classroomReducer(
       initialClassroomState(),
-      actions.error("topic_not_allowed", "Pick a different topic."),
+      actions.error("topic_not_allowed", "Pick a different topic.", "lesson"),
     );
     expect(state.phase).toBe("error");
     expect(state.error?.code).toBe("topic_not_allowed");
@@ -80,7 +85,7 @@ describe("classroomReducer - phases", () => {
     let state = classroomReducer(teaching(), actions.studentAsked("Why?"));
     state = classroomReducer(
       state,
-      actions.requestFailed(new Error("x"), "Try again.", "upstream_error"),
+      actions.requestFailed(new Error("x"), "Try again.", "upstream_error", "answer"),
     );
     expect(state.phase).toBe("teaching");
     expect(state.answer).toBeNull();
@@ -89,7 +94,7 @@ describe("classroomReducer - phases", () => {
 
   it("keeps a paused lesson paused when a stream error arrives", () => {
     const paused = classroomReducer(teaching(), actions.pause());
-    const state = classroomReducer(paused, actions.error("upstream_error", "Oops"));
+    const state = classroomReducer(paused, actions.error("upstream_error", "Oops", "lesson"));
     expect(state.phase).toBe("paused");
   });
 });
@@ -107,7 +112,7 @@ describe("classroomReducer - answering after the lesson ended", () => {
 
   it("returns to finished when the answer request fails", () => {
     let state = classroomReducer(finished(), actions.studentAsked("Why?"));
-    state = classroomReducer(state, actions.error("upstream_error", "Oops"));
+    state = classroomReducer(state, actions.error("upstream_error", "Oops", "answer"));
     expect(state.phase).toBe("finished");
   });
 

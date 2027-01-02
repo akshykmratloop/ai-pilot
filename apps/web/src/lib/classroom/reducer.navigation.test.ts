@@ -38,7 +38,10 @@ describe("classroomReducer - navigation and chat", () => {
     state = classroomReducer(state, actions.answer("Previous answer", "Title", null, false));
     expect(state.answer).not.toBeNull();
 
-    state = classroomReducer(state, actions.error("internal_error", "Something went wrong"));
+    state = classroomReducer(
+      state,
+      actions.error("internal_error", "Something went wrong", "answer"),
+    );
     expect(state.phase).toBe("teaching");
     expect(state.answer).toBeNull();
     expect(state.chat).toContainEqual(
@@ -140,7 +143,12 @@ describe("classroomReducer - navigation and chat", () => {
 
     state = classroomReducer(
       state,
-      actions.requestFailed(new Error("Network error"), "Check your connection"),
+      actions.requestFailed(
+        new Error("Network error"),
+        "Check your connection",
+        "internal_error",
+        "answer",
+      ),
     );
     expect(state.answer).toBeNull();
     expect(state.chat).toContainEqual(

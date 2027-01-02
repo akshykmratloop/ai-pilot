@@ -47,12 +47,23 @@ function visualsFor(
   kept: Readonly<Record<number, VisualSlot>>,
   replacedFrom = Number.POSITIVE_INFINITY,
 ): Record<number, VisualSlot> {
+  const isReplacement = Number.isFinite(replacedFrom);
   const visuals: Record<number, VisualSlot> = {};
   for (const step of steps) {
     // A replaced step's old picture illustrates words that are no longer being taught, so it
     // goes back to pending and the student sees it being redrawn rather than a stale diagram
     // under new narration. Steps below the join keep theirs — that is the point of the join.
     const existing = step.index >= replacedFrom ? undefined : kept[step.index];
+    // ...but a kept slot that is still WAITING waits forever, and this is the one path where
+    // that happens on success rather than on failure. Switching language aborts the lesson
+    // stream that owed the picture (`run()` aborts its own ref and returns silently, with no
+    // `request_failed`), and `replanFrom` only draws the steps it rewrote — so nothing will ever
+    // fill a below-the-join pending slot. Abandoned here, it shows the failed card instead of
+    // promising a picture nobody is drawing.
+    if (isReplacement && existing?.state === "pending") {
+      visuals[step.index] = { state: "failed", visualId: existing.visualId };
+      continue;
+    }
     visuals[step.index] = existing ?? { state: "pending", visualId: null };
   }
   return visuals;

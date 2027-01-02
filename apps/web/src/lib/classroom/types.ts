@@ -24,16 +24,40 @@ export interface AskOptions {
  * `repaired` marks a picture that was already regenerated once after a runtime crash; it is
  * never retried.
  *
- * `pending.visualId` is nullable and `failed.visualId` is not, and the asymmetry is real:
- * `reducer.plan.ts` opens a pending slot for every step the plan brings, before anything has
- * been asked of the visual model, so there is no id to put there yet. A failure always has
- * one — the server mints the id before it calls the model, which is the whole point of
- * `board_item_failed` carrying it.
+ * `pending.visualId` is nullable because `reducer.plan.ts` opens a slot for every step the plan
+ * brings, before anything has been asked of the visual model, so there is no id to put there yet.
+ *
+ * `failed.visualId` WAS non-nullable on the reasoning that the server mints an id before calling
+ * the model, which is why `board_item_failed` carries one. That held while a failure could only
+ * come from the server. It stopped holding when the client learned to abandon its own pending
+ * slots: a stream that dies takes every picture it had opened with it, and those were opened with
+ * `visualId: null`. Null therefore means "abandoned — its stream ended before an id existed", and
+ * it is load-bearing rather than sloppy, because `useVisualRepair` keys retries off this field and
+ * there is genuinely no picture on the server to ask for again. A minted placeholder id would be
+ * worse: `slotFor` could match it against a later repair for a picture that never existed.
  */
 export type VisualSlot =
   | { state: "pending"; visualId: string | null }
   | { state: "ready"; item: BoardItem; repaired?: boolean }
-  | { state: "failed"; visualId: string };
+  | { state: "failed"; visualId: string | null };
+
+/**
+ * Which stream an event or failure arrived on.
+ *
+ * Lives here rather than in `fromEvent` because `reducer.actions` needs it too, and importing it
+ * from `fromEvent` would point a module back at the one that imports its own action creators.
+ *
+ * The language switch is a third kind: it carries `plan_step` and `plan` like a lesson — they are
+ * the replacement class — but no `plan_started`, and it must not re-fire the first-step timing
+ * mark, because the student was taught something minutes ago and a second mark would report a
+ * first picture that never was.
+ */
+export type StreamKind = "lesson" | "answer" | "language";
+
+/** The kinds that open step slots, and so the kinds whose failure must abandon them. */
+export function carriesPlan(kind: StreamKind): boolean {
+  return kind === "lesson" || kind === "language";
+}
 
 export type ClassroomPhase =
   | "idle" // nothing started

@@ -59,3 +59,30 @@ export function reduceBoardItemFailed(
 ): ClassroomState {
   return placeVisual(state, origin, stepIndex, { state: "failed", visualId });
 }
+
+/**
+ * Gives up on every step picture still waiting, because the stream that owed them has died.
+ *
+ * Until this existed, a stream that ended in an error left its slots `pending` forever. That is
+ * not a skeleton on screen: `useLessonControls` always supplies an opening for a step, so
+ * `BlackboardStage` drew the "Aria is drawing this one" card with its bobbing dots indefinitely,
+ * while `usePlayer` went on narrating — neither failure case changes `phase` away from
+ * "teaching". The student heard a lesson over a board that was promising a picture nobody was
+ * drawing, which is the shape the owner reported. Requirement G5.
+ *
+ * Only `pending` is touched: a `ready` picture stays shown, and an already `failed` one keeps the
+ * `visualId` that lets it be repaired. The answer slot is left alone because it has its own
+ * lifecycle and the callers clear it with `answer: null` in the same reduction.
+ */
+export function abandonPendingVisuals(state: ClassroomState): ClassroomState {
+  const visuals = { ...state.visuals };
+  let abandoned = false;
+  for (const [index, slot] of Object.entries(state.visuals)) {
+    // `continue` rather than a filter, so the compiler can see the slot is the pending variant
+    // and `slot.visualId` is its own field rather than a union-wide guess.
+    if (slot.state !== "pending") continue;
+    visuals[Number(index)] = { state: "failed", visualId: slot.visualId };
+    abandoned = true;
+  }
+  return abandoned ? { ...state, visuals } : state;
+}

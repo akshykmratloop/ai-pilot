@@ -158,7 +158,7 @@ describe("classroomReducer - state management", () => {
   it("handles error before lesson", () => {
     const state = classroomReducer(
       initialClassroomState(),
-      actions.error("topic_not_allowed", "That topic is not allowed"),
+      actions.error("topic_not_allowed", "That topic is not allowed", "lesson"),
     );
     expect(state.phase).toBe("error");
     expect(state.error?.code).toBe("topic_not_allowed");

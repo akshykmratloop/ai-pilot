@@ -93,6 +93,9 @@ export const useClassroom: UseClassroom = () => {
             error instanceof Error ? error : new Error(String(error)),
             userMessageFor(error, copyRef.current),
             errorCodeFor(error),
+            // Which stream broke. A question and a lesson hold separate AbortControllers, so
+            // only the reducer can know whether the board's unfinished pictures died with this.
+            kind,
           ),
         );
       } finally {
@@ -121,6 +124,9 @@ export const useClassroom: UseClassroom = () => {
             new Error("Invalid lesson request"),
             copyRef.current.invalidTopic,
             "invalid_request",
+            // The class this would have started; `reset()` above already emptied the board, so
+            // abandoning pending pictures here is a no-op rather than a second meaning.
+            "lesson",
           ),
         );
         return;
@@ -146,6 +152,10 @@ export const useClassroom: UseClassroom = () => {
             new Error("Invalid question"),
             copyRef.current.invalidQuestion,
             "invalid_request",
+            // "answer", and this is the one that must not be got wrong: the student typed a
+            // question the schema rejected WHILE a lesson may still be streaming its pictures.
+            // Calling this a lesson failure would blank a class that is about to arrive.
+            "answer",
           ),
         );
         return;

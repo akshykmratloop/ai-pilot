@@ -68,6 +68,27 @@ describe("BlackboardStage", () => {
     expect(screen.getByText(/aria couldn't draw this one/i)).toBeInTheDocument();
   });
 
+  /**
+   * An ABANDONED picture: its stream died before the server minted an id, so `visualId` is null,
+   * and the step still has an opening because `useLessonControls` always supplies one. This is the
+   * case that used to hang — the opening won and the student watched "Aria is drawing this one"
+   * for the rest of the class. The failed card must win over the opening, not sit behind it.
+   */
+  it("shows the failed card, not the opening card, for an abandoned picture", () => {
+    const slot: VisualSlot = { state: "failed", visualId: null };
+    render(
+      <BlackboardStage
+        slot={slot}
+        opening={{ title: "Sunlight", note: "Aria is drawing this one." }}
+        caption={null}
+        paused={false}
+      />,
+    );
+    expect(screen.getByText(/aria couldn't draw this one/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sunlight" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Aria is drawing the board")).not.toBeInTheDocument();
+  });
+
   it("renders Blackboard component when slot.state is ready", () => {
     render(<BlackboardStage slot={READY} caption={null} paused={false} />);
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();

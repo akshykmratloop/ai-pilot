@@ -8,6 +8,7 @@ import type {
   Level,
   VisualOrigin,
 } from "@aipilot/protocol";
+import type { StreamKind } from "./types";
 
 // Action types
 export interface StreamStartedAction {
@@ -75,6 +76,8 @@ export interface ErrorAction {
   type: "error";
   code: ErrorCode;
   message: string;
+  /** Which stream died, so the reducer knows whose pending pictures are never coming. */
+  kind: StreamKind;
 }
 
 export interface StudentAskedAction {
@@ -112,6 +115,12 @@ export interface RequestFailedAction {
   error: Error;
   userMessage: string;
   code: ErrorCode;
+  /**
+   * Which stream died. Not cosmetic: `lessonStreamRef` and `answerStreamRef` are separate
+   * (`useClassroom`), so a question that fails says nothing about a lesson stream that may still
+   * be mid-flight — and blanking its pictures would erase a class that is about to arrive.
+   */
+  kind: StreamKind;
 }
 
 export interface ResetAction {
@@ -196,10 +205,15 @@ export const actions = {
     hasVisual,
   }),
   done: (): DoneAction => ({ type: "done" }),
-  error: (code: ErrorCode, message: string): ErrorAction => ({
+  // `kind` is REQUIRED, with no default, deliberately. A default would make a forgotten call site
+  // silently inherit one stream's failure semantics: the invalid-question path would abandon a
+  // live lesson's pictures, which is the exact case this whole thread of `kind` exists to prevent.
+  // Required means a missed site is a compile error instead of a frozen or blanked board.
+  error: (code: ErrorCode, message: string, kind: StreamKind): ErrorAction => ({
     type: "error",
     code,
     message,
+    kind,
   }),
   studentAsked: (question: string): StudentAskedAction => ({
     type: "student_asked",
@@ -214,8 +228,9 @@ export const actions = {
   requestFailed: (
     error: Error,
     userMessage: string,
-    code: ErrorCode = "internal_error",
-  ): RequestFailedAction => ({ type: "request_failed", error, userMessage, code }),
+    code: ErrorCode,
+    kind: StreamKind,
+  ): RequestFailedAction => ({ type: "request_failed", error, userMessage, code, kind }),
   reset: (): ResetAction => ({ type: "reset" }),
   chatRestored: (history: readonly ExchangeTurn[]): ChatRestoredAction => ({
     type: "chat_restored",

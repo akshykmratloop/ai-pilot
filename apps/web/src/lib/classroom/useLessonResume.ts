@@ -80,6 +80,9 @@ export function useLessonResume(
             error instanceof Error ? error : new Error(String(error)),
             userMessageFor(error, copyRef.current),
             errorCodeFor(error),
+            // A resume replays a stored class down the lesson ref, so a failure here owes the
+            // same pictures a fresh lesson stream would have.
+            "lesson",
           ),
         );
         return "failed";
