@@ -40,7 +40,7 @@ const VALUE_IMPORT = /import\s+(?!type\s)[^;]*?from\s+["']@aipilot\/protocol["']
 describe("board-engine import hygiene", () => {
   it("has source files to check, so a rename cannot make this test vacuous", () => {
     const files = sourceFiles();
-    expect(files.length).toBeGreaterThanOrEqual(19);
+    expect(files.length).toBeGreaterThanOrEqual(20);
     expect(files).toContain("parser.ts");
   });
 

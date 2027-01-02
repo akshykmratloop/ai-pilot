@@ -48,7 +48,7 @@ function codeOf(name: string): string {
 
 describe("the board engine writes no markup", () => {
   it("has source files to check, so a rename cannot make this test vacuous", () => {
-    expect(sourceFiles().length).toBeGreaterThanOrEqual(19);
+    expect(sourceFiles().length).toBeGreaterThanOrEqual(20);
   });
 
   it.each(MARKUP_SINKS)("no source file uses %s", (sink) => {

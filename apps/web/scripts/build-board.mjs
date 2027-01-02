@@ -1,0 +1,80 @@
+// Bundles the SceneScript board engine into a self-contained, minified IIFE exposing the global
+// `AriaBoard`. The sandboxed blackboard iframe loads it by absolute URL, because its opaque origin
+// cannot resolve a relative path.
+//
+// Output: apps/web/public/vendor/board.iife.js (gitignored build artifact).
+//
+// The BUDGET is asserted by src/board-engine/bundle.test.ts, which builds the same entry in-process
+// rather than reading this artifact — a test that reads the file passes vacuously on a clean
+// checkout and silently measures a stale one otherwise. This script ships the bytes; that test
+// guards them.
+/* global Buffer, console, process */
+import { build } from "esbuild";
+import { mkdir, readFile, stat } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { gzipSync } from "node:zlib";
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const WEB_ROOT = resolve(SCRIPT_DIR, "..");
+const ENTRY = resolve(WEB_ROOT, "src", "board-engine", "index.ts");
+const OUT_FILE = resolve(WEB_ROOT, "public", "vendor", "board.iife.js");
+
+/** §3.11: the whole eager board bundle, engine plus the four vendored libraries, gzipped. */
+const TOTAL_BUDGET_BYTES = 120 * 1024;
+
+async function bundleBoard() {
+  await mkdir(dirname(OUT_FILE), { recursive: true });
+  await build({
+    entryPoints: [ENTRY],
+    bundle: true,
+    minify: true,
+    format: "iife",
+    globalName: "AriaBoard",
+    platform: "browser",
+    target: ["es2020"],
+    legalComments: "none",
+    logLevel: "warning",
+    outfile: OUT_FILE,
+  });
+}
+
+/**
+ * Evaluates the bundle with no DOM at all, which is what the frame looks like before the parent
+ * sends it anything: the engine takes a `Document` as an argument, so it must LOAD without one.
+ */
+async function verifyBundle() {
+  const info = await stat(OUT_FILE);
+  if (info.size === 0) throw new Error(`board bundle is empty: ${OUT_FILE}`);
+
+  const code = await readFile(OUT_FILE, "utf8");
+  const sandbox = { console, self: undefined, window: undefined, document: undefined };
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: "board.iife.js" });
+
+  const board = sandbox.AriaBoard;
+  if (typeof board !== "object" || board === null)
+    throw new Error("global AriaBoard was not defined");
+  for (const name of ["parseScene", "render", "restyle", "presetFor"]) {
+    if (typeof board[name] !== "function") throw new Error(`AriaBoard.${name} is missing`);
+  }
+  if (code.includes("ZodError")) throw new Error("Zod reached the board bundle");
+
+  return { bytes: info.size, gzip: gzipSync(Buffer.from(code, "utf8")).length };
+}
+
+try {
+  await bundleBoard();
+  const { bytes, gzip } = await verifyBundle();
+  const share = ((gzip / TOTAL_BUDGET_BYTES) * 100).toFixed(0);
+  console.log(
+    `board engine bundled -> ${OUT_FILE} ` +
+      `(${(bytes / 1024).toFixed(1)} KiB raw, ${(gzip / 1024).toFixed(1)} KiB gzip, ` +
+      `${share}% of the 120 KiB eager budget)`,
+  );
+} catch (error) {
+  console.error("build-board failed:", error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}
