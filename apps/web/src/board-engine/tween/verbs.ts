@@ -1,0 +1,206 @@
+/**
+ * What each verb writes at a given progress. Pure functions of (node, t); the clock owns time.
+ *
+ * Twelve of §3.1's fifteen verbs. `morph` needs a second shape's path, `count` needs per-language
+ * numerals (`LanguageCore.numerals`, the field Part 4's C5 amendment says must be consumed or
+ * removed) and `flow` needs a layout subtree nothing draws until 1.8b — which is why slice 4 already
+ * left `flow` out of the scene prompt. A pin test asserts the twelve plus those three equal `VERBS`.
+ */
+
+import { lift, setAttr, setText } from "../dom";
+import { round, type Point } from "../geometry";
+import type { RenderedNode } from "../render";
+import { graphemeCount, graphemePrefix } from "../text";
+
+/** How far a shake swings, and how much a pulse and a pop grow, in proportion. */
+const SHAKE_UNITS = 1.5;
+const PULSE_GROWTH = 0.08;
+const POP_FROM = 0.6;
+const WAVE_UNITS = 2;
+/** `hi` thickens the stroke by this factor — visible without redrawing the shape. */
+const HI_STROKE_FACTOR = 2.5;
+
+/**
+ * Composes a verb's transform with the placement transform already on the mark. **Verb on the LEFT.**
+ *
+ * SVG applies a transform list RIGHT TO LEFT, so the rightmost factor acts on the geometry first.
+ * `renderers/svg.ts` places a stencil with `translate(x y) scale(s)`; writing
+ * `"${base} ${verb}"` would therefore run the verb inside the stencil's unit space, where a
+ * `pulse` about (80,58) has its centring translate multiplied by the `scale(40)` sitting to its left
+ * — a 40× displacement that throws the icon clean off the board on every beat. With the verb on the
+ * left it is applied AFTER placement, in parent space, and reduces to the base transform at rest.
+ *
+ * This is the single arithmetic two review rounds found defects in, which is why it is one function
+ * with its own tests rather than repeated inside twelve verbs.
+ */
+export function compose(verb: string, base: string | null): string {
+  if (verb === "") return base ?? "";
+  return base === null ? verb : `${verb} ${base}`;
+}
+
+/** A transform about a point, which SVG cannot express on its own. */
+function about(centre: Point, inner: string): string {
+  return `translate(${round(centre.x)} ${round(centre.y)}) ${inner} translate(${round(-centre.x)} ${round(-centre.y)})`;
+}
+
+/** Everything a node is made of. A transform or opacity verb moves the node, label included. */
+function parts(node: RenderedNode): SVGElement[] {
+  return node.label === null ? [...node.marks] : [...node.marks, node.label];
+}
+
+function writeTransform(node: RenderedNode, verb: string): void {
+  for (const element of parts(node))
+    setAttr(element, "transform", compose(verb, node.baseTransform));
+}
+
+function writeOpacity(node: RenderedNode, value: number): void {
+  for (const element of parts(node)) setAttr(element, "opacity", round(value));
+}
+
+/** Eased both ends, so motion starts and stops rather than jerking. */
+function smooth(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+}
+
+/** 0 → 1 → 0, for the verbs that return to where they began. */
+function there_and_back(t: number): number {
+  return Math.sin(t * Math.PI);
+}
+
+type VerbWriter = (node: RenderedNode, t: number) => void;
+
+/**
+ * `draw` reveals a stroke by retracting its dash offset, and **degrades to `fade` without a length**.
+ *
+ * A dash offset on filled text or an emoji is a no-op, which would leave the node invisible for the
+ * whole animation — worse than no reveal. `fade` is the honest fallback.
+ */
+const drawVerb: VerbWriter = (node, t) => {
+  if (node.length === null) {
+    writeOpacity(node, smooth(t));
+    return;
+  }
+  const length = round(node.length);
+  for (const mark of node.marks) {
+    setAttr(mark, "stroke-dasharray", length);
+    setAttr(mark, "stroke-dashoffset", round(length * (1 - smooth(t))));
+  }
+  // The label is not stroked, so it fades in with the line it belongs to.
+  if (node.label !== null) setAttr(node.label, "opacity", round(smooth(t)));
+};
+
+/**
+ * Reveals text one GRAPHEME at a time: a split matra is requirement C3 happening in motion.
+ *
+ * The full string is remembered on the node the first time it runs, because the element's own
+ * `textContent` is what the verb overwrites — reading it back on frame two would reveal the prefix
+ * of a prefix and the text would never finish arriving.
+ */
+const FULL_TEXT = new WeakMap<Element, string>();
+
+const typeVerb: VerbWriter = (node, t) => {
+  const target = node.label ?? node.marks[0];
+  if (target === undefined) return;
+  let full = FULL_TEXT.get(target);
+  if (full === undefined) {
+    full = target.textContent ?? "";
+    FULL_TEXT.set(target, full);
+  }
+  const total = graphemeCount(full);
+  setText(target, graphemePrefix(full, Math.round(total * smooth(t))));
+};
+
+const WRITERS: ReadonlyMap<string, VerbWriter> = new Map<string, VerbWriter>([
+  ["draw", drawVerb],
+  ["type", typeVerb],
+  ["fade", (node, t) => writeOpacity(node, smooth(t))],
+  [
+    "pop",
+    (node, t) => {
+      writeOpacity(node, smooth(t));
+      const scale = POP_FROM + (1 - POP_FROM) * smooth(t);
+      writeTransform(
+        node,
+        node.centre === null ? "" : about(node.centre, `scale(${round(scale)})`),
+      );
+    },
+  ],
+  [
+    "spin",
+    (node, t) => {
+      if (node.centre === null) return;
+      writeTransform(node, about(node.centre, `rotate(${round(360 * t)})`));
+    },
+  ],
+  [
+    "pulse",
+    (node, t) => {
+      if (node.centre === null) return;
+      const scale = 1 + PULSE_GROWTH * there_and_back(t);
+      writeTransform(node, about(node.centre, `scale(${round(scale)})`));
+    },
+  ],
+  [
+    "shake",
+    (node, t) => {
+      const dx = SHAKE_UNITS * Math.sin(t * Math.PI * 6) * (1 - t);
+      writeTransform(node, `translate(${round(dx)} 0)`);
+    },
+  ],
+  [
+    "wave",
+    (node, t) => {
+      const dy = WAVE_UNITS * Math.sin(t * Math.PI * 2);
+      writeTransform(node, `translate(0 ${round(dy)})`);
+    },
+  ],
+  [
+    "glow",
+    (node, t) => {
+      lift(parts(node));
+      // Never to zero: a glow dims and brightens, it does not blink the node out of existence.
+      writeOpacity(node, 0.55 + 0.45 * there_and_back(t));
+    },
+  ],
+  [
+    "hi",
+    (node) => {
+      lift(parts(node));
+      // Restores the VARIABLE, never a number: `renderers/svg.ts` writes `var(--stroke-w)` so that a
+      // look-level restyle is a few root writes, and a literal here would freeze this node's weight
+      // against every later `S <preset>` line.
+      for (const mark of node.marks) {
+        setAttr(mark, "stroke-width", `calc(var(--stroke-w) * ${HI_STROKE_FACTOR})`);
+      }
+    },
+  ],
+]);
+
+/** Verbs whose arguments the clock passes through: a delta, or an orbit. */
+export function argumentWriter(name: string, args: readonly number[]): VerbWriter | null {
+  if (name === "move") {
+    // RELATIVE, because `prompts/scene.ts` teaches `move <id> <dx> <dy>` — §3.1 writes `move(x y)`
+    // and the engine's two number slots disambiguate neither, so the shipped prompt decides.
+    const [dx = 0, dy = 0] = args;
+    return (node, t) =>
+      writeTransform(node, `translate(${round(dx * smooth(t))} ${round(dy * smooth(t))})`);
+  }
+  if (name === "orbit") {
+    const [radius = 0, speed = 1] = args;
+    return (node, t) => {
+      if (node.centre === null) return;
+      const angle = 2 * Math.PI * speed * t;
+      const dx = radius * Math.cos(angle);
+      const dy = radius * Math.sin(angle);
+      writeTransform(node, `translate(${round(dx)} ${round(dy)})`);
+    };
+  }
+  return null;
+}
+
+/** The verbs this slice animates. The clock skips anything absent, and `no_target` reports the rest. */
+export const SHIPPED_VERBS: readonly string[] = [...WRITERS.keys(), "move", "orbit"];
+
+export function writerFor(name: string, args: readonly number[]): VerbWriter | null {
+  return WRITERS.get(name) ?? argumentWriter(name, args);
+}

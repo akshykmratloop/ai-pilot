@@ -59,6 +59,29 @@ export function graphemeCount(value: string): number {
 }
 
 /**
+ * The first `count` VISIBLE characters — the `type` verb's progressive reveal.
+ *
+ * Here rather than in `tween/verbs.ts` because this file owns every grapheme decision in the engine,
+ * including the one segmenter instance: `type` runs on an animation frame, and constructing an
+ * `Intl.Segmenter` per frame is expensive enough to show up on a board with several typing labels.
+ *
+ * Slicing by grapheme and not by code unit is requirement C3 happening in motion. `"कृषि".slice(0, 2)`
+ * cuts between a consonant and its matra and renders as a broken cluster, which on a Hindi board is a
+ * teaching error rather than a cosmetic one.
+ */
+export function graphemePrefix(value: string, count: number): string {
+  if (count <= 0) return "";
+  let taken = 0;
+  let end = 0;
+  for (const { segment } of GRAPHEMES.segment(value)) {
+    if (taken >= count) break;
+    end += segment.length;
+    taken += 1;
+  }
+  return value.slice(0, end);
+}
+
+/**
  * NFC is applied on BOTH sides of the strip, and both passes are load-bearing.
  *
  * Before, so a character that normalises into a control or an invisible cannot slip past. After,

@@ -25,6 +25,9 @@ import {
   type Geometry,
   type Point,
 } from "./geometry";
+import { declaredCentre, renderedNode, type RenderedNode, type ResolvedVerb } from "./renderNode";
+// Re-exported so `index.ts` and every existing importer keep reading these from `./render`.
+export type { RenderedNode, ResolvedVerb } from "./renderNode";
 import { FALLBACK_PRESET, presetFor } from "./presets/index";
 import type { BoardPreset } from "./presets/types";
 import {
@@ -35,14 +38,7 @@ import {
   type RenderContext,
 } from "./renderers/svg";
 import { resolveVerbs } from "./renderVerbs";
-import {
-  BOUNDS,
-  type Repair,
-  type SceneDoc,
-  type SceneEntry,
-  type SceneNode,
-  type SceneVerb,
-} from "./sceneGraph";
+import { BOUNDS, type Repair, type SceneDoc, type SceneEntry, type SceneNode } from "./sceneGraph";
 
 export type UnrenderedReason = "no_renderer" | "unknown_anchor" | "needs_timeline" | "no_target";
 
@@ -50,34 +46,6 @@ export interface Unrendered {
   line: number;
   command: string;
   reason: UnrenderedReason;
-}
-
-/**
- * What a verb addresses, and the three inputs `render()` computes and used to throw away.
- *
- * `dom.ts` keeps `id` off the attribute whitelist and says elements "are tracked in a `Map` the
- * renderer owns instead". This is that Map's value; until now it did not exist.
- */
-export interface RenderedNode {
-  marks: readonly SVGElement[];
-  label: SVGElement | null;
-  /**
-   * The placement transform already on the marks, which a verb transform must COMPOSE with.
-   *
-   * `renderers/svg.ts` gives every stencil `ico` a `translate(x y) scale(s)`. A verb that simply
-   * wrote `transform` would erase that placement — and §3.1's first worked scene animates exactly
-   * one node, an `ico`. Read back off the element rather than threaded through every renderer,
-   * because the attribute IS the fact and a second copy could disagree with it.
-   */
-  baseTransform: string | null;
-  /**
-   * The rotation and scaling origin, from DECLARED geometry.
-   *
-   * SVG `transform` has no origin of its own, so `spin`/`pulse`/`pop`/`shake` would otherwise work
-   * about the viewBox corner. It cannot be measured: this repo's jsdom has neither `getBBox` nor
-   * `getCTM` (`geometry.ts:5`), and `arr` resolves its ends before any element exists (G12).
-   */
-  centre: Point | null;
 }
 
 /**
@@ -116,14 +84,6 @@ export interface RenderResult {
    * as `no_target`, so the reported set and the skipped set are one set by construction.
    */
   verbs: readonly ResolvedVerb[];
-}
-
-/** A verb whose target drew, ready for the clock. */
-export interface ResolvedVerb {
-  verb: SceneVerb;
-  target: RenderedNode;
-  /** `orbit`'s centre node, when it named one that drew. */
-  about: RenderedNode | null;
 }
 
 /**
@@ -246,21 +206,9 @@ function drawNode(
  * the midpoint of the two ends that were already resolved for the shaft.
  */
 function centreFor(node: SceneNode, table: ReadonlyMap<string, Geometry>): Point | null {
-  if (node.command === "arr") {
-    const [from, to] = arrowEnds(node, table).ends;
-    return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-  }
-  const geometry = table.get(node.id);
-  return geometry === undefined ? null : centreOf(geometry);
-}
-
-function renderedNode(node: SceneNode, drawn: DrawnNode, centre: Point | null): RenderedNode {
-  return {
-    marks: drawn.marks,
-    label: drawn.label,
-    baseTransform: drawn.marks[0]?.getAttribute("transform") ?? null,
-    centre,
-  };
+  if (node.command !== "arr") return declaredCentre(node, table);
+  const [from, to] = arrowEnds(node, table).ends;
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
 }
 
 /**

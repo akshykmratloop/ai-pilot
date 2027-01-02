@@ -177,3 +177,43 @@ export function headPoints(tip: Point, from: Point, size: number): string {
 export function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
+
+/**
+ * A stroke's length in scene units, estimated from DECLARED geometry.
+ *
+ * `draw` reveals a stroke by animating `stroke-dashoffset` against a dash array, so it needs to know
+ * how long the stroke is. A real browser answers with `getTotalLength()`; this repo's jsdom does not
+ * implement it, and slice 2 already established that the engine cannot depend on measurement. So the
+ * estimate is the fallback, and it only has to be close: a dash array a few percent long reveals a
+ * shape slightly early, which no student can see.
+ *
+ * `point` returns null on purpose. A stencil `ico` is path data in a unit box and a single emoji is
+ * filled text — neither has a perimeter derivable from the two numbers the scene declared, so `draw`
+ * degrades to `fade` rather than guessing.
+ */
+export function perimeterOf(geometry: Geometry | null): number | null {
+  if (geometry === null) return null;
+  switch (geometry.kind) {
+    case "rect":
+      return 2 * (Math.abs(geometry.w) + Math.abs(geometry.h));
+    case "ellipse": {
+      // Ramanujan's approximation: within 0.05% over the range a board ever draws.
+      const a = Math.abs(geometry.rx);
+      const b = Math.abs(geometry.ry);
+      return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+    }
+    case "points": {
+      const { points } = geometry;
+      let total = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const from = points[i - 1];
+        const to = points[i];
+        if (from === undefined || to === undefined) continue;
+        total += Math.hypot(to.x - from.x, to.y - from.y);
+      }
+      return total;
+    }
+    default:
+      return null;
+  }
+}
