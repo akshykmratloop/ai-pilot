@@ -46,6 +46,12 @@ const ALLOWED = new Set([
   "ry",
   "stroke",
   "stroke-dasharray",
+  // `draw`, every preset's default enter verb, reveals a stroke by animating the offset against the
+  // dash array. It takes a number and nothing else, which is the same property that makes `setVar`
+  // safe and `style` not: there is no string-concatenation surface to smuggle a second declaration
+  // through. Without it `setAttr` THROWS inside a rAF callback, outside `handle()`'s try/catch, so
+  // the board goes blank for a scene that parsed perfectly — exactly what G5 forbids.
+  "stroke-dashoffset",
   "stroke-linecap",
   "stroke-linejoin",
   "stroke-width",
@@ -91,6 +97,21 @@ export function setText(element: Element, value: string): void {
 export function setAttr(element: Element, name: string, value: string | number): void {
   if (!ALLOWED.has(name)) throw new AttributeNotAllowedError(name);
   element.setAttribute(name, String(value));
+}
+
+/**
+ * Raises a node to the top of its own layer — §3.1's `hi`/`glow` lift.
+ *
+ * SVG has no `z-index`: document order IS paint order, so "in front" means "later among its
+ * siblings". Re-appending to the same parent moves rather than copies, and the given order is
+ * preserved, so a labelled shape keeps its label on top of its own mark.
+ *
+ * Scoped to the element's existing parent on purpose. §3.1 says "the top of its LAYER", and
+ * `render.ts` keeps layouts in a layer below free objects precisely so a lift cannot promote a
+ * layout node above the shapes drawn over it.
+ */
+export function lift(elements: readonly Element[]): void {
+  for (const element of elements) element.parentNode?.appendChild(element);
 }
 
 /**

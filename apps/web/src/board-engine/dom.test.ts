@@ -1,9 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { AttributeNotAllowedError, createSvg, setAttr, setText, setVar, units } from "./dom";
+import { AttributeNotAllowedError, createSvg, lift, setAttr, setText, setVar, units } from "./dom";
 
 function rect() {
   return createSvg(document, "rect");
 }
+
+describe("stroke-dashoffset", () => {
+  /**
+   * `draw` is every preset's default enter verb, and it reveals a stroke by animating the offset.
+   * Before slice 2b this threw — inside a rAF callback, outside `handle()`'s try/catch, so the
+   * board went blank for a scene that parsed perfectly.
+   */
+  it("is writable, so the draw verb does not take the board down", () => {
+    const element = rect();
+    expect(() => setAttr(element, "stroke-dashoffset", 12)).not.toThrow();
+    expect(element.getAttribute("stroke-dashoffset")).toBe("12");
+  });
+});
+
+describe("lift", () => {
+  function layerOf(count: number) {
+    const layer = createSvg(document, "g");
+    const children = Array.from({ length: count }, () => rect());
+    layer.append(...children);
+    return { layer, children };
+  }
+
+  it("moves a node to the end of its siblings, which is SVG's only z-order", () => {
+    const { layer, children } = layerOf(3);
+    lift([children[0] as Element]);
+    expect([...layer.children]).toEqual([children[1], children[2], children[0]]);
+  });
+
+  it("moves rather than copies, so a lift cannot duplicate a shape", () => {
+    const { layer, children } = layerOf(3);
+    lift([children[0] as Element]);
+    expect(layer.children).toHaveLength(3);
+  });
+
+  it("keeps a labelled shape's label above its own mark", () => {
+    const { layer, children } = layerOf(3);
+    const [mark, label] = [children[0] as Element, children[1] as Element];
+    lift([mark, label]);
+    expect([...layer.children]).toEqual([children[2], mark, label]);
+  });
+
+  it("stays inside its own layer, so a layout node cannot jump above free objects", () => {
+    const root = createSvg(document, "svg");
+    const below = createSvg(document, "g");
+    const above = createSvg(document, "g");
+    root.append(below, above);
+    const node = rect();
+    below.append(node);
+    lift([node]);
+    expect(node.parentNode).toBe(below);
+    expect([...root.children]).toEqual([below, above]);
+  });
+
+  it("ignores an element with no parent rather than throwing", () => {
+    expect(() => lift([rect()])).not.toThrow();
+  });
+});
 
 describe("createSvg", () => {
   it("creates in the SVG namespace, so the element actually renders as SVG", () => {
