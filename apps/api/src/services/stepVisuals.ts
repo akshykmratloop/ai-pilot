@@ -6,7 +6,7 @@ import {
   type LessonStep,
 } from "@aipilot/protocol";
 import type { LessonDeps } from "./lessonService";
-import { generateVisual, visualBudget } from "./teacher/visualGenerator";
+import { produceVisual } from "./teacher/produceVisual";
 import { createLimiter, inCompletionOrder } from "./visualEvents";
 
 /** Drawing the pictures, kept out of `lessonService` so the generator there stays a shell. */
@@ -33,17 +33,14 @@ export function drawStep(
      */
     const visualId = randomUUID();
     try {
-      const item = await generateVisual(
-        deps.llm,
-        visualBudget(deps),
+      const item = await produceVisual(
+        deps,
         topic,
         request.level,
         request.lang,
         step,
         { visualId, stepIndex: step.index, origin: "plan" },
-        signal,
-        undefined,
-        deps.onRepair,
+        { signal },
       );
       return { type: "board_item", item };
     } catch (error) {

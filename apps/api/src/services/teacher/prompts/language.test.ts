@@ -9,7 +9,8 @@ import {
   plannerReducedPrompt,
   replanPrompt,
 } from "./planner";
-import { LANGUAGE_GUIDE } from "./shared";
+import { scenePrompt } from "./scene";
+import { BOARD_LANGUAGE_GUIDE, LANGUAGE_GUIDE } from "./shared";
 import { tutorPrompt } from "./tutor";
 import { runtimeErrorPrompt, visualPrompt } from "./visual";
 
@@ -63,10 +64,53 @@ const BUILDERS: ReadonlyArray<readonly [string, (lang: LangCode) => string]> = [
   ],
 ];
 
+/**
+ * The builders that carry the BOARD guide instead, because they write no narration.
+ *
+ * Listed separately rather than folded in, because they must contain `BOARD_LANGUAGE_GUIDE` and
+ * must NOT contain `LANGUAGE_GUIDE` — the whole point of the second map is that a scene call does
+ * not pay for the spoken-form rules. Both halves are asserted below: carrying the wrong one is as
+ * much a defect as carrying neither, and carrying neither is what made the fake answer English to a
+ * Hindi class until `scene.spec.ts` caught it in the browser.
+ */
+const BOARD_BUILDERS: ReadonlyArray<readonly [string, (lang: LangCode) => string]> = [
+  ["scenePrompt", (lang) => scenePrompt("Photosynthesis", "primary", lang, step)],
+];
+
 describe("the language block reaches every tier", () => {
   it.each(BUILDERS)("%s carries the guide for every language", (_name, build) => {
     for (const lang of LANG_CODES) {
       expect(build(lang)).toContain(LANGUAGE_GUIDE[lang]);
+    }
+  });
+
+  it.each(BOARD_BUILDERS)("%s carries the board guide for every language", (_name, build) => {
+    for (const lang of LANG_CODES) {
+      expect(build(lang)).toContain(BOARD_LANGUAGE_GUIDE[lang]);
+      expect(build(lang)).not.toContain(LANGUAGE_GUIDE[lang]);
+    }
+  });
+
+  it.each(BOARD_BUILDERS)(
+    "%s says something different in Hindi than in English",
+    (_name, build) => {
+      expect(build("hi")).not.toBe(build("en"));
+    },
+  );
+
+  /**
+   * The contract `main.ts:40` actually depends on: EVERY language-aware builder carries a marker
+   * that resolver can find. Asserted over both lists at once, so a third kind of builder added
+   * later cannot pass by being in neither.
+   */
+  it.each([...BUILDERS, ...BOARD_BUILDERS])("%s is resolvable by the fake", (_name, build) => {
+    for (const lang of LANG_CODES) {
+      const prompt = build(lang);
+      const found = LANG_CODES.filter(
+        (code) =>
+          prompt.includes(LANGUAGE_GUIDE[code]) || prompt.includes(BOARD_LANGUAGE_GUIDE[code]),
+      );
+      expect(found).toEqual([lang]);
     }
   });
 

@@ -77,5 +77,10 @@ export function cannedStructured(
  */
 export function cannedText(request: TextRequest, lang: LangCode = "en"): string {
   const lesson = CANNED_LESSONS[lang];
-  return request.tier === "planner" ? lesson.planNdjson : lesson.svg;
+  if (request.tier === "planner") return lesson.planNdjson;
+  /* `scene` is its own tier precisely so this switch is possible from the request alone. Answering
+     a scene call with the HTML fixture would have made a `VISUAL_FORMAT=scene` run fail in
+     `sceneLint` — zero drawn lines — which reads as a producer defect rather than a fake that was
+     never taught the new format. */
+  return request.tier === "scene" ? lesson.scene : lesson.svg;
 }

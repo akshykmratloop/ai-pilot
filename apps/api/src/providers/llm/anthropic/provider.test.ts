@@ -12,6 +12,7 @@ const MODELS = {
     planner: "plan-model",
     opener: "opener-model",
     visual: "visual-model",
+    scene: "scene-model",
     tutor: "tutor-model",
   },
   // Distinct ids, so a test can tell which map the provider read rather than inferring it.
@@ -19,6 +20,7 @@ const MODELS = {
     planner: "plan-model-old",
     opener: "opener-model-old",
     visual: "visual-model-old",
+    scene: "scene-model-old",
     tutor: "tutor-model-old",
   },
 };

@@ -56,12 +56,17 @@ export function loadAnthropicConfig(env: Record<string, string | undefined>): An
         planner: parsed.PLANNER_MODEL,
         opener: parsed.OPENER_MODEL,
         visual: parsed.VISUAL_MODEL,
+        // §3.9 gives the scene and the picture the SAME model (`VISUAL_MODEL`) and there is no
+        // `SCENE_MODEL` to configure separately. The tier is split anyway, because it is the unit
+        // the 1.8a gate measures: one model, two columns in the timing record.
+        scene: parsed.VISUAL_MODEL,
         tutor: parsed.TUTOR_MODEL,
       },
       fallback: {
         planner: parsed.PLANNER_MODEL_FALLBACK,
         opener: parsed.OPENER_MODEL_FALLBACK,
         visual: parsed.VISUAL_MODEL_FALLBACK,
+        scene: parsed.VISUAL_MODEL_FALLBACK,
         tutor: parsed.TUTOR_MODEL_FALLBACK,
       },
     },

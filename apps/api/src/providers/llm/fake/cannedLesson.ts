@@ -98,6 +98,8 @@ export interface CannedLesson {
   reducedPlan: unknown;
   tutorAnswer: unknown;
   svg: string;
+  /** The same picture as SceneScript, for a run with `VISUAL_FORMAT=scene`. */
+  scene: string;
 }
 
 /** A small, lint-clean picture with no network reference of any kind. */
@@ -106,6 +108,21 @@ const svgFor = (label: string): string =>
   "<circle cx='80' cy='50' r='30' fill='none' stroke='var(--chalk)' stroke-width='2'/>" +
   `<text x='80' y='92' fill='var(--chalk)' font-size='8' text-anchor='middle'>${label}</text>` +
   "</svg>";
+
+/**
+ * The same picture in SceneScript: a circle and its caption, plus a second shape.
+ *
+ * Deliberately THREE drawn lines where `svgFor` has two elements, because `sceneLint` requires two
+ * and a fixture sitting exactly on a floor tells you nothing when the floor moves. No `S` header:
+ * `lintScene` prepends one from the item's own preset, so every style the planner picks gets a
+ * correctly-headed scene without this fixture having to know which style that was — and a hardcoded
+ * `S flat_vector` here would have been silently rewritten anyway, hiding a real producer bug.
+ *
+ * The label is the same `svgLabel` the HTML fixture uses, so a Playwright assertion can find the
+ * same text on the board whichever producer drew it.
+ */
+const sceneFor = (label: string): string =>
+  ["circ core 80 50 30", 'box frame 20 20 120 60 "" d', `txt note 80 92 "${label}"`].join("\n");
 
 function lessonFor(copy: Copy): CannedLesson {
   const header = { title: copy.planTitle, summary: copy.note };
@@ -121,6 +138,7 @@ function lessonFor(copy: Copy): CannedLesson {
     reducedPlan: { ...header, steps: [retriedStep] },
     tutorAnswer: { narration: copy.note, caption: copy.answerCaption, newVisual: null },
     svg: svgFor(copy.svgLabel),
+    scene: sceneFor(copy.svgLabel),
   };
 }
 

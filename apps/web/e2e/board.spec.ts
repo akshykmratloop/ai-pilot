@@ -15,9 +15,15 @@ import { classroomUrl, enterClass, goToNextStep, pauseClass } from "./lesson";
  * 2. **Does the frame survive the classroom's phase changes?** React reloads an `<iframe>`'s `srcdoc`
  *    whenever its parent element is re-created, and jsdom cannot see a reload at all.
  *
- * Scenes are reached through `/board-lab`, because `playwright.config.ts:89` starts the API with the
- * fake provider, which emits `format: "html"` — so on the product route no scene is ever drawn.
+ * Scenes are reached through `/board-lab`, because the API this spec runs against emits
+ * `format: "html"` — the shipped default — so on the product route this spec draws no scene.
  * Identity needs the real classroom, and is asserted there.
+ *
+ * Slice 4 added a second API on :4101 with `VISUAL_FORMAT=scene`, and `scene.spec.ts` drives the
+ * product route against it. The split is deliberate rather than leftover: the lab lets this file
+ * choose the preset, the language and the exact scene text, which is what D0's measurements need,
+ * and no product route can offer that. What the lab cannot prove is that the SERVER produces a
+ * scene at all, which is `scene.spec.ts`'s only job.
  */
 
 const TOPIC = "Photosynthesis";

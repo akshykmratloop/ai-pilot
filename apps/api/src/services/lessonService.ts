@@ -34,6 +34,16 @@ export interface LessonDeps {
    * a service that cannot be tested at another value.
    */
   visualMaxTokens: Record<VisualKind, number>;
+  /**
+   * Which producer draws a picture: `html` or `scene` (§3.1's kill switch, config default `html`).
+   *
+   * On deps for the same reason as the ceilings, and it matters more here: the 1.8a gate runs the
+   * same corpus through both values, so a service that read the environment could not be pointed at
+   * the other one without restarting the process.
+   */
+  visualFormat: "scene" | "html";
+  /** §3.9's scene ceiling, a single number because a scene has no `VisualKind`. */
+  sceneMaxTokens: number;
   /** Caps an unterminated planner line, so a model that emits no newline cannot grow a buffer forever. */
   plannerLineMaxBytes: number;
   /** How long after `plan_started` step 0's picture may take before a second call races it. */
@@ -54,7 +64,7 @@ export interface LessonDeps {
    * Ships with the per-kind ceilings it guards: lowering svg from 8000 to 3500 is only safe if
    * hitting the new number is visible, because a truncated picture is a broken one (K3).
    */
-  onVisualTruncated?: (kind: VisualKind) => void;
+  onVisualTruncated?: (kind: VisualKind | "scene") => void;
   /** Skipped lines and step-0 divergence, which no event carries. Set by the recorder. */
   onPlannerLines?: (result: PlannerStreamResult) => void;
 }

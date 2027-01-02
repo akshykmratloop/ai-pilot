@@ -38,6 +38,10 @@ describe("loadConfig", () => {
     // outright rather than quietly meaning "on".
     ["EVENTS_LEGACY", "1"],
     ["EVENTS_LEGACY", "true"],
+    // Same rule for the producer switch: only the two producer names, never a truthy spelling.
+    ["VISUAL_FORMAT", "svg"],
+    ["VISUAL_FORMAT", "on"],
+    ["VISUAL_FORMAT", "SCENE"],
   ])("rejects invalid %s=%s", (key, value) => {
     expect(() => loadConfig({ [key]: value })).toThrow();
   });
@@ -70,6 +74,38 @@ describe("visualMaxTokens", () => {
   /** A floor low enough to be obviously wrong, so a typo fails at startup, not at draw time. */
   it("refuses a ceiling too small to draw anything with", () => {
     expect(() => loadConfig({ VISUAL_MAX_TOKENS_SVG: "100" })).toThrow();
+  });
+
+  /**
+   * The scene's ceiling is one number, not three: a scene has no `VisualKind`, because the engine
+   * decides how it is drawn from the preset. It is well below every HTML ceiling on purpose — that
+   * gap IS the speed claim — and a truncation at it is counted, because a scene cut off is broken.
+   */
+  it("gives a scene its own single ceiling, under every HTML one", () => {
+    const config = loadConfig({});
+    expect(config.VISUAL_MAX_TOKENS_SCENE).toBe(1200);
+    for (const ceiling of Object.values(visualMaxTokens(config))) {
+      expect(config.VISUAL_MAX_TOKENS_SCENE).toBeLessThan(ceiling);
+    }
+  });
+
+  it("takes the scene ceiling from the environment too", () => {
+    expect(loadConfig({ VISUAL_MAX_TOKENS_SCENE: "900" }).VISUAL_MAX_TOKENS_SCENE).toBe(900);
+    expect(() => loadConfig({ VISUAL_MAX_TOKENS_SCENE: "100" })).toThrow();
+  });
+});
+
+describe("VISUAL_FORMAT", () => {
+  /**
+   * Default `html`, and this slice does not flip it.
+   *
+   * §3.9's approved behaviour: the HTML path draws every picture the product currently produces,
+   * and SceneScript adherence is §9's headline risk with the only measured prior art at 9–28%.
+   * Pinned so shipping the engine and switching to it stay two separate, deliberate acts.
+   */
+  it("keeps the HTML producer until the 1.8a gate says otherwise", () => {
+    expect(loadConfig({}).VISUAL_FORMAT).toBe("html");
+    expect(loadConfig({ VISUAL_FORMAT: "scene" }).VISUAL_FORMAT).toBe("scene");
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OpenerOutputSchema } from "../../../services/teacher/opener";
 import { StepRetryOutputSchema } from "../../../services/teacher/plannerReask";
 import { ReducedPlanOutputSchema } from "../../../services/teacher/reducedPlan";
+import { countDrawnLines, lintScene } from "../../../services/teacher/sceneLint";
 import { ModerationVerdictSchema, TutorAnswerSchema } from "../../../services/teacher/schemas";
 import type { ModelTier, StructuredRequest, TextRequest } from "../base";
 import { CANNED_LESSONS } from "./cannedLesson";
@@ -105,6 +106,31 @@ describe("cannedText", () => {
    */
   it("answers the planner tier with NDJSON, not a picture", () => {
     expect(cannedText(textRequest("planner"))).toBe(CANNED_PLAN_NDJSON);
+  });
+
+  /**
+   * The scene tier gets SceneScript, and it has to PASS the lint.
+   *
+   * Checked against the real `lintScene` rather than eyeballed, because the failure is the one
+   * slice 3 was bitten by twice: a fixture that merely looks right makes a `VISUAL_FORMAT=scene`
+   * run spend a repair call and then fail in the producer, which reads as a producer defect while
+   * the real cause is a fake nobody taught the new format to.
+   */
+  it.each(["en", "hi"] as const)(
+    "answers the scene tier with a %s scene the lint passes",
+    (lang) => {
+      const scene = cannedText(textRequest("scene"), lang);
+      expect(scene).not.toContain("<svg");
+      expect(lintScene(scene, "flat_vector", lang).problems).toEqual([]);
+      // At least one line over the floor, so the fixture does not break when the floor moves.
+      expect(countDrawnLines(scene)).toBeGreaterThan(2);
+    },
+  );
+
+  it("puts no header in the scene, leaving the producer to write the style it actually used", () => {
+    expect(cannedText(textRequest("scene")).startsWith("S ")).toBe(false);
+    const { text } = lintScene(cannedText(textRequest("scene")), "anim_2d", "en");
+    expect(text.split("\n")[0]).toBe("S anim_2d en");
   });
 });
 

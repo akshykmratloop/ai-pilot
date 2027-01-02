@@ -122,6 +122,10 @@ export function makeDeps(
     visualConcurrency,
     // The shipped defaults, so a test asserting a budget asserts the real one.
     visualMaxTokens: { svg: 3500, canvas: 5000, three: 6000 },
+    // The shipped default: every existing test asserts the HTML path, and a fixture that
+    // quietly switched producers would have rewritten what 600-odd assertions are about.
+    visualFormat: "html",
+    sceneMaxTokens: 1200,
     plannerLineMaxBytes: 8_000,
     // Long enough that no test hedges by accident, and tests about the hedge set it low.
     step0HedgeMs: 60_000,

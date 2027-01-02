@@ -15,7 +15,7 @@ import { errorCodeFor, errorEvent } from "../errorMapping";
 import { withLegacy } from "../legacyEvents";
 import type { LessonDeps } from "../lessonService";
 import { resolveStyle } from "./styles/registry";
-import { generateVisual, visualBudget } from "./visualGenerator";
+import { produceVisual } from "./produceVisual";
 
 /**
  * Drawing a step's picture again — the shell a repair and a restyle both use.
@@ -139,17 +139,12 @@ export async function* redrawVisualEvents(
     const styled = request.style ? { ...step, style: request.style } : step;
 
     try {
-      const item = await generateVisual(
-        deps.llm,
-        visualBudget(deps),
-        plan.topic,
-        level,
-        lang,
-        styled,
-        identity,
-        work.signal,
-        request.runtimeError,
-      );
+      const item = await produceVisual(deps, plan.topic, level, lang, styled, identity, {
+        signal: work.signal,
+        /* `exactOptionalPropertyTypes` is off, so an absent runtimeError arrives as `undefined`
+           rather than as a missing key — which is what `produceVisual` checks for. */
+        ...(request.runtimeError !== undefined ? { runtimeError: request.runtimeError } : {}),
+      });
       yield* withLegacy({ type: "board_item", item }, deps.eventsLegacy);
     } catch (error) {
       deps.log.warn({ err: error, stepIndex, visualId: identity.visualId }, "redraw visual failed");

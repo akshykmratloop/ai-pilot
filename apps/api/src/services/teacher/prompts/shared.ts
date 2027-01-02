@@ -126,6 +126,25 @@ export function paceBlock(level: Level, lang: LangCode, unit: PaceUnit = "step")
  * reads digits and symbols in a form that differs from the spoken Hindi a teacher would use, so
  * the numbers have to arrive already written as words.
  */
+/**
+ * The language block for a call that writes only BOARD text — the scene producer.
+ *
+ * Separate from `LANGUAGE_GUIDE` because almost all of that block is about narration: the spoken
+ * form of numbers, the danda, तुम versus आप, and a prohibition on digits reaching the TTS string. A
+ * scene has no narration at all, so sending it would spend roughly six lines of the cached-prefix
+ * budget on rules the call cannot break, on the one call whose latency the student actually feels.
+ *
+ * It is a `Record` keyed the same way, and it MUST stay one, because `main.ts:40` resolves a fake
+ * lesson's language by finding one of these strings in the prompt. A scene prompt that carried
+ * neither marker made the fake answer English to a Hindi class — the Hindi board drew the English
+ * fixture's label — and the browser test for it failed with no hint as to why. `language.test.ts`
+ * pins both maps into every builder that takes a language, so this stays a guarantee.
+ */
+export const BOARD_LANGUAGE_GUIDE: Record<LangCode, string> = {
+  en: "Write every label in English.",
+  hi: "Write every label in Hindi, in Devanagari script. No English text on the board.",
+};
+
 export const LANGUAGE_GUIDE: Record<LangCode, string> = {
   en: "Write everything in English: narration, title, caption, and every label on the board.",
   hi: [

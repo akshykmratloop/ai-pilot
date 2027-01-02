@@ -6,7 +6,7 @@ import { createLlmProvider } from "./providers/llm/registry";
 import { buildServer } from "./server";
 import { LessonStore } from "./services/lessonStore";
 import { createFileLessonStore } from "./services/lessonStoreFile";
-import { LANGUAGE_GUIDE } from "./services/teacher/prompts/shared";
+import { BOARD_LANGUAGE_GUIDE, LANGUAGE_GUIDE } from "./services/teacher/prompts/shared";
 import { createLogMetricsSink, guardMetricsSink } from "./telemetry/modelMetrics";
 
 const SWEEP_INTERVAL_MS = 30_000;
@@ -29,7 +29,8 @@ const SHUTDOWN_DRAIN_MS = 2_000;
  * fake-only field into a production interface. This is ten lines in the place that already
  * composes everything.
  *
- * The marker is `LANGUAGE_GUIDE[lang]`, which `prompts/language.test.ts` pins into every
+ * The marker is `LANGUAGE_GUIDE[lang]`, or `BOARD_LANGUAGE_GUIDE[lang]` on the scene tier, which
+ * `prompts/language.test.ts` pins into every
  * language-aware builder, so it is a guarantee rather than a guess. Matching the guide rather than
  * testing for Devanagari is deliberate and load-bearing: the language block travels in the SAME
  * string as the topic (`plannerStream.ts` sends `plannerPrompt(topic, level, lang, style)`), so a
@@ -38,7 +39,14 @@ const SHUTDOWN_DRAIN_MS = 2_000;
  * No marker means English, which is what every prompt built without a language block gets.
  */
 function languageOf(request: TextRequest): LangCode {
-  return LANG_CODES.find((code) => request.prompt.includes(LANGUAGE_GUIDE[code])) ?? "en";
+  /* Two maps, because the scene tier carries `BOARD_LANGUAGE_GUIDE` instead: a scene writes only
+     board text, so sending the narration guide's spoken-form rules would spend the cached prefix on
+     rules that call cannot break. Checked in order, and a prompt carrying neither is English —
+     which is what every prompt built without a language block gets. */
+  const marker = (code: LangCode) =>
+    request.prompt.includes(LANGUAGE_GUIDE[code]) ||
+    request.prompt.includes(BOARD_LANGUAGE_GUIDE[code]);
+  return LANG_CODES.find(marker) ?? "en";
 }
 
 const delay = (ms: number): Promise<void> =>
@@ -86,6 +94,8 @@ async function main(): Promise<void> {
     log: logger,
     visualConcurrency: config.VISUAL_CONCURRENCY,
     visualMaxTokens: visualMaxTokens(config),
+    visualFormat: config.VISUAL_FORMAT,
+    sceneMaxTokens: config.VISUAL_MAX_TOKENS_SCENE,
     plannerLineMaxBytes: config.PLANNER_LINE_MAX_BYTES,
     step0HedgeMs: config.STEP0_HEDGE_MS,
     eventsLegacy: config.EVENTS_LEGACY === "on",

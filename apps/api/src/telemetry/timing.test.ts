@@ -110,6 +110,7 @@ describe("startLessonTiming", () => {
       planner: 0,
       opener: 0,
       visual: 1,
+      scene: 0,
       tutor: 0,
     });
   });
@@ -121,6 +122,7 @@ describe("startLessonTiming", () => {
       planner: 0,
       opener: 0,
       visual: 0,
+      scene: 0,
       tutor: 0,
     });
   });

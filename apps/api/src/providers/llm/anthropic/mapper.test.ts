@@ -106,6 +106,8 @@ describe("loadAnthropicConfig", () => {
       planner: "plan-x",
       opener: "opener-x",
       visual: "visual-x",
+      // §3.9 gives the scene the same model as the picture; the tier is split for measurement.
+      scene: "visual-x",
       tutor: "tutor-x",
     });
   });
@@ -120,6 +122,7 @@ describe("loadAnthropicConfig", () => {
       planner: "claude-fable-5-1",
       opener: "claude-haiku-4-5-20251001",
       visual: "claude-haiku-4-5-20251001",
+      scene: "claude-haiku-4-5-20251001",
       tutor: "claude-haiku-4-5-20251001",
     });
   });

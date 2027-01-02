@@ -10,8 +10,19 @@ import { defineConfig, devices } from "@playwright/test";
 
 const WEB_PORT = 3100;
 const API_PORT = 4100;
+/**
+ * A SECOND API, identical but for `VISUAL_FORMAT=scene`.
+ *
+ * `VISUAL_FORMAT` is server config, deliberately — making it per-request would be a test-only hole
+ * in production configuration — so the only way to exercise both producers in one suite is two
+ * servers. Not a second WEB server: `NEXT_PUBLIC_API_URL` is inlined at build time, so a second web
+ * project would mean a second `next build` (minutes), and `scene.spec.ts` rewrites the port on the
+ * request instead.
+ */
+const SCENE_API_PORT = 4101;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const API_URL = `http://localhost:${API_PORT}`;
+export const SCENE_API_URL = `http://localhost:${SCENE_API_PORT}`;
 
 /**
  * Five minutes, against a default of 60 s (`playwright/lib/runner/index.js`:
@@ -108,6 +119,31 @@ export default defineConfig({
          * a class that refuses to change language, indistinguishable from the C4 defect the spec
          * exists to detect.
          */
+        LANGUAGE_RATE_LIMIT_PER_MIN: "1000",
+        LOG_LEVEL: "warn",
+      },
+    },
+    {
+      /**
+       * The same API with the other producer, so `scene.spec.ts` can drive the board engine
+       * end to end while every other spec keeps asserting the path that ships (§3.9 keeps
+       * `VISUAL_FORMAT=html` the default until the 1.8a gate passes).
+       *
+       * `WEB_ORIGIN` is set for the same reason as on the first server and is not optional: the API
+       * sets CORS from it, and without it the browser would reject every response from this port
+       * with a CORS error that looks exactly like a server that never started.
+       */
+      command: "pnpm --filter @aipilot/api start:e2e",
+      url: `${SCENE_API_URL}/health`,
+      reuseExistingServer: false,
+      stdout: "pipe",
+      env: {
+        LLM_PROVIDER: "fake",
+        PORT: String(SCENE_API_PORT),
+        WEB_ORIGIN: WEB_URL,
+        VISUAL_FORMAT: "scene",
+        LESSON_RATE_LIMIT_PER_MIN: "1000",
+        RATE_LIMIT_PER_MIN: "1000",
         LANGUAGE_RATE_LIMIT_PER_MIN: "1000",
         LOG_LEVEL: "warn",
       },

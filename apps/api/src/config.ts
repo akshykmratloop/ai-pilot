@@ -69,6 +69,23 @@ const AppEnvSchema = z.object({
   VISUAL_MAX_TOKENS_SVG: VisualTokens.default(3500),
   VISUAL_MAX_TOKENS_CANVAS: VisualTokens.default(5000),
   VISUAL_MAX_TOKENS_THREE: VisualTokens.default(6000),
+  /*
+   * Which producer draws a picture (§3.1's kill switch).
+   *
+   * `html` stays the default until the 1.8a quality gate passes, which is §3.9's approved
+   * behaviour and not a hedge: the HTML path draws every picture the product currently produces,
+   * and SceneScript adherence is §9's headline risk with the only measured prior art at 9–28%.
+   * This slice does not flip it. `produceVisual` is the single place that reads it.
+   */
+  VISUAL_FORMAT: z.enum(["scene", "html"]).default("html"),
+  /*
+   * §3.9's scene ceiling. One number, not three: a scene has no `VisualKind`, because the engine
+   * decides how it is drawn from the preset. 1200 against the HTML path's 3500–6000 is the whole
+   * speed claim — a scene is hypothesised at 150–350 tokens — and, like those, a scene cut off at
+   * its ceiling is a broken scene, so `sceneBudget` counts the truncation rather than trusting it
+   * not to happen.
+   */
+  VISUAL_MAX_TOKENS_SCENE: VisualTokens.default(1200),
   // A planner line is one JSON step. 8000 leaves room for a long Devanagari narration while
   // still bounding a model that emits no newline at all, which would otherwise grow the
   // read buffer until the process died.

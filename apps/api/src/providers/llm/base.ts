@@ -6,8 +6,14 @@ import { FailureKindSchema } from "./retry";
  * `opener` is its own tier rather than a use of `tutor`: it is the call that owns step 0 and
  * therefore the whole first-picture figure, and folding it into the tutor column would hide
  * it inside the one number this work exists to move.
+ *
+ * `scene` is its own tier for the same reason, not a reuse of `visual`. The two produce the same
+ * thing by entirely different means — one writes ~1,800 tokens of HTML, the other ~150–350 tokens
+ * of SceneScript — and 1.8a's whole gate is the comparison between them. Sharing `visual` would put
+ * both latencies in one column and make the measurement the task exists for unreadable. It also
+ * means the fake provider and the timing record can tell a scene call from the request alone.
  */
-export const ModelTierSchema = z.enum(["planner", "opener", "visual", "tutor"]);
+export const ModelTierSchema = z.enum(["planner", "opener", "visual", "scene", "tutor"]);
 export type ModelTier = z.infer<typeof ModelTierSchema>;
 
 /**

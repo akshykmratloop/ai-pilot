@@ -25,6 +25,7 @@ export const STREAM_KEYS = {
   planner: "stream:planner",
   opener: "stream:opener",
   visual: "stream:visual",
+  scene: "stream:scene",
   tutor: "stream:tutor",
 } as const satisfies Record<ModelTier, string>;
 
