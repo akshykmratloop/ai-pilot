@@ -1,9 +1,47 @@
+import { LANG_CODES, MAX_SCENE_TEXT_CHARS } from "@aipilot/protocol";
 import { z } from "zod";
 import { MAX_AUDIT_DETAIL_CHARS, MAX_AUDIT_VIOLATIONS } from "./audit";
 import { replaceControlChars } from "./controlChars";
 
 /** Upper bound on the error text the sandbox may report; longer payloads are dropped. */
 export const MAX_ERROR_MESSAGE_CHARS = 300;
+
+/**
+ * Upper bound on ONE bridge message, in UTF-8 bytes, enforced in both directions.
+ *
+ * **Not §3.8's 16 KB, and the arithmetic is why.** That figure predates `MAX_SCENE_TEXT_CHARS`:
+ * a scene is allowed 6 000 characters, Devanagari costs 3 UTF-8 bytes per code point, and
+ * `JSON.stringify` does not escape non-ASCII — so the largest LEGITIMATE `render` message is about
+ * 18 KB and a 16 KB byte cap would drop valid Hindi scenes while passing every English one. That is
+ * C2 and C3 failing silently on the size check, which is the same mistake this repo already fixed
+ * twice (grapheme bounds in `cleanText`, the Devanagari font floor). The cap exists to stop a
+ * multi-megabyte denial, not to shave kilobytes, so it is set above the largest message the schemas
+ * admit and the reason is written down rather than rediscovered.
+ *
+ * Measured on the JSON encoding, which is an approximation of what structured clone actually
+ * transfers — it is the only portable measure, and what it approximates well is the thing the cap
+ * is about.
+ */
+export const MAX_BRIDGE_MESSAGE_BYTES = 32 * 1024;
+
+const encoder = new TextEncoder();
+
+/**
+ * Whether a message is inside the size cap.
+ *
+ * Returns false for anything `JSON.stringify` cannot handle (a cycle, a BigInt), because an
+ * unmeasurable message is not a safe message — and `postMessage` would throw on it anyway, inside
+ * whichever handler happened to be running.
+ */
+export function isWithinSizeCap(data: unknown): boolean {
+  try {
+    const json = JSON.stringify(data);
+    if (typeof json !== "string") return false;
+    return encoder.encode(json).length <= MAX_BRIDGE_MESSAGE_BYTES;
+  } catch {
+    return false;
+  }
+}
 
 function cleanErrorText(value: string): string {
   return replaceControlChars(value, " ").replace(/\s+/g, " ").trim();
@@ -37,10 +75,27 @@ const AuditReportSchema = z.object({
   renderedNodes: z.number().int().min(0).max(100_000),
   langAttribute: z.string().max(MAX_AUDIT_DETAIL_CHARS).nullable(),
   texts: z.array(TextMeasurementSchema).max(MAX_AUDIT_VIOLATIONS),
+  /**
+   * Which picture this measures — present on the scene path, absent on the HTML path.
+   *
+   * Optional rather than required because the HTML frame never needed it: one frame drew one
+   * picture, so the only report it could send was about that picture. A PERSISTENT frame posts a
+   * report after each `rendered`, and one arriving after a step change would otherwise be judged
+   * against the next picture's language and level — R13 in particular reading the wrong one.
+   */
+  visualId: z.uuid().optional(),
 });
 export type AuditReport = z.infer<typeof AuditReportSchema>;
 
-/** Messages the sandboxed document may send to the parent over the MessagePort. */
+const LangCodeSchema = z.enum(LANG_CODES);
+
+/**
+ * Messages the sandboxed document may send to the parent over the MessagePort.
+ *
+ * `render_error` is per-`visualId` and says nothing about the frame: one scene failing is one slot
+ * failing, and `bridge.ts`'s frame-level `error` — which latches — stays the deliberate exception
+ * for "the frame never booted".
+ */
 export const ChildMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready") }),
   z.object({
@@ -48,19 +103,49 @@ export const ChildMessageSchema = z.discriminatedUnion("type", [
     message: z.string().max(MAX_ERROR_MESSAGE_CHARS).transform(cleanErrorText),
   }),
   z.object({ type: z.literal("audit"), report: AuditReportSchema }),
+  z.object({
+    type: z.literal("rendered"),
+    visualId: z.uuid(),
+    /** How long the render took, for the V3 mark the parent writes on receipt. */
+    ms: z.number().finite().min(0).max(600_000),
+  }),
+  z.object({
+    type: z.literal("render_error"),
+    visualId: z.uuid(),
+    /** The 1-based scene line that failed, or 0 when the failure is not attributable to one. */
+    line: z.number().int().min(0).max(10_000),
+    code: z.string().max(MAX_ERROR_MESSAGE_CHARS).transform(cleanErrorText),
+  }),
 ]);
 export type ChildMessage = z.infer<typeof ChildMessageSchema>;
 
-/** Messages the parent sends into the sandbox. */
+/**
+ * Messages the parent sends into the sandbox.
+ *
+ * `render` carries scene TEXT, not a parsed document: the parser lives in the frame's own bundle
+ * (§3.11's gzip budget is why), so shipping a parsed graph would mean parsing in the parent too.
+ * `fontFloorPx` travels with it because the floor is the parent's knowledge — the level and the
+ * language are — and the engine must not hold a second copy of `fontFloorPx`.
+ */
 export const ParentMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pause") }),
   z.object({ type: z.literal("resume") }),
+  z.object({
+    type: z.literal("render"),
+    visualId: z.uuid(),
+    scene: z.string().min(1).max(MAX_SCENE_TEXT_CHARS),
+    preset: z.string().min(1).max(64),
+    lang: LangCodeSchema,
+    fontFloorPx: z.number().finite().min(1).max(200),
+  }),
+  z.object({ type: z.literal("reduced_motion"), on: z.boolean() }),
 ]);
 export type ParentMessage = z.infer<typeof ParentMessageSchema>;
 
 /** Returns the validated message or `null`; anything unknown, malformed or oversized is dropped. */
 export function parseChildMessage(data: unknown): ChildMessage | null {
   if (typeof data !== "object" || data === null) return null;
+  if (!isWithinSizeCap(data)) return null;
   const result = ChildMessageSchema.safeParse(data);
   return result.success ? result.data : null;
 }

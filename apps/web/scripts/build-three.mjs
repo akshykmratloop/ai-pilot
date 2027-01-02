@@ -2,17 +2,20 @@
 // exposes the global `THREE`. The sandboxed blackboard iframe loads it by absolute URL
 // because its opaque origin cannot resolve relative paths.
 //
-// Output: apps/web/public/vendor/three.iife.js (gitignored build artifact).
+// Output: the path `THREE_VENDOR_PATH` names, under apps/web/public (gitignored build artifact).
+// That constant is shared with the frame's fixed CSP and with `prepareVisual.ts`, so a rename moves
+// all three at once instead of leaving a policy that names a file nobody writes.
 /* global console, process */
 import { build } from "esbuild";
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { THREE_VENDOR_PATH } from "../src/visual-runtime/vendorPaths.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, "..");
-const OUT_FILE = resolve(WEB_ROOT, "public", "vendor", "three.iife.js");
+const OUT_FILE = resolve(WEB_ROOT, "public", ...THREE_VENDOR_PATH.split("/").filter(Boolean));
 
 async function bundleThree() {
   await mkdir(dirname(OUT_FILE), { recursive: true });
@@ -44,7 +47,7 @@ async function verifyBundle() {
   const sandbox = { console, self: undefined, window: undefined, document: undefined };
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: "three.iife.js" });
+  vm.runInContext(code, sandbox, { filename: basename(OUT_FILE) });
 
   const three = sandbox.THREE;
   if (typeof three !== "object" || three === null) throw new Error("global THREE was not defined");

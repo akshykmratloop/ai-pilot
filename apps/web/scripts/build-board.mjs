@@ -2,7 +2,9 @@
 // `AriaBoard`. The sandboxed blackboard iframe loads it by absolute URL, because its opaque origin
 // cannot resolve a relative path.
 //
-// Output: apps/web/public/vendor/board.iife.js (gitignored build artifact).
+// Output: the path `BOARD_VENDOR_PATH` names, under apps/web/public (gitignored build artifact).
+// That constant is shared with the frame's fixed CSP, because a renamed artifact and a CSP that
+// still names the old one is a blank board at runtime rather than a failing test.
 //
 // The BUDGET is asserted by src/board-engine/bundle.test.ts, which builds the same entry in-process
 // rather than reading this artifact — a test that reads the file passes vacuously on a clean
@@ -11,15 +13,16 @@
 /* global Buffer, console, process */
 import { build } from "esbuild";
 import { mkdir, readFile, stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
+import { BOARD_VENDOR_PATH } from "../src/visual-runtime/vendorPaths.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, "..");
 const ENTRY = resolve(WEB_ROOT, "src", "board-engine", "index.ts");
-const OUT_FILE = resolve(WEB_ROOT, "public", "vendor", "board.iife.js");
+const OUT_FILE = resolve(WEB_ROOT, "public", ...BOARD_VENDOR_PATH.split("/").filter(Boolean));
 
 /** §3.11: the whole eager board bundle, engine plus the four vendored libraries, gzipped. */
 const TOTAL_BUDGET_BYTES = 120 * 1024;
@@ -52,7 +55,7 @@ async function verifyBundle() {
   const sandbox = { console, self: undefined, window: undefined, document: undefined };
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: "board.iife.js" });
+  vm.runInContext(code, sandbox, { filename: basename(OUT_FILE) });
 
   const board = sandbox.AriaBoard;
   if (typeof board !== "object" || board === null)
