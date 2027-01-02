@@ -113,11 +113,14 @@ export function isModifier(token: Token): boolean {
 export type ArityCheck = { ok: true } | { ok: false; detail: string };
 
 /**
- * Checks a slot sequence against the argument tokens.
+ * Checks a slot sequence against the argument tokens, allowing an OMITTED optional slot.
  *
- * Optional tail slots are what make `box a 1 2 3 4` and `box a 1 2 3 4 "label" y` both legal, so the
- * check is "at least `required`, at most `slots.length`, and every present token fits its slot" —
- * not an exact length match.
+ * §3.1's optional tails are `["label"] [col]`, and either may be left out independently — so a
+ * colour can legitimately appear in the position the label would have occupied. `arr l2 co2 leaf d`
+ * is exactly that, and it is a line from §3.1's own worked example; matching slots strictly by
+ * position skipped three of the four arrows in that scene while reporting no error anyone would
+ * look at. So the walk advances past an optional slot a token does not fit, and only a REQUIRED
+ * slot that a token fails is an error.
  */
 export function checkSlots(
   args: readonly Token[],
@@ -129,18 +132,32 @@ export function checkSlots(
       detail: `expected at least ${spec.required} arguments, got ${args.length}`,
     };
   }
-  if (spec.repeat === undefined && args.length > spec.slots.length) {
-    return { ok: false, detail: `expected at most ${spec.slots.length} arguments` };
+
+  let slotIndex = 0;
+  for (const [index, token] of args.entries()) {
+    while (slotIndex < spec.slots.length) {
+      const slot = spec.slots[slotIndex];
+      if (slot === undefined) break;
+      const keywords = slotIndex === 0 ? spec.keywords : undefined;
+      if (fitsSlot(token, slot, keywords)) break;
+      // A required slot the token does not fit is a real arity error; an optional one is simply
+      // absent, so the same token is offered to the slot after it.
+      if (slotIndex < spec.required) {
+        return { ok: false, detail: `argument ${index} is not a ${slot}` };
+      }
+      slotIndex += 1;
+    }
+
+    if (slotIndex >= spec.slots.length) {
+      if (spec.repeat !== undefined && fitsSlot(token, spec.repeat)) continue;
+      return { ok: false, detail: `unexpected argument at ${index}` };
+    }
+    slotIndex += 1;
   }
 
-  for (const [index, token] of args.entries()) {
-    const slot = spec.slots[index] ?? spec.repeat;
-    if (slot === undefined) return { ok: false, detail: `unexpected argument at ${index}` };
-    if (!fitsSlot(token, slot, index === 0 ? spec.keywords : undefined)) {
-      return { ok: false, detail: `argument ${index} is not a ${slot}` };
-    }
-  }
-  return { ok: true };
+  return slotIndex >= spec.required
+    ? { ok: true }
+    : { ok: false, detail: `expected at least ${spec.required} arguments` };
 }
 
 /**

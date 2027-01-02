@@ -8,7 +8,7 @@
  * unreviewable.
  */
 
-import type { NodeFamily } from "./sceneGraph";
+import { CAPS, type NodeFamily } from "./sceneGraph";
 
 /**
  * What one argument slot accepts.
@@ -36,6 +36,15 @@ export interface CommandSpec {
   idAfterKeyword?: true;
   /** Legal values for a leading `keyword` slot, e.g. chart kinds or 3D primitives. */
   keywords?: readonly string[];
+  /**
+   * Grapheme cap for this command's quoted strings, when it is not a plain label.
+   *
+   * §3.1 gives different classes very different room (G10): a board label is 60, a `tex` expression
+   * 200, a caption 200, a layout's node list 400, a chart's data 400, a `path` 600. Capping every
+   * string at 60 would silently drop nodes off the end of a five-item flow and data points off the
+   * end of a chart, which reads as the model omitting them.
+   */
+  stringCap?: number;
 }
 
 const N: Slot = "number";
@@ -95,7 +104,7 @@ const LAYOUT_NAMES = [
 ] as const;
 
 function layoutSpec(): CommandSpec {
-  return { family: "layout", slots: [S, N, N, N, N], required: 1 };
+  return { family: "layout", slots: [S, N, N, N, N], required: 1, stringCap: CAPS.layoutList };
 }
 
 const SHAPES: Record<string, CommandSpec> = {
@@ -106,10 +115,10 @@ const SHAPES: Record<string, CommandSpec> = {
   line: { family: "shape", slots: [N, N, N, N, C], required: 4 },
   arr: { family: "shape", slots: ["anchor", "anchor", S, C], required: 2 },
   poly: { family: "shape", slots: [N, N], required: 2, repeat: N },
-  path: { family: "shape", slots: [S, C], required: 1 },
+  path: { family: "shape", slots: [S, C], required: 1, stringCap: CAPS.path },
   txt: { family: "shape", slots: [N, N, S, N, C], required: 3 },
   ico: { family: "shape", slots: [N, N, "glyph", N], required: 3 },
-  tex: { family: "shape", slots: [N, N, S], required: 3 },
+  tex: { family: "shape", slots: [N, N, S], required: 3, stringCap: CAPS.tex },
   lbl: { family: "shape", slots: [S], required: 1 },
 };
 
@@ -119,8 +128,9 @@ const DATA: Record<string, CommandSpec> = {
     slots: ["keyword", N, N, N, N, S],
     required: 6,
     keywords: CHART_KINDS,
+    stringCap: CAPS.chartData,
   },
-  plot: { family: "data", slots: [N, N, N, N, S, N, N], required: 7 },
+  plot: { family: "data", slots: [N, N, N, N, S, N, N], required: 7, stringCap: CAPS.chartData },
   num: { family: "data", slots: [N, N, N, N, S, N], required: 5 },
   slider: { family: "data", slots: [N, N, N, S, N, N, N], required: 7 },
   sim: { family: "data", slots: ["keyword"], required: 1, keywords: SIM_KINDS },
@@ -148,7 +158,7 @@ const SPATIAL: Record<string, CommandSpec> = {
   env: { family: "light", slots: ["keyword"], required: 1, hasId: false, keywords: ENV_KINDS },
   post: { family: "camera", slots: ["keyword", N], required: 2, hasId: false, repeat: "keyword" },
   cam: { family: "camera", slots: [N, N, N], required: 3, hasId: false },
-  cap: { family: "shape", slots: [S], required: 1, hasId: false },
+  cap: { family: "shape", slots: [S], required: 1, hasId: false, stringCap: CAPS.caption },
 };
 
 export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map([
@@ -157,7 +167,16 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map([
   ...Object.entries(SPATIAL),
   ...LAYOUT_NAMES.map((name) => [name, layoutSpec()] as const),
   // `seq <id> "A,B,C" "A>B:msg"…` is the one layout with a repeating string tail.
-  ["seq", { family: "layout", slots: [S], required: 1, repeat: S } as CommandSpec],
+  [
+    "seq",
+    {
+      family: "layout",
+      slots: [S],
+      required: 1,
+      repeat: S,
+      stringCap: CAPS.layoutList,
+    } as CommandSpec,
+  ],
 ]);
 
 /**
