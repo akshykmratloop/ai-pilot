@@ -20,10 +20,18 @@ import { describe, expect, it } from "vitest";
 
 const ENGINE_DIR = join(import.meta.dirname, ".");
 
+/**
+ * Recursive, and that is load-bearing rather than tidy.
+ *
+ * A non-recursive listing only guards the files that happen to sit at the top of this directory.
+ * The renderers and presets arrive in `renderers/` and `presets/` subdirectories, so a
+ * `presets/index.ts` importing `STYLE_IDS` from the protocol barrel would have passed this test
+ * while pulling Zod into the 120 KB board bundle — the exact thing the test exists to prevent.
+ */
 function sourceFiles(): string[] {
-  return readdirSync(ENGINE_DIR).filter(
-    (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
-  );
+  return readdirSync(ENGINE_DIR, { recursive: true, encoding: "utf8" })
+    .map((name) => name.replace(/\\/g, "/"))
+    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
 }
 
 /** Matches `import … from "@aipilot/protocol"` but not `import type … from` it. */
@@ -32,7 +40,7 @@ const VALUE_IMPORT = /import\s+(?!type\s)[^;]*?from\s+["']@aipilot\/protocol["']
 describe("board-engine import hygiene", () => {
   it("has source files to check, so a rename cannot make this test vacuous", () => {
     const files = sourceFiles();
-    expect(files.length).toBeGreaterThanOrEqual(6);
+    expect(files.length).toBeGreaterThanOrEqual(9);
     expect(files).toContain("parser.ts");
   });
 
