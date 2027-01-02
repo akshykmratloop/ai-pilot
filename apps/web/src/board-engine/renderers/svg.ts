@@ -1,0 +1,182 @@
+/**
+ * R2: one `SceneNode` to the SVG elements that draw it.
+ *
+ * Shapes are STROKED and never filled. The board is a blackboard, so a shape is chalk drawn on it,
+ * and a filled rectangle would hide whatever sits behind it — §3.1's rule that declaration order
+ * decides what is in front only means something if what is in front is see-through.
+ *
+ * Everything a preset can change is a custom property on the ROOT, never an attribute here: that is
+ * what makes a look-level restyle a handful of writes rather than a walk over every element
+ * (§2.3, E4). So `stroke-width`, `font-family` and a sizeless label's `font-size` are all `var(…)`.
+ *
+ * The `<text>` half lives in `labels.ts`, which also owns R4's floor.
+ */
+
+import { createSvg, setAttr } from "../dom";
+import { centreOf, geometryOf, headPoints, round, type Point } from "../geometry";
+import type { SceneNode } from "../sceneGraph";
+import {
+  arrowLabel,
+  colourOf,
+  floored,
+  freeText,
+  shapeLabel,
+  text,
+  type RenderContext,
+} from "./labels";
+import { STENCIL_PATHS } from "./stencils";
+
+export type { RenderContext } from "./labels";
+
+/** An icon with no size of its own. §3.1's examples always give one, so this is the safety net. */
+const ICON_DEFAULT_UNITS = 8;
+
+const DRAWN = ["box", "ell", "circ", "line", "poly", "path", "txt", "ico", "arr"];
+
+/** Chalk on slate: stroked, never filled, at the preset's weight. */
+function stroke(element: SVGElement, colour: string): void {
+  setAttr(element, "fill", "none");
+  setAttr(element, "stroke", colour);
+  setAttr(element, "stroke-width", "var(--stroke-w)");
+  setAttr(element, "stroke-linecap", "round");
+  setAttr(element, "stroke-linejoin", "round");
+}
+
+function rect(ctx: RenderContext, node: SceneNode, colour: string): SVGElement {
+  const [x = 0, y = 0, w = 0, h = 0] = node.numbers;
+  const element = createSvg(ctx.doc, "rect");
+  setAttr(element, "x", round(x));
+  setAttr(element, "y", round(y));
+  setAttr(element, "width", round(Math.abs(w)));
+  setAttr(element, "height", round(Math.abs(h)));
+  stroke(element, colour);
+  return element;
+}
+
+function ellipse(ctx: RenderContext, node: SceneNode, colour: string): SVGElement | null {
+  const geometry = geometryOf(node.command, node.numbers);
+  if (geometry === null || geometry.kind !== "ellipse") return null;
+  const element = createSvg(ctx.doc, "ellipse");
+  setAttr(element, "cx", round(geometry.cx));
+  setAttr(element, "cy", round(geometry.cy));
+  setAttr(element, "rx", round(Math.abs(geometry.rx)));
+  setAttr(element, "ry", round(Math.abs(geometry.ry)));
+  stroke(element, colour);
+  return element;
+}
+
+function polyline(ctx: RenderContext, node: SceneNode, colour: string): SVGElement | null {
+  const geometry = geometryOf(node.command, node.numbers);
+  if (geometry === null || geometry.kind !== "points") return null;
+  const element = createSvg(ctx.doc, node.command === "line" ? "polyline" : "polygon");
+  setAttr(element, "points", geometry.points.map((p) => `${round(p.x)},${round(p.y)}`).join(" "));
+  stroke(element, colour);
+  return element;
+}
+
+function freePath(ctx: RenderContext, node: SceneNode, colour: string): SVGElement | null {
+  const data = node.strings[0];
+  if (data === undefined || data === "") return null;
+  const element = createSvg(ctx.doc, "path");
+  setAttr(element, "d", data);
+  stroke(element, colour);
+  return element;
+}
+
+/**
+ * An `ico` is one of the thirteen stencils or a single emoji grapheme (G13).
+ *
+ * A stencil is path data in a unit box placed with `translate … scale`, so one `ico` stays ONE
+ * element however many subpaths the drawing needs — which keeps §3.1's object cap meaning the same
+ * thing for a sun as for a circle.
+ */
+function icon(ctx: RenderContext, node: SceneNode, colour: string): SVGElement | null {
+  if (node.glyph === null) return null;
+  const [x = 0, y = 0, size] = node.numbers;
+  const scale = floored(ctx, size ?? ICON_DEFAULT_UNITS, node.line, "icon size");
+  const stencil = STENCIL_PATHS.get(node.glyph);
+  if (stencil === undefined) {
+    const at = { x, y };
+    return text(ctx, node.glyph, colour, {
+      at,
+      anchor: "middle",
+      baseline: "central",
+      size: scale,
+    });
+  }
+  const element = createSvg(ctx.doc, "path");
+  setAttr(element, "d", stencil);
+  setAttr(element, "transform", `translate(${round(x)} ${round(y)}) scale(${round(scale)})`);
+  stroke(element, colour);
+  return element;
+}
+
+function wrap(element: SVGElement | null): SVGElement[] | null {
+  return element === null ? null : [element];
+}
+
+function withLabel(
+  ctx: RenderContext,
+  node: SceneNode,
+  shape: SVGElement | null,
+): SVGElement[] | null {
+  if (shape === null) return null;
+  const geometry = geometryOf(node.command, node.numbers);
+  const label = geometry === null ? null : shapeLabel(ctx, node, centreOf(geometry));
+  return label === null ? [shape] : [shape, label];
+}
+
+/** Every command R2 draws except `arr`, which needs the whole document's geometry first. */
+export function drawShape(ctx: RenderContext, node: SceneNode): SVGElement[] | null {
+  const colour = colourOf(ctx, node);
+  switch (node.command) {
+    case "box":
+      return withLabel(ctx, node, rect(ctx, node, colour));
+    case "ell":
+    case "circ":
+      return withLabel(ctx, node, ellipse(ctx, node, colour));
+    case "line":
+    case "poly":
+      return wrap(polyline(ctx, node, colour));
+    case "path":
+      return wrap(freePath(ctx, node, colour));
+    case "txt":
+      return wrap(freeText(ctx, node));
+    case "ico":
+      return wrap(icon(ctx, node, colour));
+    default:
+      return null;
+  }
+}
+
+/**
+ * `arr`: a shaft between two resolved points, a solid head at the far end, and an optional label.
+ *
+ * The endpoints arrive already resolved, because G12 lets an arrow name a target declared later in
+ * the document — so they cannot be read from the DOM here. See `geometry.ts`.
+ */
+export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Point]): SVGElement[] {
+  const colour = colourOf(ctx, node);
+  const [from, to] = ends;
+  const shaft = createSvg(ctx.doc, "line");
+  setAttr(shaft, "x1", round(from.x));
+  setAttr(shaft, "y1", round(from.y));
+  setAttr(shaft, "x2", round(to.x));
+  setAttr(shaft, "y2", round(to.y));
+  stroke(shaft, colour);
+
+  // Filled, unlike every other shape: an outlined arrowhead at 2 units reads as a smudge.
+  const tip = createSvg(ctx.doc, "polygon");
+  setAttr(tip, "points", headPoints(to, from, ctx.preset.labelFontUnits));
+  setAttr(tip, "fill", colour);
+  setAttr(tip, "stroke", colour);
+  setAttr(tip, "stroke-width", "var(--stroke-w)");
+
+  const label = arrowLabel(ctx, node, from, to);
+  return label === null ? [shaft, tip] : [shaft, tip, label];
+}
+
+/** Which commands this renderer draws at all — `render.ts` reports the rest. */
+export function drawsCommand(command: string): boolean {
+  return DRAWN.includes(command);
+}
