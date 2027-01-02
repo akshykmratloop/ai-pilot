@@ -1,6 +1,7 @@
 import { setDocumentLanguage } from "../dom";
 import { parseScene } from "../parser";
 import { render } from "../render";
+import { startClock, PAUSED_CLASS, REDUCED_MOTION_ON, type Clock } from "../tween/driver";
 import { correctReport, type RawAuditReport } from "./report";
 import { parseCommand, type RenderCommand } from "./validate";
 
@@ -23,8 +24,16 @@ import { parseCommand, type RenderCommand } from "./validate";
 const CANVAS_WIDTH_UNITS = 160;
 const CANVAS_HEIGHT_UNITS = 100;
 
-/** Marks the frame as paused; `BASE_STYLE` defines the rule. */
-const PAUSED_CLASS = "bb-paused";
+/**
+ * Everything this connection retains between messages: exactly one running clock (D5).
+ *
+ * A field rather than a module variable, because `connect` is once-per-document and two documents in
+ * one test run would otherwise share a clock — and because the clock must be reachable from the
+ * render path, the pause path and the error path, which are three different handlers.
+ */
+interface FrameState {
+  clock: Clock | null;
+}
 
 /**
  * What the engine needs from its window, declared rather than inherited.
@@ -39,6 +48,15 @@ export interface FrameWindow {
   performance: { now(): number; timeOrigin: number };
   innerWidth: number;
   innerHeight: number;
+  /**
+   * The tween core's clock, declared here for the same reason as everything else in this interface.
+   *
+   * It is not inherited from `Window`: the engine must load with no `window` at all (`bundle.test.ts`
+   * evaluates the IIFE in a bare VM), and a test needs a frame whose animation frames it runs by
+   * hand, since this repo's jsdom supplies no `requestAnimationFrame`.
+   */
+  requestAnimationFrame(callback: (time: number) => void): number;
+  cancelAnimationFrame(handle: number): void;
   addEventListener(
     type: "message",
     handler: (event: MessageEvent<unknown>) => void,
@@ -88,7 +106,18 @@ function clearBoard(doc: Document): void {
   while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
 }
 
-function drawScene(win: FrameWindow, command: RenderCommand): { ms: number; unrendered: number } {
+/** Stops whatever is running, so nothing ticks against elements that are about to be detached. */
+function stopClock(state: FrameState): void {
+  state.clock?.stop();
+  state.clock = null;
+}
+
+function drawScene(
+  win: FrameWindow,
+  command: RenderCommand,
+  state: FrameState,
+  send: (message: unknown) => void,
+): { ms: number; unrendered: number } {
   const started = win.performance.now();
   const doc = win.document;
   const parsed = parseScene(
@@ -106,8 +135,16 @@ function drawScene(win: FrameWindow, command: RenderCommand): { ms: number; unre
     fontFloorUnits: command.fontFloorPx / unitsPerPixel(win),
   });
 
+  // BEFORE `clearBoard`, which is the whole point of the ordering: the previous clock writes to the
+  // `<svg>` the next line destroys, and a survivor would go on writing to a detached tree forever.
+  stopClock(state);
   clearBoard(doc);
   doc.body.appendChild(result.root);
+  // The clock starts with the board already correct and complete at t=0 (D11), so a frame that never
+  // gets an animation frame — hidden, throttled, reduced — still shows the finished picture.
+  state.clock = startClock(win, result.verbs, (code) => {
+    send({ type: "render_error", visualId: command.visualId, line: 0, code });
+  });
   return { ms: win.performance.now() - started, unrendered: result.unrendered.length };
 }
 
@@ -127,18 +164,24 @@ function reportAudit(win: FrameWindow, visualId: string, send: (message: unknown
   });
 }
 
-function handle(win: FrameWindow, data: unknown, send: (message: unknown) => void): void {
+function handle(
+  win: FrameWindow,
+  data: unknown,
+  send: (message: unknown) => void,
+  state: FrameState,
+): void {
   const command = parseCommand(data);
   if (command === null) return;
   switch (command.type) {
     case "render":
       try {
-        const { ms } = drawScene(win, command);
+        const { ms } = drawScene(win, command, state, send);
         send({ type: "rendered", visualId: command.visualId, ms });
         reportAudit(win, command.visualId, send);
       } catch (error) {
         // Per `visualId` and never fatal: one scene failing is one slot failing, and a thrown
         // handler would take the board down for every later step of the class.
+        stopClock(state);
         send({
           type: "render_error",
           visualId: command.visualId,
@@ -148,13 +191,18 @@ function handle(win: FrameWindow, data: unknown, send: (message: unknown) => voi
       }
       return;
     case "reduced_motion":
-      win.document.documentElement.dataset.reducedMotion = command.on ? "on" : "off";
+      win.document.documentElement.dataset.reducedMotion = command.on ? REDUCED_MOTION_ON : "off";
+      state.clock?.setReducedMotion(command.on);
       return;
     case "pause":
+      // The class AND the clock: the rule it switches on is `animation-play-state`, which stops a
+      // CSS animation and has no authority whatever over a `requestAnimationFrame` loop.
       win.document.documentElement.classList.add(PAUSED_CLASS);
+      state.clock?.setPaused(true);
       return;
     case "resume":
       win.document.documentElement.classList.remove(PAUSED_CLASS);
+      state.clock?.setPaused(false);
       return;
   }
 }
@@ -173,6 +221,7 @@ function handle(win: FrameWindow, data: unknown, send: (message: unknown) => voi
 export function connect(win: FrameWindow, expectedOrigin?: string): void {
   if (win.__bbBoot !== undefined) return;
   win.__bbBoot = win.performance.timeOrigin;
+  const state: FrameState = { clock: null };
 
   win.addEventListener("message", (event: MessageEvent<unknown>) => {
     const port = event.ports[0];
@@ -194,7 +243,7 @@ export function connect(win: FrameWindow, expectedOrigin?: string): void {
     if ((data as { type?: unknown }).type !== "connect") return;
 
     const send = (message: unknown): void => port.postMessage(message);
-    port.onmessage = (portEvent: MessageEvent<unknown>) => handle(win, portEvent.data, send);
+    port.onmessage = (portEvent: MessageEvent<unknown>) => handle(win, portEvent.data, send, state);
     send({ type: "ready" });
   });
 }

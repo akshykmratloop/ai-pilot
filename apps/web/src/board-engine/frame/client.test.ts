@@ -131,3 +131,94 @@ describe("pause, resume and reduced motion", () => {
     expect(frame.doc.documentElement.dataset.reducedMotion).toBe("on");
   });
 });
+
+/** A scene with one animated verb, so there is a clock to observe at all. */
+const MOVING_SCENE = `S flat_vector hi
+circ a 80 50 6 "A"
+fade a ~1`;
+
+describe("the clock the frame retains", () => {
+  it("starts one for a scene with a verb, and none for a scene without", async () => {
+    const still = harness();
+    await still.open();
+    await still.send(renderCommand());
+    expect(still.isRunning()).toBe(false);
+
+    const moving = harness();
+    await moving.open();
+    await moving.send(renderCommand({ scene: MOVING_SCENE }));
+    expect(moving.isRunning()).toBe(true);
+  });
+
+  it("stops the previous clock before the next render clears the board", async () => {
+    /*
+     * One frame pending, not two.
+     *
+     * `clearBoard` destroys the `<svg>` the running clock writes to, so a survivor would tick
+     * against a detached tree for the rest of the class. Two pending frames is what that looks
+     * like from here, and it is the only way the leak is visible without a real browser.
+     */
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: MOVING_SCENE }));
+    await frame.send(
+      renderCommand({ scene: MOVING_SCENE, visualId: "22222222-3333-4444-8555-666666666666" }),
+    );
+    expect(await frame.frame(0)).toBe(1);
+  });
+
+  it("pauses and resumes the loop, which the CSS rule alone cannot do", async () => {
+    // `animation-play-state` stops a CSS animation and has no authority over a rAF loop, so the
+    // class and the clock are both switched or the board keeps moving through a pause.
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: MOVING_SCENE }));
+    await frame.send({ type: "pause" });
+    expect(frame.isRunning()).toBe(false);
+    await frame.send({ type: "resume" });
+    expect(frame.isRunning()).toBe(true);
+  });
+
+  it("starts paused when the board was already paused at render time", async () => {
+    // `StageFrame.tsx` renders while paused, so this is a sequence the classroom actually produces.
+    const frame = harness();
+    await frame.open();
+    await frame.send({ type: "pause" });
+    await frame.send(renderCommand({ scene: MOVING_SCENE }));
+    expect(frame.isRunning()).toBe(false);
+  });
+
+  it("settles the board when reduced motion arrives mid-render", async () => {
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: MOVING_SCENE }));
+    await frame.frame(0);
+    await frame.send({ type: "reduced_motion", on: true });
+    await frame.frame(16);
+    expect(frame.doc.querySelector("svg ellipse")?.getAttribute("opacity")).toBe("1");
+  });
+
+  it("reports render_error for the visual when a verb throws mid-tick", async () => {
+    // The gap this closes: the handler's own try/catch wraps `drawScene` only, so a throw three
+    // frames later would stop the board with no message at all.
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: MOVING_SCENE }));
+    const mark = frame.doc.querySelector("svg ellipse");
+    expect(mark).not.toBeNull();
+    if (mark !== null) {
+      mark.setAttribute = () => {
+        throw new Error("the host refused the write");
+      };
+    }
+    await frame.frame(0);
+
+    expect(frame.received.at(-1)).toMatchObject({
+      type: "render_error",
+      visualId: VISUAL_ID,
+      line: 0,
+      code: "Error",
+    });
+    expect(frame.isRunning()).toBe(false);
+  });
+});

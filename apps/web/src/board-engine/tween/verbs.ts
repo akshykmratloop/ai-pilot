@@ -8,8 +8,10 @@
  */
 
 import { lift, setAttr, setText } from "../dom";
-import { round, type Point } from "../geometry";
-import type { RenderedNode } from "../render";
+import { CANVAS_CENTRE, round, type Point } from "../geometry";
+import type { RenderedNode, ResolvedVerb } from "../render";
+import { orbitPivot } from "../renderVerbs";
+import type { VerbArg } from "../sceneGraph";
 import { graphemeCount, graphemePrefix } from "../text";
 
 /** How far a shake swings, and how much a pulse and a pop grow, in proportion. */
@@ -67,7 +69,7 @@ function there_and_back(t: number): number {
   return Math.sin(t * Math.PI);
 }
 
-type VerbWriter = (node: RenderedNode, t: number) => void;
+export type VerbWriter = (node: RenderedNode, t: number) => void;
 
 /**
  * `draw` reveals a stroke by retracting its dash offset, and **degrades to `fade` without a length**.
@@ -176,6 +178,27 @@ const WRITERS: ReadonlyMap<string, VerbWriter> = new Map<string, VerbWriter>([
   ],
 ]);
 
+/**
+ * `orbit <id> [centre-id] <r> <speed>`: the node circles a PIVOT, which is usually another node.
+ *
+ * The translate is `pivot + r·(cos, sin) − centre`, and the third term is the one that makes the
+ * pivot mean anything. Without it the node circles wherever it happens to have been declared, so
+ * `ico sun 80 50` + `ico earth 120 50` + `orbit earth sun 40 1` puts the earth at x = 160 on the
+ * first frame — the far edge of a 160-unit canvas — and never goes near the sun. A node drawn at the
+ * pivot cancels the term exactly, which is why the simplest case reads as though it were absent.
+ */
+function orbitWriter(args: readonly number[], pivot: Point): VerbWriter {
+  const [radius = 0, speed = 1] = args;
+  return (node, t) => {
+    const { centre } = node;
+    if (centre === null) return;
+    const angle = 2 * Math.PI * speed * t;
+    const dx = pivot.x + radius * Math.cos(angle) - centre.x;
+    const dy = pivot.y + radius * Math.sin(angle) - centre.y;
+    writeTransform(node, `translate(${round(dx)} ${round(dy)})`);
+  };
+}
+
 /** Verbs whose arguments the clock passes through: a delta, or an orbit. */
 export function argumentWriter(name: string, args: readonly number[]): VerbWriter | null {
   if (name === "move") {
@@ -185,17 +208,30 @@ export function argumentWriter(name: string, args: readonly number[]): VerbWrite
     return (node, t) =>
       writeTransform(node, `translate(${round(dx * smooth(t))} ${round(dy * smooth(t))})`);
   }
-  if (name === "orbit") {
-    const [radius = 0, speed = 1] = args;
-    return (node, t) => {
-      if (node.centre === null) return;
-      const angle = 2 * Math.PI * speed * t;
-      const dx = radius * Math.cos(angle);
-      const dy = radius * Math.sin(angle);
-      writeTransform(node, `translate(${round(dx)} ${round(dy)})`);
-    };
-  }
+  // The bare name carries no resolved centre, so it gets the documented default. `writerForVerb` is
+  // the path that has one, and it is the path the driver takes.
+  if (name === "orbit") return orbitWriter(args, CANVAS_CENTRE);
   return null;
+}
+
+function isNumberArg(arg: VerbArg): arg is { kind: "number"; value: number } {
+  return arg.kind === "number";
+}
+
+/**
+ * The writer for a RESOLVED verb — the driver's only entry point.
+ *
+ * Separate from `writerFor` for one reason: `ResolvedVerb.about` carries `orbit`'s centre node, and
+ * until this function existed it had a producer (`renderVerbs.ts`, which also refuses an orbit whose
+ * named centre never drew) and no consumer at all. That is the shape D6 refused to ship for
+ * `cue_name`, and it would have been the same defect here, reached from the other direction.
+ */
+export function writerForVerb(resolved: ResolvedVerb): VerbWriter | null {
+  const { verb } = resolved;
+  // A `ref` argument names the orbit centre, which `renderVerbs.ts` has already turned into a point.
+  const numbers = verb.args.filter(isNumberArg).map((arg) => arg.value);
+  if (verb.verb === "orbit") return orbitWriter(numbers, orbitPivot(resolved));
+  return writerFor(verb.verb, numbers);
 }
 
 /** The verbs this slice animates. The clock skips anything absent, and `no_target` reports the rest. */

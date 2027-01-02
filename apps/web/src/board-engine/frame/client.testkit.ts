@@ -34,6 +34,19 @@ export interface Harness {
   /** Delivers a handshake claiming to come from `source`, for the identity check. */
   postFrom: (source: unknown, data: unknown, port: MessagePort, origin?: string) => void;
   send: (message: unknown) => Promise<void>;
+  /**
+   * Runs whatever animation frame is pending, at `now` milliseconds, and reports how many ran.
+   *
+   * By hand because jsdom has no `requestAnimationFrame` at all and no clock to drive one with, so
+   * the driver's scheduling is only observable if the test owns the timestamps. A frame runs at most
+   * once per call, which is also how a real rAF behaves.
+   *
+   * Async for the same reason `send` is: a tick that posts `render_error` needs the channel drained
+   * before `received` has it, and a synchronous assertion would read the message before it arrived.
+   */
+  frame: (now: number) => Promise<number>;
+  /** True while the clock is still asking for frames — how "stopped" is asserted. */
+  isRunning: () => boolean;
 }
 
 export interface HarnessOptions {
@@ -81,6 +94,8 @@ export function harness(options: HarnessOptions = {}): Harness {
   const channel = new MessageChannel();
   const received: Record<string, unknown>[] = [];
   let onMessage: ((event: MessageEvent<unknown>) => void) | null = null;
+  const frames = new Map<number, (time: number) => void>();
+  let nextFrameHandle = 1;
 
   const win: FrameWindow & { __bbBoot?: number } = {
     document: doc,
@@ -90,6 +105,15 @@ export function harness(options: HarnessOptions = {}): Harness {
     parent: EMBEDDER,
     addEventListener: (_type, handler) => {
       onMessage = handler;
+    },
+    requestAnimationFrame: (callback) => {
+      const handle = nextFrameHandle;
+      nextFrameHandle += 1;
+      frames.set(handle, callback);
+      return handle;
+    },
+    cancelAnimationFrame: (handle) => {
+      frames.delete(handle);
     },
     ...(options.audit ? { __bbAudit: auditStub(options.audit) } : {}),
   };
@@ -121,5 +145,15 @@ export function harness(options: HarnessOptions = {}): Harness {
       channel.port1.postMessage(message);
       await settle();
     },
+    frame: async (now: number) => {
+      // Drained before any callback runs, so a tick that asks for the next frame is not run again
+      // inside this same call — which would be an unbounded loop rather than one frame.
+      const pending = [...frames.values()];
+      frames.clear();
+      for (const callback of pending) callback(now);
+      await settle();
+      return pending.length;
+    },
+    isRunning: () => frames.size > 0,
   };
 }

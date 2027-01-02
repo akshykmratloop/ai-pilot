@@ -35,3 +35,7 @@ export type {
 } from "./sceneGraph";
 export { boundLabel, cleanLabel, graphemeCount } from "./text";
 export { connect } from "./frame/client";
+export { LOOP_CAP_SECONDS, DEFAULT_DURATION_SECONDS } from "./tween/clock";
+export { startClock, PAUSED_CLASS, REDUCED_MOTION_ON } from "./tween/driver";
+export type { Clock, DriverWindow } from "./tween/driver";
+export { SHIPPED_VERBS } from "./tween/verbs";
