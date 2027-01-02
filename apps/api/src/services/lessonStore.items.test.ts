@@ -1,4 +1,9 @@
-import { LessonPlanSchema, MAX_STORED_ITEMS, type BoardItem } from "@aipilot/protocol";
+import {
+  LessonPlanSchema,
+  MAX_STORED_ITEMS,
+  isHtmlVisual,
+  type BoardItem,
+} from "@aipilot/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { PLAN_HEADER, PLAN_STEPS } from "../test/fixtures";
 import { LessonNotFoundError, LessonStore } from "./lessonStore";
@@ -100,7 +105,12 @@ describe("saveItem", () => {
 
     const items = store.get(ID(1)).items;
     expect(items).toHaveLength(1);
-    expect(items[0]?.body.html).toBe("<svg>fixed</svg>");
+    const stored = items[0];
+    // Narrowed rather than asserted through: `body` is a two-member union since 1.8a, and reaching
+    // for `.html` without the guard is the compile error that kept CI red.
+    expect(stored !== undefined && isHtmlVisual(stored) && stored.body.html).toBe(
+      "<svg>fixed</svg>",
+    );
   });
 
   it("replaces a picture for the same step and origin, because that is a restyle", () => {

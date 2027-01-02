@@ -1,4 +1,5 @@
 import {
+  isHtmlVisual,
   strings,
   type ApiStrings,
   type BoardItem,
@@ -85,7 +86,10 @@ function stepToRedraw(
       narration: lastExchange.answer,
       caption: lastExchange.caption,
       visualBrief: lastExchange.visualBrief ?? copy.answerBrief,
-      visualKind: source?.body.kind ?? "svg",
+      // Only an HTML body has a `kind`; a scene body is its own format with no svg/canvas/three
+      // distinction. A scene-sourced redraw therefore falls back to `svg`, which is correct while
+      // `VISUAL_FORMAT` defaults to `html` and the redraw path produces an HTML visual.
+      visualKind: source !== undefined && isHtmlVisual(source) ? source.body.kind : "svg",
       style: source?.style ?? style,
       labels: [],
     };
