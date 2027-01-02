@@ -60,7 +60,7 @@ async function verifyBundle() {
   const board = sandbox.AriaBoard;
   if (typeof board !== "object" || board === null)
     throw new Error("global AriaBoard was not defined");
-  for (const name of ["parseScene", "render", "restyle", "presetFor"]) {
+  for (const name of ["parseScene", "render", "restyle", "presetFor", "connect"]) {
     if (typeof board[name] !== "function") throw new Error(`AriaBoard.${name} is missing`);
   }
   if (code.includes("ZodError")) throw new Error("Zod reached the board bundle");

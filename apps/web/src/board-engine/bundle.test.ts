@@ -107,7 +107,7 @@ describe("the bundle runs as an IIFE in a bare browser-like context", () => {
 
     const board = sandbox.AriaBoard as Record<string, unknown> | undefined;
     expect(board, "global AriaBoard was not defined").toBeDefined();
-    for (const name of ["parseScene", "render", "restyle", "presetFor", "boundLabel"]) {
+    for (const name of ["parseScene", "render", "restyle", "presetFor", "boundLabel", "connect"]) {
       expect(typeof board?.[name], `AriaBoard.${name}`).toBe("function");
     }
   });

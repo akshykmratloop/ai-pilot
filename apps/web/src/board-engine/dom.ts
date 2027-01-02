@@ -115,3 +115,25 @@ export function setVar(element: SVGElement | HTMLElement, name: string, value: s
 export function units(value: number): string {
   return `${value}px`;
 }
+
+/**
+ * The one write this module makes OUTSIDE the picture: the document root's language.
+ *
+ * It lives here because `domSafety.test.ts` holds the rule that every attribute write goes through
+ * this file — that is what makes the whitelist worth having — and the document root is part of the
+ * DOM. The alternative was exempting the frame client from the guard, which would have traded a
+ * real invariant for one line's convenience.
+ *
+ * It is not `setAttr`: `lang` and `dir` are deliberately absent from `ALLOWED`, because nothing the
+ * RENDERER draws should carry them. A persistent frame still has to relabel its document when the
+ * scene's language changes (requirement C3 — a Devanagari label inside a frame marked `en` loses
+ * its font stack and its shaping silently), so that write is named, narrow and validated rather
+ * than hidden behind the general attribute setter.
+ *
+ * `dir` is a two-value enum at the type level; `lang` is shape-checked by the caller before it
+ * arrives, because the registry that knows the real tags lives in the parent.
+ */
+export function setDocumentLanguage(doc: Document, lang: string, dir: "ltr" | "rtl"): void {
+  doc.documentElement.setAttribute("lang", lang);
+  doc.documentElement.setAttribute("dir", dir);
+}

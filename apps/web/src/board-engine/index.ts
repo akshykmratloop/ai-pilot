@@ -17,3 +17,4 @@ export type { BoardPreset } from "./presets/types";
 export { BOUNDS, CAPS } from "./sceneGraph";
 export type { ParseResult, Repair, SceneDoc, SceneEntry, SceneNode, Skip } from "./sceneGraph";
 export { boundLabel, cleanLabel, graphemeCount } from "./text";
+export { connect } from "./frame/client";
