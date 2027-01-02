@@ -9,6 +9,7 @@
 import { checkNode, checkVerbSlots, partsOf, type NodeCheck } from "./commands";
 import type { CommandSpec, VerbSpec } from "./commandTable";
 import { cueFor, openScope, type CueScope } from "./cues";
+import { validPathData } from "./pathData";
 import { CAPS, objectCountOf, type Repair, type SceneEntry, type Skip } from "./sceneGraph";
 import { anchorsOf, boundStrings, clampNumbers, glyphOf, wordAt } from "./nodeFields";
 import type { Token } from "./tokens";
@@ -108,6 +109,12 @@ function pushNode(
   if (command === "cap") {
     const first = bounded[0];
     state.caption = first !== undefined && first.kind === "string" ? first.value : null;
+  }
+  if (command === "path" && !validPathData(bounded)) {
+    // `malformed`, exactly like a non-finite coordinate: the command is real and its argument is
+    // not. One line is skipped and the rest of the scene draws (G5).
+    skip(state, line, "malformed", "bad_path", "the d attribute was not SVG path data");
+    return;
   }
 
   const raw = [...bounded, ...extra]

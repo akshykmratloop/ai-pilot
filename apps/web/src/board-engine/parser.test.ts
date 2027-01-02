@@ -212,6 +212,9 @@ describe("skips and repairs are separate channels", () => {
     expect(result.skipped).toEqual([]);
   });
 
+  // A `path` whose `d` is not path data is the other way a line is repaired or skipped; that whole
+  // channel lives in `parser.path.test.ts`, which is also where the truncation interaction is.
+
   it("reports a header that disagrees with the item's preset, rather than preferring it", () => {
     const result = parse("S doodle en\ncirc c 10 10 5\n", {}, "flat_vector");
     expect(result.repairs.some((r) => r.kind === "header_mismatch")).toBe(true);
