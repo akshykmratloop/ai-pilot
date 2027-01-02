@@ -109,7 +109,37 @@ function icon(ctx: RenderContext, node: SceneNode, colour: string): SVGElement |
   setAttr(element, "d", stencil);
   setAttr(element, "transform", `translate(${round(x)} ${round(y)}) scale(${round(scale)})`);
   stroke(element, colour);
+  unscaleStroke(element, round(scale));
   return element;
+}
+
+/**
+ * Undoes what the stencil's own `scale()` does to its stroke — a K4 defect, found by looking.
+ *
+ * SVG `transform` scales the STROKE as well as the geometry, and a stencil is path data in a unit
+ * box placed with `scale(size)`. So `ico leaf 80 58 leaf 40` painted its 0.5-unit outline at **20
+ * units wide**, and §3.1's own worked scene rendered its leaf as a solid cream egg rather than a
+ * leaf. It had been that way since stencils landed; nothing caught it because every test asserted
+ * the attribute (`"var(--stroke-w)"`, correct) and never the painted width, and the flat presets'
+ * thin 0.5 made it look like deliberate art. Slice 2c's calibration screenshots are what exposed
+ * it, because `doodle`'s 0.9 at the same `scale(40)` is 36 units and the shape disappears entirely.
+ *
+ * `calc()` rather than a literal, because the weight must still track the preset variable or the
+ * zero-call restyle (E4, §2.3's "< 50 ms, 0 calls") would stop reaching stencils. D0 already proved
+ * in a real browser that `var()` resolves inside an SVG presentation attribute;
+ * `e2e/board.spec.ts` proves the same for this division, by comparing the COMPUTED width against
+ * the preset's own number rather than reading the attribute back.
+ *
+ * `vector-effect="non-scaling-stroke"` is the other way and is wrong here: it pins the stroke to
+ * viewport pixels, so the outline would stop growing when the board is zoomed (F3) while every
+ * other mark kept scaling.
+ */
+function unscaleStroke(element: SVGElement, scale: number): void {
+  // A zero scale collapses the icon to nothing anyway; what matters is not emitting a division by
+  // zero, because the whole declaration would be dropped and the stroke would fall back to 1 user
+  // unit — the blob this function exists to remove.
+  if (scale <= 0) return;
+  setAttr(element, "stroke-width", `calc(var(--stroke-w) / ${scale})`);
 }
 
 /**

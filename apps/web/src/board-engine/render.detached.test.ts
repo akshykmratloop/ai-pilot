@@ -21,7 +21,7 @@ import { writerFor } from "./tween/verbs";
  * The browser half — that a board actually draws — is `e2e/board.spec.ts` and `e2e/scene.spec.ts`.
  */
 
-const PRESETS = new Set(["flat_vector", "anim_2d"]);
+const PRESETS = new Set(["flat_vector", "anim_2d", "hand_drawn_sketch"]);
 const LANGS = new Set(["en", "hi"]);
 
 const SCENE = `S flat_vector en
@@ -54,12 +54,12 @@ function withHostileGeometry(body: () => void): void {
   }
 }
 
-function draw() {
+function draw(preset = "flat_vector") {
   const { doc } = parseScene(
     { text: SCENE, preset: "flat_vector", lang: "en" },
     { complete: true, presets: PRESETS, langs: LANGS },
   );
-  return render(document, doc, { preset: "flat_vector" });
+  return render(document, doc, { preset });
 }
 
 describe("rendering a scene whose elements are not in a rendered tree", () => {
@@ -76,6 +76,31 @@ describe("rendering a scene whose elements are not in a rendered tree", () => {
       const length = draw().nodes.get("edge")?.length;
       // The `line`'s own declared length: two points, so the estimate is exact here.
       expect(length).toBeCloseTo(Math.hypot(80, 80), 5);
+    });
+  });
+
+  /**
+   * The same guarantee for RS, which is not inherited and had to be checked.
+   *
+   * rough's generator is DOM-free by construction — that is why D1 vendors it instead of
+   * `rough.svg()` — but the wrapper around it is not obviously so: `sketchMarks` builds real `<path>`
+   * elements, and `renderNode.ts` then reads `baseTransform` back off one of them. Neither
+   * measures, and a sketched mark carries no transform at all, so the whole path stays inside what a
+   * detached element will answer. Asserted rather than reasoned about, because the defect this file
+   * exists for was also obviously-fine right up until a real browser ran it.
+   *
+   * `length` matters most here: it is estimated from the DOCUMENT's numbers, so a sketched `line`
+   * still reveals against its declared diagonal rather than against the wobble rough gave it.
+   */
+  it("sketches without measuring anything either", () => {
+    withHostileGeometry(() => {
+      const result = draw("hand_drawn_sketch");
+      expect(result.unrendered).toEqual([]);
+      expect(result.repairs).toEqual([]);
+      const edge = result.nodes.get("edge");
+      expect(edge?.marks[0]?.tagName).toBe("path");
+      expect(edge?.baseTransform).toBeNull();
+      expect(edge?.length).toBeCloseTo(Math.hypot(80, 80), 5);
     });
   });
 });

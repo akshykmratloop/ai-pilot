@@ -206,6 +206,29 @@ describe("icons", () => {
     expect(drawLine("ico s 10 10 gear 12")).toHaveLength(1);
   });
 
+  /**
+   * SVG `transform` scales the STROKE too, so the placement has to be divided back out.
+   *
+   * Without this, `ico leaf 80 58 leaf 40` painted its 0.5-unit outline at 20 units wide and §3.1's
+   * own worked scene drew its leaf as a solid blob. The assertion that missed it for four slices
+   * was `stroke-width === "var(--stroke-w)"` — the attribute was right and the picture was wrong,
+   * which is why this pins the DIVISOR against the same number the transform carries. jsdom
+   * resolves no `calc()`, so the painted result is `e2e/board.spec.ts`'s half.
+   */
+  it.each([
+    ["ico sun 22 18 sun 14", 14],
+    ["ico leaf 80 58 leaf 40", 40],
+  ])("divides %s's stroke by its own scale", (line, scale) => {
+    const [element] = drawLine(line);
+    expect(element?.getAttribute("transform")).toContain(`scale(${scale})`);
+    expect(element?.getAttribute("stroke-width")).toBe(`calc(var(--stroke-w) / ${scale})`);
+  });
+
+  /** The control: an un-scaled mark still reads the variable straight, or the restyle would break. */
+  it("leaves an unscaled shape's stroke alone", () => {
+    expect(drawLine("circ c 80 50 30")[0]?.getAttribute("stroke-width")).toBe("var(--stroke-w)");
+  });
+
   it("draws an emoji glyph as centred text", () => {
     const [element] = drawLine("ico e 10 10 🌱 12");
     expect(element?.tagName).toBe("text");

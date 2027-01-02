@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { BOARD, SCENE_ROOT } from "./board";
 import { classroomUrl, enterClass, goToNextStep, pauseClass } from "./lesson";
 
 /**
@@ -18,12 +19,6 @@ import { classroomUrl, enterClass, goToNextStep, pauseClass } from "./lesson";
  */
 
 const TOPIC = "Photosynthesis";
-
-/** The selector the engine puts on every scene root (`render.ts`'s `makeRoot`). */
-const SCENE_ROOT = "svg.board-scene";
-
-/** Scoped to the persistent board: `Blackboard` writes `data-board-loads` on its iframe too. */
-const BOARD = '[data-testid="persistent-board"] iframe';
 
 /** What the fake provider labels its picture with, on both producers (`cannedLesson.ts`). */
 const FIXTURE_LABEL = "placeholder";

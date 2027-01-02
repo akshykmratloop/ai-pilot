@@ -1,6 +1,7 @@
 import { LANGUAGES, strings } from "@aipilot/protocol";
 import { expect, test, type Frame, type Page } from "@playwright/test";
 import { fontFloorPx } from "@/visual-runtime/audit";
+import { BOARD, SCENE_ROOT, boardFrame, drawnFrame } from "./board";
 import { classroomUrl, enterClass, goToNextStep, pauseClass } from "./lesson";
 
 /**
@@ -27,40 +28,6 @@ import { classroomUrl, enterClass, goToNextStep, pauseClass } from "./lesson";
  */
 
 const TOPIC = "Photosynthesis";
-
-/** The selector the engine puts on every scene root (`render.ts`'s `makeRoot`). */
-const SCENE_ROOT = "svg.board-scene";
-
-/**
- * Scoped to the persistent board, because the classroom has TWO boards.
- *
- * `createBridge` writes `data-board-loads` on whichever iframe it is given, and `Blackboard` uses it
- * too — so on the classroom route an unscoped `iframe[data-board-loads]` resolves to both the HTML
- * picture's frame and this one. The wrapper's test id is the only thing that tells them apart.
- */
-const BOARD = '[data-testid="persistent-board"] iframe';
-
-/**
- * The frame's own `Frame` handle, which is what `evaluate` needs.
- *
- * A `FrameLocator` can query across the sandbox's opaque origin but cannot evaluate, and the page
- * itself cannot reach in at all — `contentDocument` is null without `allow-same-origin`, which is
- * the security property slice 3 keeps. Playwright attaches over CDP, so it can do what the page
- * cannot; `contentFrame()` on the element handle is what crosses that boundary.
- */
-async function boardFrame(page: Page): Promise<Frame> {
-  const iframe = page.locator(BOARD);
-  await expect(iframe).toHaveAttribute("data-board-loads", "1");
-  const frame = await (await iframe.elementHandle())?.contentFrame();
-  if (!frame) throw new Error("the persistent board frame never attached");
-  return frame;
-}
-
-/** The same frame, once it has drawn. */
-async function drawnFrame(page: Page): Promise<Frame> {
-  await expect(page.frameLocator(BOARD).locator(SCENE_ROOT)).toBeAttached();
-  return boardFrame(page);
-}
 
 /** Reads the first label and the numbers R4 is computed from, inside the frame. */
 function measureLabel(frame: Frame) {
@@ -119,6 +86,47 @@ test.describe("D0 — var() in a presentation attribute", () => {
     expect(measured.computedPx * measured.scale).toBeGreaterThanOrEqual(
       fontFloorPx("primary", "hi"),
     );
+  });
+
+  /**
+   * The same question for `calc(var(--stroke-w) / N)`, which a stencil needs and jsdom cannot judge.
+   *
+   * SVG `transform` scales the stroke along with the geometry, so a stencil placed with `scale(40)`
+   * painted its outline forty times too wide and §3.1's own leaf rendered as a solid blob.
+   * `svg.ts`'s `unscaleStroke` divides it back out, and the division has to survive as CSS or the
+   * whole declaration is dropped and `stroke-width` falls back to 1 user unit — which is 40 units
+   * painted, i.e. the original bug, silently.
+   *
+   * Compared against the PRESET's own weight rather than a literal: the point is that a stencil's
+   * outline is painted at the same board weight as every other mark, which is the only statement
+   * worth making and the one the attribute-level test cannot make.
+   */
+  test("a stencil's stroke survives its own scale(), at the preset's weight", async ({ page }) => {
+    await page.goto("/board-lab");
+    const frame = await drawnFrame(page);
+    const measured = await frame.evaluate((selector) => {
+      const root = document.querySelector<SVGSVGElement>(selector);
+      const stencil = root?.querySelector<SVGPathElement>("path[transform]");
+      if (!root || !stencil) return null;
+      const scale = Number(/scale\(([\d.]+)\)/.exec(stencil.getAttribute("transform") ?? "")?.[1]);
+      return {
+        scale,
+        declared: stencil.getAttribute("stroke-width"),
+        // The painted width in the stencil's OWN unit box, before the transform multiplies it.
+        localPx: parseFloat(getComputedStyle(stencil).strokeWidth),
+        presetPx: parseFloat(getComputedStyle(root).getPropertyValue("--stroke-w")),
+      };
+    }, SCENE_ROOT);
+    if (!measured) throw new Error("the scene drew no stencil");
+
+    expect(measured.scale).toBeGreaterThan(1);
+    expect(measured.declared).toBe(`calc(var(--stroke-w) / ${measured.scale})`);
+    expect(measured.presetPx).toBeGreaterThan(0);
+    // Resolved, not dropped: a dropped declaration leaves the SVG default of 1 user unit.
+    expect(measured.localPx).not.toBeCloseTo(1, 3);
+    expect(measured.localPx).toBeCloseTo(measured.presetPx / measured.scale, 4);
+    // And therefore painted at the preset's weight once the transform has had its way with it.
+    expect(measured.localPx * measured.scale).toBeCloseTo(measured.presetPx, 4);
   });
 
   test("the control: an unresolvable var() falls back to the inherited size", async ({ page }) => {
