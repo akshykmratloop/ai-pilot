@@ -3,7 +3,7 @@ import { parseScene } from "../parser";
 import { DRAWN_PRESETS } from "../presets/index";
 import type { BoardPreset } from "../presets/types";
 import type { Repair } from "../sceneGraph";
-import { drawShape, drawsCommand, type RenderContext } from "./svg";
+import { drawShape, drawsCommand, type DrawnNode, type RenderContext } from "./svg";
 
 /**
  * Driven through the REAL parser rather than hand-built nodes wherever a realistic line exists.
@@ -32,14 +32,20 @@ function context(repairs: Repair[] = []): RenderContext {
   };
 }
 
-/** Parses one line and renders its single node, returning the elements it produced. */
+/**
+ * Parses one line and renders its single node, returning the elements it produced.
+ *
+ * Flattened marks-then-label, which is the order `drawShape` appended before it began telling the
+ * two apart — so every assertion below still reads the same positions it always did.
+ */
 function drawLine(line: string, repairs: Repair[] = []): SVGElement[] {
   const { doc } = parse(`S flat_vector en\n${line}`);
   const node = doc.entries.find((entry) => entry.entry === "node");
   expect(node, `"${line}" did not parse into a node`).toBeDefined();
-  const elements = drawShape(context(repairs), node as never);
-  expect(elements, `"${line}" drew nothing`).not.toBeNull();
-  return elements as SVGElement[];
+  const drawn = drawShape(context(repairs), node as never);
+  expect(drawn, `"${line}" drew nothing`).not.toBeNull();
+  const { marks, label } = drawn as DrawnNode;
+  return label === null ? [...marks] : [...marks, label];
 }
 
 describe("drawsCommand", () => {

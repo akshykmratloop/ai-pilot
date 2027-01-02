@@ -131,7 +131,14 @@ describe("§3.1 scene 2: water cycle (en, flowchart)", () => {
    * showing an empty board with no error — which is the K3 failure this reporting exists to prevent.
    */
   it("reports the layout as having no renderer, and falls back on the preset", () => {
-    expect(result.unrendered).toEqual([{ line: 2, command: "flow", reason: "no_renderer" }]);
+    // Both `hi`s address `wc.0`/`wc.1`, children of a layout no renderer draws until 1.8b, and
+    // `flow_tok` is not a verb §3.1's own table defines (decision D-2). Every one is reported
+    // rather than ignored, which is what tells 1.8b the channel is waiting for it.
+    expect(result.unrendered).toEqual([
+      { line: 2, command: "flow", reason: "no_renderer" },
+      { line: 4, command: "hi", reason: "no_target" },
+      { line: 6, command: "hi", reason: "no_target" },
+    ]);
     expect(result.fellBack).toBe(true);
   });
 
@@ -163,7 +170,12 @@ describe("§3.1 scene 3: rainfall (en, data_viz)", () => {
   });
 
   it("defers the chart to 1.8c and draws the label", () => {
-    expect(result.unrendered).toEqual([{ line: 2, command: "chart", reason: "no_renderer" }]);
+    // `draw rain` targets the chart, so deferring the chart defers its verb too — one cause, two
+    // reported lines, which is why the verb is reported by target rather than by command.
+    expect(result.unrendered).toEqual([
+      { line: 2, command: "chart", reason: "no_renderer" },
+      { line: 4, command: "draw", reason: "no_target" },
+    ]);
     const texts = [...result.root.querySelectorAll("text")];
     expect(texts).toHaveLength(1);
     expect(texts[0]?.textContent).toBe("Rain peaks in July");

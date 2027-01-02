@@ -111,23 +111,37 @@ function icon(ctx: RenderContext, node: SceneNode, colour: string): SVGElement |
   return element;
 }
 
-function wrap(element: SVGElement | null): SVGElement[] | null {
-  return element === null ? null : [element];
+/**
+ * What one node drew, with its two parts told apart.
+ *
+ * A transform or opacity verb moves the whole node, so it writes to `marks` AND `label`; `type`
+ * reveals text, so it writes to `label` alone. An array of siblings cannot express that difference,
+ * and guessing the label by position ("the last one, if the node has a label string") would be a
+ * silent mis-target on any node whose label failed to build. Appended marks-then-label, which is the
+ * order the flat arrays already produced, so the DOM and its z-order are byte-identical.
+ */
+export interface DrawnNode {
+  marks: readonly SVGElement[];
+  label: SVGElement | null;
+}
+
+function wrap(element: SVGElement | null): DrawnNode | null {
+  return element === null ? null : { marks: [element], label: null };
 }
 
 function withLabel(
   ctx: RenderContext,
   node: SceneNode,
   shape: SVGElement | null,
-): SVGElement[] | null {
+): DrawnNode | null {
   if (shape === null) return null;
   const geometry = geometryOf(node.command, node.numbers);
   const label = geometry === null ? null : shapeLabel(ctx, node, centreOf(geometry));
-  return label === null ? [shape] : [shape, label];
+  return { marks: [shape], label };
 }
 
 /** Every command R2 draws except `arr`, which needs the whole document's geometry first. */
-export function drawShape(ctx: RenderContext, node: SceneNode): SVGElement[] | null {
+export function drawShape(ctx: RenderContext, node: SceneNode): DrawnNode | null {
   const colour = colourOf(ctx, node);
   switch (node.command) {
     case "box":
@@ -155,7 +169,7 @@ export function drawShape(ctx: RenderContext, node: SceneNode): SVGElement[] | n
  * The endpoints arrive already resolved, because G12 lets an arrow name a target declared later in
  * the document — so they cannot be read from the DOM here. See `geometry.ts`.
  */
-export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Point]): SVGElement[] {
+export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Point]): DrawnNode {
   const colour = colourOf(ctx, node);
   const [from, to] = ends;
   const shaft = createSvg(ctx.doc, "line");
@@ -172,8 +186,8 @@ export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Poi
   setAttr(tip, "stroke", colour);
   setAttr(tip, "stroke-width", "var(--stroke-w)");
 
-  const label = arrowLabel(ctx, node, from, to);
-  return label === null ? [shaft, tip] : [shaft, tip, label];
+  // Both are marks: an arrow is its shaft and its head, and a verb must move them together.
+  return { marks: [shaft, tip], label: arrowLabel(ctx, node, from, to) };
 }
 
 /** Which commands this renderer draws at all — `render.ts` reports the rest. */

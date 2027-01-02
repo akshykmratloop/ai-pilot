@@ -11,10 +11,27 @@
 
 export { parseScene, type ParseOptions, type SceneInput } from "./parser";
 export { render, restyle, DEFAULT_FONT_FLOOR_UNITS } from "./render";
-export type { RenderOptions, RenderResult, Unrendered, UnrenderedReason } from "./render";
+export type {
+  RenderOptions,
+  RenderResult,
+  RenderedNode,
+  ResolvedVerb,
+  Unrendered,
+  UnrenderedReason,
+} from "./render";
 export { presetFor, DRAWN_PRESETS, NOT_YET_DRAWN, FALLBACK_PRESET } from "./presets/index";
 export type { BoardPreset } from "./presets/types";
 export { BOUNDS, CAPS } from "./sceneGraph";
-export type { ParseResult, Repair, SceneDoc, SceneEntry, SceneNode, Skip } from "./sceneGraph";
+export type {
+  Cue,
+  ParseResult,
+  Repair,
+  SceneDoc,
+  SceneEntry,
+  SceneNode,
+  SceneVerb,
+  Skip,
+  VerbArg,
+} from "./sceneGraph";
 export { boundLabel, cleanLabel, graphemeCount } from "./text";
 export { connect } from "./frame/client";

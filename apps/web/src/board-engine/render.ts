@@ -6,9 +6,11 @@
  * it plays, and a `del` would erase a node that was never drawn — the outcome G5 exists to prevent.
  * So they are reported as `needs_timeline` and slice 2b's tween core replays them in order.
  *
- * **Verbs are ignored and NOT reported.** A verb is an instruction about time, and the slice with no
- * time axis has nothing to say about one. Listing every `pulse` would bury the commands that really
- * did fail to draw, since a normal scene has more verbs than undrawable commands.
+ * **Verbs are resolved, not executed.** Until slice 2b a verb was ignored and not even reported,
+ * because a renderer with no time axis had nothing to say about an instruction about time. It now
+ * binds each verb to the node it addresses and hands the clock `ResolvedVerb[]`; a verb whose target
+ * never drew is reported as `no_target`. Resolution happens in a POST-PASS (`renderVerbs.ts`),
+ * because G12 lets `pulse leaf` precede `ico leaf` exactly as it lets an arrow name a later target.
  *
  * **Cue-gated nodes are drawn.** A `@s3` node is a node; a t=0 frame that respected cues would be an
  * empty board, which is R11's failure (K3), not a correct opening frame.
@@ -25,15 +27,57 @@ import {
 } from "./geometry";
 import { FALLBACK_PRESET, presetFor } from "./presets/index";
 import type { BoardPreset } from "./presets/types";
-import { drawArrow, drawShape, drawsCommand, type RenderContext } from "./renderers/svg";
-import { BOUNDS, type Repair, type SceneDoc, type SceneEntry, type SceneNode } from "./sceneGraph";
+import {
+  drawArrow,
+  drawShape,
+  drawsCommand,
+  type DrawnNode,
+  type RenderContext,
+} from "./renderers/svg";
+import { resolveVerbs } from "./renderVerbs";
+import {
+  BOUNDS,
+  type Repair,
+  type SceneDoc,
+  type SceneEntry,
+  type SceneNode,
+  type SceneVerb,
+} from "./sceneGraph";
 
-export type UnrenderedReason = "no_renderer" | "unknown_anchor" | "needs_timeline";
+export type UnrenderedReason = "no_renderer" | "unknown_anchor" | "needs_timeline" | "no_target";
 
 export interface Unrendered {
   line: number;
   command: string;
   reason: UnrenderedReason;
+}
+
+/**
+ * What a verb addresses, and the three inputs `render()` computes and used to throw away.
+ *
+ * `dom.ts` keeps `id` off the attribute whitelist and says elements "are tracked in a `Map` the
+ * renderer owns instead". This is that Map's value; until now it did not exist.
+ */
+export interface RenderedNode {
+  marks: readonly SVGElement[];
+  label: SVGElement | null;
+  /**
+   * The placement transform already on the marks, which a verb transform must COMPOSE with.
+   *
+   * `renderers/svg.ts` gives every stencil `ico` a `translate(x y) scale(s)`. A verb that simply
+   * wrote `transform` would erase that placement — and §3.1's first worked scene animates exactly
+   * one node, an `ico`. Read back off the element rather than threaded through every renderer,
+   * because the attribute IS the fact and a second copy could disagree with it.
+   */
+  baseTransform: string | null;
+  /**
+   * The rotation and scaling origin, from DECLARED geometry.
+   *
+   * SVG `transform` has no origin of its own, so `spin`/`pulse`/`pop`/`shake` would otherwise work
+   * about the viewBox corner. It cannot be measured: this repo's jsdom has neither `getBBox` nor
+   * `getCTM` (`geometry.ts:5`), and `arr` resolves its ends before any element exists (G12).
+   */
+  centre: Point | null;
 }
 
 /**
@@ -60,6 +104,26 @@ export interface RenderResult {
   repairs: Repair[];
   /** True when the opening preset is not one this renderer draws. */
   fellBack: boolean;
+  /** Every node that drew, by id — what a verb addresses. */
+  nodes: ReadonlyMap<string, RenderedNode>;
+  /**
+   * Verbs whose target resolved, with the target bound.
+   *
+   * The clock takes THIS and never the Map plus a raw `SceneVerb`, so a verb is resolved in exactly
+   * one place. Resolving twice would decide four edges — a dotted `id.member`, a null `centre`, the
+   * literal `cam3`, `orbit`'s omitted centre — once here for reporting and once there for
+   * animating, and the two could drift. Every verb missing from this list appears in `unrendered`
+   * as `no_target`, so the reported set and the skipped set are one set by construction.
+   */
+  verbs: readonly ResolvedVerb[];
+}
+
+/** A verb whose target drew, ready for the clock. */
+export interface ResolvedVerb {
+  verb: SceneVerb;
+  target: RenderedNode;
+  /** `orbit`'s centre node, when it named one that drew. */
+  about: RenderedNode | null;
 }
 
 /**
@@ -162,7 +226,7 @@ function drawNode(
   node: SceneNode,
   table: ReadonlyMap<string, Geometry>,
   unrendered: Unrendered[],
-): SVGElement[] | null {
+): DrawnNode | null {
   if (node.command === "arr") {
     const { ends, unknown } = arrowEnds(node, table);
     if (unknown) {
@@ -175,6 +239,28 @@ function drawNode(
     return null;
   }
   return drawShape(ctx, node);
+}
+
+/**
+ * An `arr` declares anchors, not numbers, so it has no entry in the geometry table — its centre is
+ * the midpoint of the two ends that were already resolved for the shaft.
+ */
+function centreFor(node: SceneNode, table: ReadonlyMap<string, Geometry>): Point | null {
+  if (node.command === "arr") {
+    const [from, to] = arrowEnds(node, table).ends;
+    return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  }
+  const geometry = table.get(node.id);
+  return geometry === undefined ? null : centreOf(geometry);
+}
+
+function renderedNode(node: SceneNode, drawn: DrawnNode, centre: Point | null): RenderedNode {
+  return {
+    marks: drawn.marks,
+    label: drawn.label,
+    baseTransform: drawn.marks[0]?.getAttribute("transform") ?? null,
+    centre,
+  };
 }
 
 /**
@@ -200,8 +286,12 @@ export function render(doc: Document, scene: SceneDoc, options: RenderOptions = 
   root.append(layoutLayer, freeLayer);
 
   const table = geometryTable(scene.entries);
+  const nodes = new Map<string, RenderedNode>();
   let seenHeader = false;
   for (const entry of scene.entries) {
+    // Verbs are resolved in a post-pass, because G12 lets a verb precede the node it addresses —
+    // the same forward reference `geometryTable` exists for. Checking inline would report a verb
+    // written above its own node as having no target.
     if (entry.entry === "verb") continue;
     if (entry.entry === "patch") {
       if (patchReason(entry, seenHeader)) {
@@ -214,13 +304,17 @@ export function render(doc: Document, scene: SceneDoc, options: RenderOptions = 
     // `cap` is rendered by the host, outside the board (`BlackboardStage.tsx`), so it is neither
     // drawn here nor reported: it IS rendered, just not by this renderer.
     if (entry.command === "cap") continue;
-    const elements = drawNode(ctx, entry, table, unrendered);
-    if (elements === null) continue;
+    const drawn = drawNode(ctx, entry, table, unrendered);
+    if (drawn === null) continue;
     const layer = entry.family === "layout" ? layoutLayer : freeLayer;
-    layer.append(...elements);
+    // Marks then label, which is the order the flat arrays produced — so z-order is unchanged.
+    layer.append(...drawn.marks);
+    if (drawn.label !== null) layer.append(drawn.label);
+    nodes.set(entry.id, renderedNode(entry, drawn, centreFor(entry, table)));
   }
 
-  return { root, unrendered, repairs, fellBack: lookup.fellBack };
+  const verbs = resolveVerbs(scene.entries, nodes, unrendered);
+  return { root, unrendered, repairs, fellBack: lookup.fellBack, nodes, verbs };
 }
 
 /** Rewrites only the root's custom properties — the zero-rebuild half of E4. */
