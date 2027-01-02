@@ -8,7 +8,7 @@ import { createBridge, type Bridge, type BridgeOptions } from "./bridge";
 import { TOO_LARGE_MESSAGE, rejectionFor } from "./prepareVisual";
 
 vi.mock("./bridge", () => ({
-  createBridge: vi.fn((): Bridge => ({ send: vi.fn(), dispose: vi.fn() })),
+  createBridge: vi.fn((): Bridge => ({ send: vi.fn(), loads: vi.fn(() => 1), dispose: vi.fn() })),
 }));
 
 const mockedCreateBridge = vi.mocked(createBridge);
