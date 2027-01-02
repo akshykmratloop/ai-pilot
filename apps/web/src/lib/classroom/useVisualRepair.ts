@@ -29,6 +29,54 @@ function failedFor(item: BoardItem, reason: string): ClassroomAction {
   return actions.boardItemFailed(item.visualId, item.stepIndex, item.origin, reason);
 }
 
+/**
+ * Why no redraw will be sent. Named, because these were four conditions behind two bare `return`s.
+ *
+ * A redraw that is never sent is indistinguishable from one that is sent and lost: both leave the
+ * board showing a crashed picture and nothing in any log says which happened. That ambiguity is why
+ * `ClassroomScreen.test.tsx` > "asks the API to redraw a picture that crashed in the browser" has
+ * gone red three times — once on CI — reporting only `Number of calls: 1`, and is still unexplained.
+ *
+ * Two further exits stay in `repairVisual` because neither is silent: a second crash dispatches
+ * `SECOND_CRASH`, and an origin with no producer is refused by `RepairVisualRequestSchema`.
+ */
+export type RepairSkip = "no_lesson" | "no_visual" | "in_flight" | "slot_not_ready";
+
+/** The picture a redraw will be sent for, once every precondition has passed. */
+export interface RepairTarget {
+  visualId: string;
+  lessonId: string;
+  item: BoardItem;
+  repaired: boolean;
+  /** The slot object itself, so staleness stays an identity check rather than an id comparison. */
+  slot: VisualSlot;
+}
+
+/**
+ * Decides whether a redraw can be sent, as a pure function of the state it reads.
+ *
+ * Pure and exported so each guard is provable without a render. The standing hypothesis about the
+ * flake is that `slot_not_ready` is reachable because `useClassroom` syncs `stateRef.current` in a
+ * passive effect — and it was tried as `useLayoutEffect` and **reverted unproven**, because inside a
+ * single `act` scope React may not have committed at all, in which case no ref strategy helps. A
+ * test that needs no commit can settle what one that needs two could not.
+ */
+export function repairTargetFor(
+  state: ClassroomState,
+  visualId: string | null,
+  inFlight: { has(key: string): boolean },
+): RepairSkip | RepairTarget {
+  const { lesson, lessonId } = state;
+  if (!lesson || !lessonId) return "no_lesson";
+  // A null id means nothing has been drawn yet, so there is nothing to redraw.
+  if (visualId === null) return "no_visual";
+  if (inFlight.has(visualId)) return "in_flight";
+  const slot = slotFor(state, visualId);
+  if (slot?.state !== "ready") return "slot_not_ready";
+  // `=== true` because the flag is optional on the slot; the repo reads optional booleans this way.
+  return { visualId, lessonId, item: slot.item, repaired: slot.repaired === true, slot };
+}
+
 function repairedAction(event: LessonEvent, item: BoardItem): ClassroomAction | null {
   switch (event.type) {
     case "board_item":
@@ -60,20 +108,17 @@ export function useVisualRepair(
 
   const repairVisual = useCallback(
     async (visualId: string | null, errorMessage: string): Promise<void> => {
-      const { lesson, lessonId } = stateRef.current;
-      // A null id means nothing has been drawn yet, so there is nothing to redraw.
-      if (!lesson || !lessonId || visualId === null || controllers.current.has(visualId)) return;
-      const slot = slotFor(stateRef.current, visualId);
-      if (slot?.state !== "ready") return;
-      const { item } = slot;
-      if (slot.repaired) {
+      const target = repairTargetFor(stateRef.current, visualId, controllers.current);
+      if (typeof target === "string") return;
+      const { item, lessonId, slot, visualId: pictureId } = target;
+      if (target.repaired) {
         dispatch(failedFor(item, SECOND_CRASH));
         return;
       }
 
       const body = RepairVisualRequestSchema.safeParse({
         errorMessage: errorMessage.trim().slice(0, 500) || FALLBACK_ERROR,
-        visualId,
+        visualId: pictureId,
         origin: item.origin,
         /**
          * The look this picture is actually in, which after a restyle is not the one the planner
@@ -87,12 +132,12 @@ export function useVisualRepair(
       if (!body.success) return;
 
       const controller = new AbortController();
-      controllers.current.set(visualId, controller);
+      controllers.current.set(pictureId, controller);
       /* The step index stays in the path (task 1.9 reshapes the route); `visualId` in the body
          is what the server actually resolves the picture by. */
       const path = `/v1/lessons/${lessonId}/steps/${item.stepIndex}/repair`;
       const isStale = () =>
-        controller.signal.aborted || slotFor(stateRef.current, visualId) !== slot;
+        controller.signal.aborted || slotFor(stateRef.current, pictureId) !== slot;
       try {
         for await (const event of streamLessonEvents({
           path,
@@ -106,7 +151,8 @@ export function useVisualRepair(
       } catch {
         if (!isStale()) dispatch(failedFor(item, FALLBACK_ERROR));
       } finally {
-        if (controllers.current.get(visualId) === controller) controllers.current.delete(visualId);
+        if (controllers.current.get(pictureId) === controller)
+          controllers.current.delete(pictureId);
       }
     },
     [stateRef, dispatch],
