@@ -1,4 +1,4 @@
-import type { BoardItem } from "@aipilot/protocol";
+import type { HtmlBoardItem } from "@aipilot/protocol";
 import { MAX_VISUAL_HTML_CHARS } from "@aipilot/protocol";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,14 +20,14 @@ function bridgeAt(index: number): { bridge: Bridge; options: BridgeOptions } {
   return { bridge: result.value as Bridge, options: call[1] };
 }
 
-const SVG_VISUAL: BoardItem = boardItem({ html: "<svg><circle r='4'/></svg>" });
-const CANVAS_VISUAL: BoardItem = boardItem({
+const SVG_VISUAL: HtmlBoardItem = boardItem({ html: "<svg><circle r='4'/></svg>" });
+const CANVAS_VISUAL: HtmlBoardItem = boardItem({
   visualId: VISUAL_IDS[1],
   stepIndex: 1,
   kind: "canvas",
   html: "<canvas></canvas><script>1</script>",
 });
-const THREE_VISUAL: BoardItem = boardItem({
+const THREE_VISUAL: HtmlBoardItem = boardItem({
   visualId: VISUAL_IDS[2],
   stepIndex: 2,
   kind: "three",
@@ -115,7 +115,7 @@ describe("Blackboard lifecycle", () => {
   it("remounts the iframe when a repair redraws the same picture", () => {
     const { container, rerender } = render(<Blackboard visual={SVG_VISUAL} />);
     const first = getIframe(container);
-    const repaired: BoardItem = {
+    const repaired: HtmlBoardItem = {
       ...SVG_VISUAL,
       body: { ...SVG_VISUAL.body, html: "<svg><rect width='2'/></svg>" },
     };
@@ -173,7 +173,7 @@ describe("Blackboard lifecycle", () => {
    */
   it("refuses to mount an oversized visual, and tells no one", () => {
     const onRuntimeError = vi.fn();
-    const huge: BoardItem = boardItem({
+    const huge: HtmlBoardItem = boardItem({
       visualId: VISUAL_IDS[3],
       stepIndex: 3,
       html: "x".repeat(MAX_VISUAL_HTML_CHARS + 1),
@@ -195,7 +195,7 @@ describe("Blackboard lifecycle", () => {
    * being true the guard becomes live again, which is why it is kept rather than deleted.
    */
   it("accepts a visual at exactly the cap, which is what makes the wire the first gate", () => {
-    const atCap: BoardItem = boardItem({
+    const atCap: HtmlBoardItem = boardItem({
       visualId: VISUAL_IDS[3],
       stepIndex: 3,
       html: `<svg>${"x".repeat(MAX_VISUAL_HTML_CHARS - 11)}</svg>`,

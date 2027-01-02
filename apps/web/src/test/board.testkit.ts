@@ -1,4 +1,4 @@
-import type { LangCode, BoardItem, StyleId, VisualKind, VisualOrigin } from "@aipilot/protocol";
+import type { LangCode, HtmlBoardItem, StyleId, VisualKind, VisualOrigin } from "@aipilot/protocol";
 
 /**
  * Real uuids, not readable labels like "v1".
@@ -25,7 +25,7 @@ export interface BoardItemOptions {
 }
 
 /** One picture on the board, with the flat shape spelled out so tests never build `body` by hand. */
-export function boardItem(options: BoardItemOptions = {}): BoardItem {
+export function boardItem(options: BoardItemOptions = {}): HtmlBoardItem {
   const {
     visualId = VISUAL_IDS[0],
     stepIndex = 0,

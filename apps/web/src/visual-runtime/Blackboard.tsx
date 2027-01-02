@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
+import { isHtmlVisual } from "@aipilot/protocol";
 import { BOARD_TOKENS } from "@/design/tokens";
 import { useStrings } from "@/lib/i18n";
 import { createBridge, type Bridge } from "./bridge";
@@ -68,8 +69,17 @@ export function Blackboard({
   const onErrorRef = useRef(onRuntimeError);
   const onReadyRef = useRef(onReady);
 
+  /*
+   * A scene body prepares to `null` rather than to a rejection: this component is the per-visual
+   * HTML frame, and a scene belongs to the persistent board. Nothing produces one today
+   * (`VISUAL_FORMAT` defaults to `html` until the 1.8a gate passes), and when one does, the stage
+   * routes it to the other renderer instead of mounting this component.
+   */
   const prepared = useMemo<PreparedVisual | null>(
-    () => (isClient && visual ? prepareVisual(visual, window.location.origin) : null),
+    () =>
+      isClient && visual && isHtmlVisual(visual)
+        ? prepareVisual(visual, window.location.origin)
+        : null,
     [isClient, visual],
   );
 

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect } from "react";
 import { Skeleton } from "boneyard-js/react";
+import { isHtmlVisual } from "@aipilot/protocol";
 import { Blackboard, rejectionFor } from "@/visual-runtime";
 import { LESSON_SCOPE, mark } from "@/lib/perf/marks";
 import { OpeningCard } from "./OpeningCard";
@@ -53,7 +54,8 @@ export function BlackboardStage({
    * so the stage can make it before rendering and show the card below instead of an empty frame.
    * The board keeps the same guard internally for any caller that bypasses this one.
    */
-  const rejected = slot?.state === "ready" && rejectionFor(slot.item) !== null;
+  const rejected =
+    slot?.state === "ready" && isHtmlVisual(slot.item) && rejectionFor(slot.item) !== null;
   const isLoading = slot === null || slot.state === "pending";
   const isFailed = slot?.state === "failed" || rejected;
   const isReady = slot?.state === "ready" && !rejected;

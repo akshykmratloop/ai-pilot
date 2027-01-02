@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BoardItemSchema,
   HtmlVisualSchema,
+  MAX_SCENE_TEXT_CHARS,
   MAX_STEP_INDEX,
   MAX_VISUAL_HTML_CHARS,
   VISUAL_ORIGINS,
@@ -61,18 +62,22 @@ describe("BoardItemSchema", () => {
   });
 
   /**
-   * `body` is a one-member discriminated union because 1.8a adds `SceneSchema` beside the HTML
-   * one. These three cases are what stop that addition from quietly weakening the discriminator:
-   * a union that accepted a missing or unknown `format` would make the second member unreachable
-   * and route a scene into the HTML renderer.
+   * `body` is a two-member discriminated union since 1.8a. These cases are what stop the second
+   * member from weakening the discriminator: a union that accepted a missing or unknown `format`
+   * would make one member unreachable and route a scene into the HTML renderer.
+   *
+   * Note for anyone reading the history: the "unknown format" case below used `format: "scene"`
+   * while scene was still unimplemented. That fixture still failed to parse after `SceneSchema`
+   * landed — but for an entirely different reason (missing `version`/`preset`/`lang`/`rev`), so it
+   * had stopped testing what its name claimed. It now uses a format that is genuinely not a member.
    */
   describe("the body discriminator", () => {
-    it("accepts the one member it has", () => {
+    it("accepts the html member", () => {
       expect(HtmlVisualSchema.safeParse(item().body).success).toBe(true);
     });
 
-    it("rejects an unknown format rather than falling through to the only member", () => {
-      const parsed = BoardItemSchema.safeParse(item({ body: { format: "scene", text: "S flat" } }));
+    it("rejects an unknown format rather than falling through to a real member", () => {
+      const parsed = BoardItemSchema.safeParse(item({ body: { format: "hologram", text: "x" } }));
       expect(parsed.success).toBe(false);
     });
 
@@ -81,6 +86,75 @@ describe("BoardItemSchema", () => {
         item({ body: { kind: "svg", html: "<svg></svg>" } }),
       );
       expect(parsed.success).toBe(false);
+    });
+  });
+
+  /**
+   * The scene body, and the invariant that keeps the classroom's style control honest.
+   */
+  describe("a scene body", () => {
+    const scene = (over: Record<string, unknown> = {}) => ({
+      format: "scene",
+      version: 1,
+      preset: "flat_vector",
+      lang: "en",
+      text: "S flat_vector en\nico sun 22 18 sun 14\n",
+      rev: 0,
+      ...over,
+    });
+
+    it("accepts a well-formed scene whose preset and language match the item", () => {
+      expect(BoardItemSchema.safeParse(item({ body: scene() })).success).toBe(true);
+    });
+
+    it.each([
+      ["a missing version", { version: undefined }],
+      ["a future version", { version: 2 }],
+      ["an unknown preset", { preset: "interpretive_dance" }],
+      ["an unknown language", { lang: "fr" }],
+      ["empty text", { text: "" }],
+      ["text past the cap", { text: "x".repeat(MAX_SCENE_TEXT_CHARS + 1) }],
+      ["a negative rev", { rev: -1 }],
+      ["a fractional rev", { rev: 0.5 }],
+    ])("rejects %s", (_name, over) => {
+      expect(BoardItemSchema.safeParse(item({ body: scene(over) })).success).toBe(false);
+    });
+
+    it("holds the text cap itself, so exactly the cap is legal", () => {
+      const body = scene({ text: "x".repeat(MAX_SCENE_TEXT_CHARS) });
+      expect(BoardItemSchema.safeParse(item({ body })).success).toBe(true);
+    });
+
+    /**
+     * The duplication guard. `board.ts` promises `style` is "what the classroom's style control
+     * reads"; a body drawn in one preset under an item labelled another makes that control display
+     * a style that is not on the board. The sandbox gets the body, the control reads the item, and
+     * nothing else would notice they had drifted apart.
+     */
+    it("rejects a scene whose preset disagrees with the item style", () => {
+      const parsed = BoardItemSchema.safeParse(
+        item({ style: "doodle", body: scene({ preset: "flat_vector" }) }),
+      );
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues[0]?.path).toEqual(["body", "preset"]);
+    });
+
+    it("rejects a scene whose language disagrees with the item language", () => {
+      const parsed = BoardItemSchema.safeParse(item({ lang: "hi", body: scene({ lang: "en" }) }));
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues[0]?.path).toEqual(["body", "lang"]);
+    });
+
+    it("accepts the matching pair in the other language too", () => {
+      const parsed = BoardItemSchema.safeParse(
+        item({ lang: "hi", style: "doodle", body: scene({ lang: "hi", preset: "doodle" }) }),
+      );
+      expect(parsed.success).toBe(true);
+    });
+
+    /** The html body has no preset/lang of its own, so the guard must not fire on it. */
+    it("leaves an html body alone, whatever the item style says", () => {
+      expect(BoardItemSchema.safeParse(item({ style: "doodle", lang: "hi" })).success).toBe(true);
     });
   });
 
