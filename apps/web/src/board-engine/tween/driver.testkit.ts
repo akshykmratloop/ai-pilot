@@ -23,6 +23,7 @@ export interface Board {
   doc: Document;
   win: DriverWindow;
   verbs: RenderResult["verbs"];
+  enters: RenderResult["enters"];
   nodes: RenderResult["nodes"];
   /** Runs the pending frame at `now` ms and returns how many ran. */
   frame: (now: number) => number;
@@ -59,6 +60,7 @@ export function boardFor(lines: string): Board {
     doc,
     win,
     verbs: result.verbs,
+    enters: result.enters,
     nodes: result.nodes,
     frame: (now: number) => {
       // Drained before anything runs, so a tick that asks for the next frame does not run again
@@ -73,8 +75,11 @@ export function boardFor(lines: string): Board {
   };
 }
 
+/** Both lists, in the order `frame/client.ts` passes them, so the harness cannot flatter the clock. */
 export function start(board: Board): Clock {
-  return startClock(board.win, board.verbs, (code) => board.errors.push(code));
+  return startClock(board.win, [...board.verbs, ...board.enters], (code) =>
+    board.errors.push(code),
+  );
 }
 
 export function nodeOf(board: Board, id: string): RenderedNode {

@@ -7,6 +7,7 @@
  */
 
 import { centreOf, geometryOf, perimeterOf, type Geometry, type Point } from "./geometry";
+// `Geometry` stays imported for `declaredCentre`'s table parameter.
 import type { DrawnNode } from "./renderers/svg";
 import type { SceneNode, SceneVerb } from "./sceneGraph";
 
@@ -37,8 +38,14 @@ export interface RenderedNode {
    */
   centre: Point | null;
   /**
-   * The stroke's length, for `draw`'s dash reveal: measured by the host where it can, else estimated
-   * from declared geometry, else null.
+   * The stroke's length for `draw`'s dash reveal, ESTIMATED from declared geometry, or null.
+   *
+   * Never measured here, and the reason is a measured browser fact rather than a preference:
+   * `getTotalLength()` throws `InvalidStateError: This element is non-rendered element` in Chromium
+   * for anything not in a rendered tree, and at this moment nothing is — `render()` builds the whole
+   * `<svg>` before the frame appends it. An earlier version of this file called it anyway, and since
+   * jsdom implements none of it, **every unit test passed while every real board was blank.** The
+   * host measurement now happens in `tween/verbs.ts`, at tick time, where the element is attached.
    *
    * `draw` degrades to `fade` on null rather than guessing. A stencil `ico` is path data in a unit
    * box and a `txt` mark is filled rather than stroked, so a dash offset on either is a no-op that
@@ -55,22 +62,6 @@ export interface ResolvedVerb {
   about: RenderedNode | null;
 }
 
-/**
- * A stroke's length: the host's own measurement where it exists, else the declared estimate.
- *
- * `getTotalLength` is standard on `SVGGeometryElement`, so Chromium answers for every mark this
- * renderer makes — including a stencil `ico`, whose perimeter the estimate cannot derive. jsdom
- * implements none of it, which is why the estimate exists and why the type is nullable.
- */
-function lengthOf(mark: SVGElement | undefined, geometry: Geometry | null): number | null {
-  const measurable = mark as { getTotalLength?: () => number } | undefined;
-  if (typeof measurable?.getTotalLength === "function") {
-    const measured = measurable.getTotalLength();
-    if (Number.isFinite(measured) && measured > 0) return measured;
-  }
-  return perimeterOf(geometry);
-}
-
 /** Builds the addressable node from what the renderer produced plus what the document declared. */
 export function renderedNode(
   node: SceneNode,
@@ -79,13 +70,12 @@ export function renderedNode(
 ): RenderedNode {
   // `txt` draws its text AS the mark, and filled text has no stroke for a dash offset to reveal.
   const strokeable = node.command !== "txt";
-  const geometry = strokeable ? geometryOf(node.command, node.numbers) : null;
   return {
     marks: drawn.marks,
     label: drawn.label,
     baseTransform: drawn.marks[0]?.getAttribute("transform") ?? null,
     centre,
-    length: strokeable ? lengthOf(drawn.marks[0], geometry) : null,
+    length: strokeable ? perimeterOf(geometryOf(node.command, node.numbers)) : null,
   };
 }
 

@@ -101,4 +101,53 @@ export function orbitPivot(resolved: ResolvedVerb): { x: number; y: number } {
   return resolved.about?.centre ?? CANVAS_CENTRE;
 }
 
+/**
+ * The preset's default enter, for every drawn node the scene gave no verb of its own (D7).
+ *
+ * **Kept out of `unrendered`, deliberately.** That list says which of the MODEL's lines produced
+ * nothing, and an engine-chosen enter has no line to name: reporting `pop` on a `path` as
+ * `no_target` would blame the author for a default they never wrote, and the repair path reads that
+ * list. So a node the enter cannot animate is skipped in silence — the node is already drawn and
+ * correct, it simply does not move.
+ *
+ * Suppression is by DECLARED target rather than by resolution outcome: if the author wrote a verb
+ * for a node, that is their arrival, whether or not this renderer could bind it. One rule, readable
+ * off the document.
+ */
+export function enterVerbs(
+  entries: readonly SceneEntry[],
+  nodes: ReadonlyMap<string, RenderedNode>,
+  enterVerb: string,
+): readonly ResolvedVerb[] {
+  const spokenFor = new Set<string>();
+  for (const entry of entries) if (entry.entry === "verb") spokenFor.add(entry.target);
+
+  const entered: ResolvedVerb[] = [];
+  for (const [id, target] of nodes) {
+    if (spokenFor.has(id)) continue;
+    if (target.centre === null && needsCentre(enterVerb)) continue;
+    entered.push({ verb: enterFor(enterVerb, id), target, about: null });
+  }
+  return entered;
+}
+
+/**
+ * The synthetic verb an enter runs as: no cue, no delay, no loop, the clock's default duration.
+ *
+ * `line: 0` is the same "not attributable to a scene line" convention `render_error` uses, so
+ * anything that later reports on a verb cannot mistake an enter for something the model wrote.
+ */
+function enterFor(verb: string, target: string): SceneVerb {
+  return {
+    line: 0,
+    verb,
+    target,
+    args: [],
+    cue: null,
+    delaySeconds: null,
+    durationSeconds: null,
+    loop: false,
+  };
+}
+
 export { ORBIT_AXES };

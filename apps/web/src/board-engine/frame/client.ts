@@ -142,7 +142,7 @@ function drawScene(
   doc.body.appendChild(result.root);
   // The clock starts with the board already correct and complete at t=0 (D11), so a frame that never
   // gets an animation frame — hidden, throttled, reduced — still shows the finished picture.
-  state.clock = startClock(win, result.verbs, (code) => {
+  state.clock = startClock(win, [...result.verbs, ...result.enters], (code) => {
     send({ type: "render_error", visualId: command.visualId, line: 0, code });
   });
   return { ms: win.performance.now() - started, unrendered: result.unrendered.length };

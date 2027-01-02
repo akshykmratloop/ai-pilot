@@ -27,6 +27,10 @@ const FLAT_VECTOR: BoardPreset = {
   strokeUnits: 0.5,
   labelFontUnits: 2.5,
   extras: { o: "--accent-4", p: "--accent-2", k: "--chalk-dim" },
+  // `fade` rather than `draw`: a flat look has fills as well as strokes, and `draw` degrades to
+  // `fade` for anything it cannot measure a stroke length on, so half a board would arrive one way
+  // and half the other. One arrival for every shape is the calmer picture and the honest one.
+  enterVerb: "fade",
 };
 
 /**
@@ -38,6 +42,10 @@ const ANIM_2D: BoardPreset = {
   strokeUnits: 0.8,
   labelFontUnits: 2.75,
   extras: { o: "--accent-4", p: "--accent-3", k: "--chalk-dim" },
+  // `pop` is the motion-graphics arrival, and this is the preset for motion. It needs a rotation
+  // origin, so a node with no declared geometry (a `path`) simply gets no enter here — silently,
+  // because an engine-chosen default has no scene line to report against.
+  enterVerb: "pop",
 };
 
 export const ILLUSTRATION_PRESETS: readonly BoardPreset[] = [FLAT_VECTOR, ANIM_2D];

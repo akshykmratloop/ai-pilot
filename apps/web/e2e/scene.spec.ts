@@ -111,6 +111,71 @@ test.describe("the scene producer in the classroom", () => {
   });
 
   /**
+   * The board actually moves, which no unit test in this repo can tell you.
+   *
+   * The whole tween core — the clock, the twelve verbs, the node map — is proved in jsdom, which has
+   * **no `requestAnimationFrame` and no layout**. So every one of its cases can pass while nothing
+   * has ever drawn a moving frame, and slice 3 found two silent blank boards that 1,502 unit tests
+   * could not see. This is the case that closes that gap: a real Chromium, a real rAF, a real
+   * attribute changing between two samples.
+   *
+   * The class is NOT paused here, unlike every case above — a paused board is exactly the board that
+   * does not move, and the clock reads `bb-paused` off `<html>` when it starts.
+   */
+  test("animates a verb in a real animation frame", async ({ page }) => {
+    await useSceneApi(page);
+    await page.goto(classroomUrl(TOPIC));
+    await enterClass(page);
+
+    const root = await sceneBoard(page);
+    // The fixture's `pulse core ~2 loop`: an uncued verb, so it runs from the first frame.
+    const pulsed = root.locator("ellipse");
+    await expect(pulsed).toBeAttached();
+
+    // A transform at all is the proof that a frame ran: `render()` writes none on a bare `circ`.
+    await expect
+      .poll(async () => (await pulsed.getAttribute("transform")) !== null, {
+        message: "the clock never wrote a transform, so no animation frame reached the board",
+      })
+      .toBe(true);
+
+    // And it keeps changing, so this is a loop rather than one write. Polled rather than sampled
+    // twice: two samples can land on the same phase of a 2 s cycle and pass for the wrong reason.
+    const first = await pulsed.getAttribute("transform");
+    await expect
+      .poll(async () => (await pulsed.getAttribute("transform")) !== first, {
+        message: `the transform stayed at ${first}, so the loop stopped after one frame`,
+      })
+      .toBe(true);
+  });
+
+  /**
+   * The sentence cue, from the caption track to the board, in one pass.
+   *
+   * The fixture cues `hi frame` at sentence 1, so this exercises `useCaptionTrack` ->
+   * `cueSentenceFor` -> `PersistentBoard` -> the port -> `validate.ts` -> the clock, none of which
+   * any single unit test spans. `hi` writes `stroke-width` as a `calc()` over the preset variable —
+   * never a literal — so the assertion is on that expression, which is also what keeps a later
+   * `S <preset>` restyle able to move this node's weight.
+   */
+  test("fires a cued verb when narration reaches that sentence", async ({ page }) => {
+    await useSceneApi(page);
+    await page.goto(classroomUrl(TOPIC));
+    await enterClass(page);
+
+    const root = await sceneBoard(page);
+    const cued = root.locator("rect");
+    await expect(cued).toBeAttached();
+
+    await expect
+      .poll(async () => await cued.getAttribute("stroke-width"), {
+        message: "sentence 1 never reached the board, so the cue channel is broken somewhere",
+        timeout: 30_000,
+      })
+      .toContain("calc(");
+  });
+
+  /**
    * A Hindi class, because C2/C3 are the requirements a scene can break in a way HTML cannot: the
    * label travels as TEXT through the bridge and reaches the board through `textContent`, so a
    * mangled conjunct or a lost matra would show up here and nowhere in the unit suite.

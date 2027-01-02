@@ -2,6 +2,8 @@
 import { BOARD_TOKENS } from "@/design/tokens";
 import { STYLE_CATALOG, STYLE_IDS, type StyleId } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
+import { VERBS } from "../commandTable";
+import { SHIPPED_VERBS } from "../tween/verbs";
 import { BOARD_VARS, DRAWN_PRESETS, FALLBACK_PRESET, NOT_YET_DRAWN, presetFor } from "./index";
 
 /**
@@ -93,5 +95,27 @@ describe("presetFor", () => {
   it("holds presets that differ in at least one root variable", () => {
     const [first, second] = DRAWN_PRESETS;
     expect(first?.strokeUnits).not.toBe(second?.strokeUnits);
+  });
+});
+
+describe("every preset's enter verb", () => {
+  /**
+   * Pinned on both sides, because the two failures look completely different.
+   *
+   * A verb outside the GRAMMAR is a preset naming something §3.1 does not define, which no later
+   * slice will ever implement. A verb the grammar defines but the tween core does not SHIP — `morph`
+   * and `flow` are both deferred — is a silent no-enter: `writerFor` returns null, the driver drops
+   * the track, and the board never animates, which is indistinguishable from a scene with no verbs.
+   */
+  it("is a verb §3.1 defines", () => {
+    for (const preset of DRAWN_PRESETS) {
+      expect([...VERBS.keys()], preset.id).toContain(preset.enterVerb);
+    }
+  });
+
+  it("is a verb the tween core has a writer for", () => {
+    for (const preset of DRAWN_PRESETS) {
+      expect(SHIPPED_VERBS, preset.id).toContain(preset.enterVerb);
+    }
   });
 });

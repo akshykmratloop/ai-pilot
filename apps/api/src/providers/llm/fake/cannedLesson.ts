@@ -110,7 +110,7 @@ const svgFor = (label: string): string =>
   "</svg>";
 
 /**
- * The same picture in SceneScript: a circle and its caption, plus a second shape.
+ * The same picture in SceneScript: a circle and its caption, plus a second shape, and it MOVES.
  *
  * Deliberately THREE drawn lines where `svgFor` has two elements, because `sceneLint` requires two
  * and a fixture sitting exactly on a floor tells you nothing when the floor moves. No `S` header:
@@ -120,9 +120,23 @@ const svgFor = (label: string): string =>
  *
  * The label is the same `svgLabel` the HTML fixture uses, so a Playwright assertion can find the
  * same text on the board whichever producer drew it.
+ *
+ * **The two verbs are why a browser can see the tween core at all.** Slice 2b's clock, its twelve
+ * verbs and its node map are provable in jsdom, which has no `requestAnimationFrame` and no layout —
+ * so until a fixture carried a verb, nothing had ever drawn a moving frame. `pulse` is uncued, so it
+ * runs from t=0; `hi` is cued at sentence 1, so it also exercises the caption track → bridge → clock
+ * path end to end. `sceneLint`'s "≥ 2 drawable lines" counts drawn objects, which a verb line is
+ * not, so the floor below is untouched.
  */
 const sceneFor = (label: string): string =>
-  ["circ core 80 50 30", 'box frame 20 20 120 60 "" d', `txt note 80 92 "${label}"`].join("\n");
+  [
+    "circ core 80 50 30",
+    'box frame 20 20 120 60 "" d',
+    `txt note 80 92 "${label}"`,
+    "pulse core ~2 loop",
+    "@s1",
+    "hi frame",
+  ].join("\n");
 
 function lessonFor(copy: Copy): CannedLesson {
   const header = { title: copy.planTitle, summary: copy.note };

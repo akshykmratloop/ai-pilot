@@ -6,12 +6,12 @@
  * first line and the whole eager board bundle is 120 KB gzip (§3.11). So this duplicates the ID SET,
  * never the records, and `coverage.test.ts` is what keeps the two in agreement.
  *
- * Deliberately NOT here: `enterVerb`, a boil rate and a per-preset font stack, all three of which
- * §3.1 lists as things a preset selects. Nothing in this slice consumes them — there is no tween core
- * for an enter verb, no rough.js for a boil rate, and every element is emitted with
+ * `enterVerb` arrived in slice 2b, with the tween core that reads it. Deliberately still NOT here:
+ * a boil rate and a per-preset font stack, both of which §3.1 lists as things a preset selects.
+ * Nothing consumes either — rough.js is slice 2c, and every element is emitted with
  * `font-family="var(--board-font)"` so one stack serves every preset. Part 4's C5 amendment says
  * carrying an unused field and calling it extensibility is not acceptable, and says it about exactly
- * this shape, so they arrive in slice 2b beside their consumers.
+ * this shape, so they arrive beside their consumers too.
  */
 
 /**
@@ -64,4 +64,19 @@ export interface BoardPreset {
   labelFontUnits: number;
   /** §3.1's "preset extras": `o`, `p` and `k` aliased onto real board variables. */
   extras: Readonly<Record<ExtraLetter, BoardVar>>;
+  /**
+   * How a node arrives when the scene gave it no verb of its own (§3.1: "each preset defines a
+   * default enter verb").
+   *
+   * It runs at t=0 for the clock's default duration, with no cue: a node under `@s3` still draws at
+   * t=0 (D11), so gating its arrival on a cue would contradict the rule that the opening frame is a
+   * complete picture. An explicit verb on a node suppresses its enter, so a scene that writes
+   * `fade sun` gets one animation rather than two competing for the same attribute.
+   *
+   * A string rather than an enum because the grammar's verb set lives in `commandTable.ts`, which
+   * this file must not import (it would pull the parser into the preset table). `coverage.test.ts`
+   * pins every value to a verb the tween core actually ships — a typo here is a silent no-enter,
+   * which looks exactly like a board that simply does not animate.
+   */
+  enterVerb: string;
 }

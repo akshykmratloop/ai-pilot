@@ -109,8 +109,15 @@ const PLAIN_VERBS_TAUGHT = [
   "hi",
 ];
 
-/** Pinned to `VERBS`. The four that take arguments, in `VERB_ENTRIES`' order. */
-const VERB_TABLE: ReadonlyArray<readonly [string, string]> = [
+/**
+ * Pinned to `VERBS`. The four that take arguments, in `VERB_ENTRIES`' order.
+ *
+ * `move` is taught as a DELTA, and that is the decision rather than a wording choice: §3.1 writes
+ * `move(x y)`, the engine's two number slots disambiguate neither, and the renderer implements a
+ * relative translate. Where the grammar is ambiguous and the prompt is not, the prompt is what the
+ * model actually reads, so the prompt decides and `scene.pin.test.ts` holds the two together.
+ */
+export const VERB_TABLE: ReadonlyArray<readonly [string, string]> = [
   ["move", "<id> <dx> <dy>"],
   ["count", "<id> <from> <to>"],
   ["morph", "<id> <other-id>"],

@@ -72,20 +72,46 @@ function there_and_back(t: number): number {
 export type VerbWriter = (node: RenderedNode, t: number) => void;
 
 /**
+ * The host's own stroke length, or null where it cannot give one.
+ *
+ * **Guarded, and the guard is the whole point.** Chromium throws
+ * `InvalidStateError: This element is non-rendered element` from `getTotalLength()` on anything not
+ * in a rendered tree, which includes a hidden frame and a `display:none` board. An unguarded call
+ * inside the render path left every real board blank while every unit test passed, because jsdom
+ * implements none of this — so the call lives here, at tick time when the element is attached, and
+ * it falls back rather than throwing.
+ */
+function measuredLength(mark: SVGElement): number | null {
+  const measurable = mark as SVGElement & { getTotalLength?: () => number };
+  if (typeof measurable.getTotalLength !== "function") return null;
+  try {
+    const measured = measurable.getTotalLength();
+    return Number.isFinite(measured) && measured > 0 ? measured : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * `draw` reveals a stroke by retracting its dash offset, and **degrades to `fade` without a length**.
  *
  * A dash offset on filled text or an emoji is a no-op, which would leave the node invisible for the
  * whole animation — worse than no reveal. `fade` is the honest fallback.
+ *
+ * The host's measurement is preferred over the declared estimate where it is available, because the
+ * estimate cannot derive a stencil `ico`'s perimeter at all — it is path data in a unit box.
  */
 const drawVerb: VerbWriter = (node, t) => {
-  if (node.length === null) {
+  const first = node.marks[0];
+  const length = first === undefined ? null : (measuredLength(first) ?? node.length);
+  if (length === null) {
     writeOpacity(node, smooth(t));
     return;
   }
-  const length = round(node.length);
+  const dash = round(length);
   for (const mark of node.marks) {
-    setAttr(mark, "stroke-dasharray", length);
-    setAttr(mark, "stroke-dashoffset", round(length * (1 - smooth(t))));
+    setAttr(mark, "stroke-dasharray", dash);
+    setAttr(mark, "stroke-dashoffset", round(dash * (1 - smooth(t))));
   }
   // The label is not stroked, so it fades in with the line it belongs to.
   if (node.label !== null) setAttr(node.label, "opacity", round(smooth(t)));

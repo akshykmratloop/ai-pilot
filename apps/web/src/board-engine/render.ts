@@ -37,7 +37,7 @@ import {
   type DrawnNode,
   type RenderContext,
 } from "./renderers/svg";
-import { resolveVerbs } from "./renderVerbs";
+import { enterVerbs, resolveVerbs } from "./renderVerbs";
 import { BOUNDS, type Repair, type SceneDoc, type SceneEntry, type SceneNode } from "./sceneGraph";
 
 export type UnrenderedReason = "no_renderer" | "unknown_anchor" | "needs_timeline" | "no_target";
@@ -84,6 +84,15 @@ export interface RenderResult {
    * as `no_target`, so the reported set and the skipped set are one set by construction.
    */
   verbs: readonly ResolvedVerb[];
+  /**
+   * The preset's default enter for each node the scene gave no verb of its own (§3.1, D7).
+   *
+   * Its own field rather than folded into `verbs`, because the two answer different questions.
+   * `verbs` is what the DOCUMENT asked for, and `unrendered` is its negative — the pair is what a
+   * repair reads. An enter has no scene line at all, so mixing it in would make every count of
+   * "the scene's verbs" include things the scene never said. The clock takes both.
+   */
+  enters: readonly ResolvedVerb[];
 }
 
 /**
@@ -262,7 +271,8 @@ export function render(doc: Document, scene: SceneDoc, options: RenderOptions = 
   }
 
   const verbs = resolveVerbs(scene.entries, nodes, unrendered);
-  return { root, unrendered, repairs, fellBack: lookup.fellBack, nodes, verbs };
+  const enters = enterVerbs(scene.entries, nodes, lookup.preset.enterVerb);
+  return { root, unrendered, repairs, fellBack: lookup.fellBack, nodes, verbs, enters };
 }
 
 /** Rewrites only the root's custom properties — the zero-rebuild half of E4. */

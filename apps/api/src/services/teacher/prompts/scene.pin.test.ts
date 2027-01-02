@@ -12,6 +12,7 @@ import {
   EXAMPLE_SKIPPED,
   SCENE_SYSTEM,
   TAUGHT_VERBS,
+  VERB_TABLE,
 } from "./scene";
 
 /**
@@ -69,6 +70,48 @@ describe("scene prompt pins", () => {
     for (const verb of TAUGHT_VERBS.filter((v) => !PLAIN.includes(v))) {
       expect(SCENE_SYSTEM).toContain(`\n${verb} <id>`);
     }
+  });
+
+  /**
+   * Every argument row carries exactly the slots the engine parses, counted from `VERBS`.
+   *
+   * A row with the wrong number of slots is the worst kind of prompt bug: the model writes a line
+   * the arity check rejects, `commands.ts` reports `bad_args`, and the verb silently does nothing
+   * while the picture still draws — so the board looks finished and does not move.
+   */
+  it("teaches each argument verb with as many slots as the engine parses", () => {
+    expect(VERB_TABLE.length).toBeGreaterThan(0);
+    for (const [verb, row] of VERB_TABLE) {
+      const spec = VERBS.get(verb);
+      expect(spec, verb).toBeDefined();
+      // The row counts the target too, which `required` does not, hence the +1.
+      const taught = row
+        .split(/\s+/)
+        .filter((slot) => slot.startsWith("<") || slot.startsWith("["));
+      expect(taught.length, `${verb} teaches "${row}"`).toBe((spec?.required ?? 0) + 1);
+    }
+  });
+
+  /**
+   * `move` is taught as a delta, and the renderer writes one.
+   *
+   * §3.1 writes `move(x y)` and the engine's `[N, N]` slots disambiguate neither, so the two
+   * descriptions of this verb could disagree without any test noticing — the defect shape slice 3
+   * found twice. The engine half is asserted where a DOM exists (`tween/verbs.test.ts` applies
+   * `move` with `[12, -4]` to a node at (80, 50) and expects `translate(12 -4)`, which is a delta
+   * and not a destination); this half holds the prompt to the same reading.
+   */
+  it("teaches move as a delta, which is what the renderer applies", () => {
+    const row = VERB_TABLE.find(([verb]) => verb === "move")?.[1];
+    expect(row).toBe("<id> <dx> <dy>");
+    expect(SCENE_SYSTEM).toContain("\nmove <id> <dx> <dy>");
+    expect(SCENE_SYSTEM).not.toContain("move <id> <x> <y>");
+  });
+
+  /** `orbit`'s centre is optional in the grammar AND consumed by the renderer, so it is taught. */
+  it("teaches orbit's optional centre, which the renderer turns the node about", () => {
+    expect(VERBS.get("orbit")?.optionalRef).toBe(true);
+    expect(VERB_TABLE.find(([verb]) => verb === "orbit")?.[1]).toContain("[centre-id]");
   });
 
   it("teaches exactly the palette letters the presets define", () => {

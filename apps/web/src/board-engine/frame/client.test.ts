@@ -138,16 +138,30 @@ circ a 80 50 6 "A"
 fade a ~1`;
 
 describe("the clock the frame retains", () => {
-  it("starts one for a scene with a verb, and none for a scene without", async () => {
+  it("starts one for a scene with a verb, and for a verbless one too, because nodes enter", async () => {
+    // The verbless case is not a still board: §3.1 gives every preset a default enter verb, so the
+    // testkit's two nodes arrive with `flat_vector`'s `fade`. A board that asked for no frame here
+    // would be a board whose nodes never appeared.
     const still = harness();
     await still.open();
     await still.send(renderCommand());
-    expect(still.isRunning()).toBe(false);
+    expect(still.isRunning()).toBe(true);
 
     const moving = harness();
     await moving.open();
     await moving.send(renderCommand({ scene: MOVING_SCENE }));
     expect(moving.isRunning()).toBe(true);
+  });
+
+  it("asks for no frame when every node has a verb this slice cannot animate", async () => {
+    const deferred = `S flat_vector hi
+circ a 80 50 6 "A"
+count a 0 10`;
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: deferred }));
+    // `count` is deferred to slice 2d, and writing it suppresses `a`'s enter, so nothing moves.
+    expect(frame.isRunning()).toBe(false);
   });
 
   it("stops the previous clock before the next render clears the board", async () => {
