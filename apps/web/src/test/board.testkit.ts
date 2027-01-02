@@ -1,4 +1,11 @@
-import type { LangCode, HtmlBoardItem, StyleId, VisualKind, VisualOrigin } from "@aipilot/protocol";
+import type {
+  LangCode,
+  HtmlBoardItem,
+  SceneBoardItem,
+  StyleId,
+  VisualKind,
+  VisualOrigin,
+} from "@aipilot/protocol";
 
 /**
  * Real uuids, not readable labels like "v1".
@@ -38,4 +45,43 @@ export function boardItem(options: BoardItemOptions = {}): HtmlBoardItem {
     style = "flat_vector" as const,
   } = options;
   return { visualId, stepIndex, origin, lang, style, body: { format: "html", kind, html } };
+}
+
+export interface SceneItemOptions {
+  visualId?: string;
+  stepIndex?: number;
+  origin?: VisualOrigin;
+  /** SceneScript text, which is what travels over the bridge — the frame does the parsing. */
+  text?: string;
+  lang?: LangCode;
+  preset?: StyleId;
+  rev?: number;
+}
+
+/**
+ * One scene on the board, the persistent frame's half of the `body` union.
+ *
+ * `preset` lives inside `body` as well as `style` outside it, because `board.ts` keeps the item's
+ * style (what the classroom's control reads) separate from the scene's effective preset (what a
+ * trailing restyle line may have moved it to). Both default to the same value here so a test that
+ * cares about neither is not quietly asserting a disagreement.
+ */
+export function sceneItem(options: SceneItemOptions = {}): SceneBoardItem {
+  const {
+    visualId = VISUAL_IDS[0],
+    stepIndex = 0,
+    origin = "plan",
+    text = 'S flat_vector en\nbox a 10 10 20 20 "Leaf" g',
+    lang = "en",
+    preset = "flat_vector" as const,
+    rev = 0,
+  } = options;
+  return {
+    visualId,
+    stepIndex,
+    origin,
+    lang,
+    style: preset,
+    body: { format: "scene", version: 1, preset, lang, text, rev },
+  };
 }

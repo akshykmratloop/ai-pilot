@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { CSSProperties } from "react";
 import { isHtmlVisual } from "@aipilot/protocol";
 import { BOARD_TOKENS } from "@/design/tokens";
 import { useStrings } from "@/lib/i18n";
 import { createBridge, type Bridge } from "./bridge";
 import { prepareVisual, type PreparedVisual } from "./prepareVisual";
+import { useIsClient } from "./useIsClient";
 import type { BlackboardProps } from "./types";
 
 /** Exactly this. Never add allow-same-origin / popups / forms / modals / top-navigation. */
@@ -41,19 +42,6 @@ const iframeStyle: CSSProperties = {
   border: 0,
   background: "transparent",
 };
-
-function subscribeToNothing(): () => void {
-  return () => {};
-}
-
-/** Hydration-safe "are we on the client" flag: DOMParser only exists in the browser. */
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-}
 
 export function Blackboard({
   visual,

@@ -133,3 +133,17 @@ export type HtmlBoardItem = BoardItem & { body: HtmlVisual };
 export function isHtmlVisual(item: BoardItem): item is HtmlBoardItem {
   return item.body.format === "html";
 }
+
+/**
+ * A board item whose body is SceneScript, which is what the persistent board frame draws.
+ *
+ * The other half of the pair above, added by task 1.8a slice 3 — the first code that draws a scene.
+ * Until then only the HTML side had a name, which is why it is here and not beside `SceneSchema`:
+ * the narrowing exists for consumers, and the scene path only just acquired one.
+ */
+export type SceneBoardItem = BoardItem & { body: Scene };
+
+/** The scene twin of `isHtmlVisual`, so a stage routes on a guard rather than on a string. */
+export function isSceneVisual(item: BoardItem): item is SceneBoardItem {
+  return item.body.format === "scene";
+}
