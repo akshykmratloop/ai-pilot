@@ -204,6 +204,11 @@ function handle(
       win.document.documentElement.classList.remove(PAUSED_CLASS);
       state.clock?.setPaused(false);
       return;
+    case "cue":
+      // Dropped when no board is drawn, and that is correct rather than lossy: the clock is per
+      // render, and the parent re-sends the cue straight after each `render` for exactly that reason.
+      state.clock?.cue(command.index);
+      return;
   }
 }
 

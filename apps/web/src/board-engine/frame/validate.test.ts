@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { CAPS } from "../sceneGraph";
 import { MAX_SCENE_TEXT_CHARS, isWithinSizeCap, parseCommand } from "./validate";
 
 /**
@@ -100,6 +101,31 @@ describe("the other commands", () => {
     expect(parseCommand("pause")).toBeNull();
     expect(parseCommand(null)).toBeNull();
     expect(parseCommand(undefined)).toBeNull();
+  });
+});
+
+describe("a sentence cue", () => {
+  it("accepts every index the engine can act on, including both ends", () => {
+    expect(parseCommand({ type: "cue", index: 0 })).toEqual({ type: "cue", index: 0 });
+    expect(parseCommand({ type: "cue", index: CAPS.maxSentenceCue })).toEqual({
+      type: "cue",
+      index: CAPS.maxSentenceCue,
+    });
+  });
+
+  it.each([
+    ["one past the engine's cap", CAPS.maxSentenceCue + 1],
+    ["a negative index, which the parent is meant never to send", -1],
+    ["a fractional index", 2.5],
+    ["a non-finite index", Number.NaN],
+  ])("drops %s", (_name, index) => {
+    expect(parseCommand({ type: "cue", index })).toBeNull();
+  });
+
+  it("drops a cue with no index at all, rather than reading it as zero", () => {
+    // Zero is a real sentence, so a missing field must not become "fire sentence 0".
+    expect(parseCommand({ type: "cue" })).toBeNull();
+    expect(parseCommand({ type: "cue", index: "2" })).toBeNull();
   });
 });
 

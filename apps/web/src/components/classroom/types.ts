@@ -22,6 +22,13 @@ export interface BlackboardStageProps {
   opening?: OpeningCardProps | null;
   /** Short line shown over the bottom of the board. */
   caption: string | null;
+  /**
+   * The narration sentence being spoken, which fires the scene's `@s<N>` verbs. -1 fires nothing.
+   *
+   * Its own prop rather than read off `caption`: that field is the caption TEXT, and the `Caption`
+   * object carrying `activeSentence` goes to `TeacherPanelProps` and never reaches the board.
+   */
+  cueSentence?: number;
   /** Freezes animation inside the board. */
   paused: boolean;
   /** Reported at most once per visual (forwarded from the sandbox). */

@@ -17,6 +17,8 @@ export interface StageFrameProps {
   lessonId: string | null;
   controls: LessonControls;
   player: PlayerApi;
+  /** The sentence now being spoken, for the board's `@s<N>` cues; -1 fires nothing. */
+  cueSentence: number;
   onPrevious: () => void;
   onNext: () => void;
   onReplay: () => void;
@@ -41,6 +43,7 @@ export function StageFrame({
   lessonId,
   controls,
   player,
+  cueSentence,
   onPrevious,
   onNext,
   onReplay,
@@ -67,6 +70,7 @@ export function StageFrame({
           slot={stageSlot}
           opening={opening}
           caption={stageCaption}
+          cueSentence={cueSentence}
           paused={phase === "paused" || player.isListening}
           onRuntimeError={(message) => void onRepair(stageItem?.visualId ?? null, message)}
           onVisualReady={() => void mark("visual-ready", stepScope(stageIndex))}

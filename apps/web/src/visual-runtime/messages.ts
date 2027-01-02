@@ -24,6 +24,16 @@ export const MAX_ERROR_MESSAGE_CHARS = 300;
  */
 export const MAX_BRIDGE_MESSAGE_BYTES = 32 * 1024;
 
+/**
+ * The highest sentence cue index the engine can act on, copied from `CAPS.maxSentenceCue`.
+ *
+ * A literal rather than an import, for the same reason `fontFloorPx` travels on the message: the
+ * engine barrel pulls the whole parser and renderer, and importing it here would put them in the
+ * EAGER parent bundle, which §3.11's byte budget exists to prevent. `frame/constants.pin.test.ts`
+ * asserts the two numbers are still equal, which is what makes a copy acceptable in this repo.
+ */
+export const MAX_SENTENCE_CUE = 39;
+
 const encoder = new TextEncoder();
 
 /**
@@ -171,6 +181,18 @@ export const ParentMessageSchema = z.discriminatedUnion("type", [
     langs: z.array(z.string().min(1).max(64)).min(1).max(64),
   }),
   z.object({ type: z.literal("reduced_motion"), on: z.boolean() }),
+  z.object({
+    type: z.literal("cue"),
+    /**
+     * "Every sentence cue up to here has now fired" — 0-based, never negative.
+     *
+     * `MAX_SENTENCE_CUE` rather than an open bound, and the same figure the frame enforces: the
+     * engine clamps `@s<N>` at `CAPS.maxSentenceCue`, so a larger number here would be accepted by
+     * the parent and dropped by the child — the silent disagreement
+     * `renderCommand.contract.test.ts` exists for, which is why that file now covers a cue too.
+     */
+    index: z.number().int().min(0).max(MAX_SENTENCE_CUE),
+  }),
 ]);
 export type ParentMessage = z.infer<typeof ParentMessageSchema>;
 

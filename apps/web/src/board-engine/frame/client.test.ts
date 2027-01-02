@@ -198,6 +198,29 @@ describe("the clock the frame retains", () => {
     expect(frame.doc.querySelector("svg ellipse")?.getAttribute("opacity")).toBe("1");
   });
 
+  it("runs a cued verb only once the host says that sentence has begun", async () => {
+    const cued = `S flat_vector hi
+circ a 80 50 6 "A"
+@s1
+fade a ~1`;
+    const frame = harness();
+    await frame.open();
+    await frame.send(renderCommand({ scene: cued }));
+    await frame.frame(0);
+    expect(frame.doc.querySelector("svg ellipse")?.getAttribute("opacity")).toBeNull();
+
+    await frame.send({ type: "cue", index: 1 });
+    await frame.frame(1_000);
+    expect(frame.doc.querySelector("svg ellipse")?.getAttribute("opacity")).toBe("1");
+  });
+
+  it("drops a cue that arrives before any board is drawn, rather than throwing", async () => {
+    const frame = harness();
+    await frame.open();
+    await frame.send({ type: "cue", index: 3 });
+    expect(frame.received).toEqual([{ type: "ready" }]);
+  });
+
   it("reports render_error for the visual when a verb throws mid-tick", async () => {
     // The gap this closes: the handler's own try/catch wraps `drawScene` only, so a throw three
     // frames later would stop the board with no message at all.

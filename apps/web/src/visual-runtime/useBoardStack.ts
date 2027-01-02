@@ -51,6 +51,13 @@ export interface BoardStack {
   /** The picture the frame is currently showing, for the audit's staleness filter. */
   currentVisualId: string | null;
   setPaused: (paused: boolean) => void;
+  /**
+   * Tells the board every sentence cue up to `index` has fired. 0-based; never negative.
+   *
+   * Catch-up rather than an edge (`clock.ts` explains why), so re-sending a number it already has
+   * is harmless — which is what lets `PersistentBoard` send one straight after every `draw`.
+   */
+  cue: (index: number) => void;
 }
 
 /** Matches the media query the whole app reads for F6. */
@@ -205,7 +212,14 @@ export function useBoardStack(options: BoardStackOptions): BoardStack {
     [post],
   );
 
+  const cue = useCallback(
+    (index: number) => {
+      post({ type: "cue", index });
+    },
+    [post],
+  );
+
   const statusOf = useCallback((visualId: string) => statuses[visualId], [statuses]);
 
-  return { attach, draw, statusOf, currentVisualId, setPaused };
+  return { attach, draw, statusOf, currentVisualId, setPaused, cue };
 }

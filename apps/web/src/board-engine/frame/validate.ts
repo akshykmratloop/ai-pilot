@@ -10,6 +10,8 @@
  * rest of the class, which turns a malformed message into a blank board for every later step.
  */
 
+import { CAPS } from "../sceneGraph";
+
 /**
  * The protocol's own bound on scene text (`MAX_SCENE_TEXT_CHARS`), hardcoded.
  *
@@ -40,7 +42,18 @@ export interface RenderCommand {
 }
 
 export type FrameCommand =
-  RenderCommand | { type: "reduced_motion"; on: boolean } | { type: "pause" } | { type: "resume" };
+  | RenderCommand
+  | { type: "reduced_motion"; on: boolean }
+  | { type: "pause" }
+  | { type: "resume" }
+  /**
+   * "Every sentence cue up to `index` has now fired."
+   *
+   * Catch-up rather than an edge, because narration does not wait for the picture: a scene that
+   * lands during sentence 2 must still run its `@s0` and `@s1` verbs. `clock.ts` owns that reading;
+   * this side only has to let the number through.
+   */
+  | { type: "cue"; index: number };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -135,6 +148,12 @@ export function parseCommand(data: unknown): FrameCommand | null {
       return { type: "pause" };
     case "resume":
       return { type: "resume" };
+    case "cue":
+      // `CAPS.maxSentenceCue` rather than a fourth literal: this bound is already in the engine, so
+      // importing it costs no bytes (`sceneGraph.ts` is in the bundle) and cannot drift.
+      return Number.isInteger(data.index) && boundedNumber(data.index, 0, CAPS.maxSentenceCue)
+        ? { type: "cue", index: data.index }
+        : null;
     default:
       return null;
   }

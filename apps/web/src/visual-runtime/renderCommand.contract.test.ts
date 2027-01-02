@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseCommand } from "@/board-engine/frame/validate";
 import { VISUAL_IDS, sceneItem } from "@/test/board.testkit";
-import { ParentMessageSchema, type ParentMessage } from "./messages";
+import { MAX_SENTENCE_CUE, ParentMessageSchema, type ParentMessage } from "./messages";
 import { createBridge, type Bridge } from "./bridge";
 import { useBoardStack } from "./useBoardStack";
 
@@ -131,5 +131,43 @@ describe("a scene asked for before the frame exists", () => {
     ]);
     expect(sent.filter((message) => message.type === "render").map((message) => message.visualId)) //
       .toEqual([VISUAL_IDS[0], VISUAL_IDS[1]]);
+  });
+});
+
+/**
+ * The cue message, the same way: the real producer's output into the real consumer.
+ *
+ * The plan asked for an OUT-OF-RANGE case alongside the valid one, and the reason is this file's
+ * whole history: a test that only sends a number both sides accept passes while proving nothing
+ * about the boundary, and the boundary is where the two validators last disagreed. The index also
+ * has no schema cleanup step to hide behind — it is a raw number straight from a caption index.
+ */
+describe("the cue message the parent actually sends", () => {
+  function sentByCue(index: number): ParentMessage {
+    const { result } = renderHook(() =>
+      useBoardStack({ level: "primary", lang: "en", lessonId: "lesson-a" }),
+    );
+    result.current.attach(document.createElement("iframe"));
+    result.current.cue(index);
+
+    const bridge = vi.mocked(createBridge).mock.results[0]?.value as Bridge;
+    const send = bridge.send as unknown as ReturnType<typeof vi.fn>;
+    const message = send.mock.calls.at(-1)?.[0] as ParentMessage | undefined;
+    if (!message) throw new Error("cue() sent nothing");
+    return message;
+  }
+
+  it("is accepted by both validators for an index inside the engine's range", () => {
+    const message = sentByCue(2);
+    expect(ParentMessageSchema.safeParse(message).success).toBe(true);
+    expect(parseCommand(message)).toEqual({ type: "cue", index: 2 });
+  });
+
+  it("is refused by both validators for an index past the cap, not by one of them", () => {
+    // The hook does not clamp, so this is what would travel. Either side accepting it alone is the
+    // silent shape: the parent believing the cue landed while the frame dropped it.
+    const message = sentByCue(MAX_SENTENCE_CUE + 1);
+    expect(ParentMessageSchema.safeParse(message).success).toBe(false);
+    expect(parseCommand(message)).toBeNull();
   });
 });

@@ -87,6 +87,7 @@ export function BlackboardStage({
   slot,
   opening = null,
   caption,
+  cueSentence = -1,
   paused,
   onRuntimeError,
   onVisualReady,
@@ -173,6 +174,7 @@ export function BlackboardStage({
           lang={lang}
           lessonId={lessonId}
           paused={paused}
+          cueSentence={cueSentence}
           visible={sceneItem !== null}
           onRendered={onVisualReady ? () => onVisualReady() : undefined}
           onError={onRuntimeError}

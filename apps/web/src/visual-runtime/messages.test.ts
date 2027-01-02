@@ -2,6 +2,7 @@ import { MAX_SCENE_TEXT_CHARS } from "@aipilot/protocol";
 import { describe, expect, it } from "vitest";
 import {
   MAX_BRIDGE_MESSAGE_BYTES,
+  MAX_SENTENCE_CUE,
   ParentMessageSchema,
   isWithinSizeCap,
   parseChildMessage,
@@ -68,6 +69,21 @@ describe("parent messages", () => {
   it("accepts a render and the reduced-motion flag", () => {
     expect(ParentMessageSchema.safeParse(render()).success).toBe(true);
     expect(ParentMessageSchema.safeParse({ type: "reduced_motion", on: true }).success).toBe(true);
+  });
+
+  it("accepts a sentence cue at either end of the engine's range", () => {
+    expect(ParentMessageSchema.safeParse({ type: "cue", index: 0 }).success).toBe(true);
+    expect(ParentMessageSchema.safeParse({ type: "cue", index: MAX_SENTENCE_CUE }).success).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ["one past the cap, which the frame would drop", MAX_SENTENCE_CUE + 1],
+    ["a negative index, which the parent never sends", -1],
+    ["a fractional index", 1.5],
+  ])("rejects a cue with %s", (_name, index) => {
+    expect(ParentMessageSchema.safeParse({ type: "cue", index }).success).toBe(false);
   });
 
   it.each([

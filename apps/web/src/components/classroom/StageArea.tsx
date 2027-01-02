@@ -4,6 +4,7 @@ import type { LangCode, Level } from "@aipilot/protocol";
 import type { ClassroomActions, ClassroomState } from "@/lib/classroom/types";
 import { ClassroomAside } from "./ClassroomAside";
 import { ErrorState, StartSlate } from "./ClassroomStates";
+import { cueSentenceFor } from "./cueSentence";
 import { StageFrame } from "./StageFrame";
 import type { LessonControls } from "./useLessonControls";
 import type { PlayerApi } from "./usePlayer";
@@ -80,6 +81,7 @@ export function StageArea({
           lessonId={state.lessonId}
           controls={controls}
           player={player}
+          cueSentence={cueSentenceFor(state, player.caption)}
           onPrevious={onPrevious}
           onNext={onNext}
           onReplay={onReplay}

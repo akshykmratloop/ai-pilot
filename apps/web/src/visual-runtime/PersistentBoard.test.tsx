@@ -45,7 +45,13 @@ function frameIn(view: RenderResult): HTMLIFrameElement {
 
 function mount(
   item: SceneBoardItem | null,
-  extra: { lang?: LangCode; lessonId?: string; paused?: boolean; visible?: boolean } = {},
+  extra: {
+    lang?: LangCode;
+    lessonId?: string;
+    paused?: boolean;
+    visible?: boolean;
+    cueSentence?: number;
+  } = {},
 ): RenderResult {
   const { lang = "en", lessonId = "lesson-a", ...rest } = extra;
   return render(
@@ -183,5 +189,68 @@ describe("pause and reduced motion", () => {
     // slice 2b's tween core; this slice owes the wire and says so.
     mount(null);
     expect(sent()).toContainEqual({ type: "reduced_motion", on: false });
+  });
+});
+
+/**
+ * The cue is re-sent after every draw, and that is the behaviour rather than a side effect.
+ *
+ * The clock is per render, and narration does not wait for the picture (`usePlayer.ts:94-96`): the
+ * B-targets put a scene seconds after sentence 0 begins, so a cue sent only when `cueSentence`
+ * CHANGES would reach a clock that no longer exists and the new board's `@s0`..`@s2` verbs would
+ * never run — on essentially every picture, which is the single thing the 1.8a rubric's "cue order
+ * sensible" line measures.
+ */
+describe("sentence cues", () => {
+  function cues(): number[] {
+    return sent()
+      .filter((message) => message.type === "cue")
+      .map((message) => message.index);
+  }
+
+  it("sends nothing at all while no sentence is being spoken", () => {
+    mount(sceneItem(), { cueSentence: -1 });
+    expect(cues()).toEqual([]);
+  });
+
+  it("sends the current sentence straight after the draw, in that order", () => {
+    mount(sceneItem(), { cueSentence: 2 });
+    const types = sent().map((message) => message.type);
+    expect(types.indexOf("render")).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf("cue")).toBeGreaterThan(types.indexOf("render"));
+    expect(cues()).toEqual([2]);
+  });
+
+  it("re-sends the same sentence to a NEW board, which is the whole point", () => {
+    // The defect this guards: the clock is per render, so a picture that lands mid-sentence gets a
+    // clock that has been told nothing. Without the re-send its `@s0`..`@s2` verbs never run — and
+    // a scene arriving two sentences in is the normal case, not an edge.
+    const view = mount(sceneItem({ visualId: VISUAL_IDS[0] }), { cueSentence: 2 });
+    expect(cues()).toEqual([2]);
+
+    view.rerender(
+      <PersistentBoard
+        item={sceneItem({ visualId: VISUAL_IDS[1], stepIndex: 1 })}
+        level="primary"
+        lang="en"
+        lessonId="lesson-a"
+        cueSentence={2}
+      />,
+    );
+    expect(cues()).toEqual([2, 2]);
+  });
+
+  it("keeps sending as the narration advances", () => {
+    const view = mount(sceneItem(), { cueSentence: 0 });
+    view.rerender(
+      <PersistentBoard
+        item={sceneItem()}
+        level="primary"
+        lang="en"
+        lessonId="lesson-a"
+        cueSentence={1}
+      />,
+    );
+    expect(cues()).toEqual([0, 1]);
   });
 });

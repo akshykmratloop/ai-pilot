@@ -62,6 +62,15 @@ export interface PersistentBoardProps {
   lang: LangCode;
   lessonId: string | null;
   paused?: boolean;
+  /**
+   * The narration sentence now being spoken, which fires the scene's `@s<N>` verbs. -1 sends nothing.
+   *
+   * Sentence ONSET, which is Tier C: `useCaptionTrack.ts` sets `activeSentence` when a sentence
+   * begins, and §3.1's grammar has no word anchor for the extra precision to land on, so this slice
+   * says "sentence-level" rather than claiming word sync (Part 4's D6 amendment asks for exactly
+   * that honesty). Word-anchored cues arrive with `cue_name` and a named anchor in the grammar.
+   */
+  cueSentence?: number;
   /** False while another renderer owns the box; the frame stays mounted either way. */
   visible?: boolean;
   onRendered?: (visualId: string, ms: number) => void;
@@ -74,6 +83,7 @@ export function PersistentBoard({
   lang,
   lessonId,
   paused = false,
+  cueSentence = -1,
   visible = true,
   onRendered,
   onError,
@@ -117,12 +127,35 @@ export function PersistentBoard({
     onError,
   });
 
+  /*
+   * One effect for the draw and the cue, in that order, because the cue belongs to the render.
+   *
+   * The clock is per render (it writes to the `<svg>` the next render destroys), so a cue has to be
+   * re-sent to each new board — and a picture that lands during sentence 2 is the normal case, not
+   * an edge: narration no longer waits for the picture, and the B-targets put a scene seconds out.
+   * A cue sent only when `cueSentence` CHANGES would therefore leave that board's `@s0`..`@s2`
+   * verbs never running at all. Port order is preserved, so the cue cannot overtake its render.
+   *
+   * Exactly one cue per (board, sentence) pair, which needs a ref of its own: `useBoardStack`
+   * returns a fresh object every render, so this effect re-runs whenever anything re-renders the
+   * component — harmlessly for the draw, which `drawn` already guards, but the cue would otherwise
+   * be re-posted on every status change.
+   */
   const drawn = useRef<string | null>(null);
+  const cued = useRef(-1);
   useEffect(() => {
-    if (!item || drawn.current === item.visualId) return;
-    drawn.current = item.visualId;
-    stack.draw(item);
-  }, [item, stack]);
+    if (item && drawn.current !== item.visualId) {
+      drawn.current = item.visualId;
+      // The new board's clock has heard nothing, whatever the old one was told — which is what
+      // re-sends the cue below rather than relying on the number having changed.
+      cued.current = -1;
+      stack.draw(item);
+    }
+    if (cueSentence >= 0 && cueSentence !== cued.current) {
+      cued.current = cueSentence;
+      stack.cue(cueSentence);
+    }
+  }, [item, stack, cueSentence]);
 
   useEffect(() => {
     stack.setPaused(paused);
