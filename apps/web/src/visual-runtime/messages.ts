@@ -136,6 +136,18 @@ export const ParentMessageSchema = z.discriminatedUnion("type", [
     scene: z.string().min(1).max(MAX_SCENE_TEXT_CHARS),
     preset: z.string().min(1).max(64),
     lang: LangCodeSchema,
+    /**
+     * The `lang` and `dir` the frame's document root should carry for this scene.
+     *
+     * Sent rather than derived in the frame, for the same reason as `fontFloorPx`: the registry is
+     * the parent's knowledge, and the engine bundle cannot import `@aipilot/protocol` (§3.11's
+     * gzip budget, held by `importHygiene.test.ts`). Deriving it from `lang` in the child would
+     * mean a second copy of the registry — and the first version of this slice planned exactly
+     * that, which would have written `lang="hi"` over the `lang="hi-IN"` the document opens with.
+     * `htmlLang` is regional on purpose (`language.ts:26-31`).
+     */
+    htmlLang: z.string().min(2).max(35),
+    dir: z.enum(["ltr", "rtl"]),
     fontFloorPx: z.number().finite().min(1).max(200),
   }),
   z.object({ type: z.literal("reduced_motion"), on: z.boolean() }),

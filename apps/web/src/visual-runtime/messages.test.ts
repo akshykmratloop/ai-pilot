@@ -24,6 +24,8 @@ function render(overrides: Record<string, unknown> = {}): unknown {
     scene: "S flat_vector en\nbox a 10 10 20 20",
     preset: "flat_vector",
     lang: "en",
+    htmlLang: "en",
+    dir: "ltr",
     fontFloorPx: 16,
     ...overrides,
   };
@@ -70,6 +72,8 @@ describe("parent messages", () => {
     ["an empty scene", { scene: "" }],
     ["a scene past the protocol's bound", { scene: "x".repeat(MAX_SCENE_TEXT_CHARS + 1) }],
     ["a language outside the registry", { lang: "fr" }],
+    ["a writing direction outside the two the registry defines", { dir: "auto" }],
+    ["an htmlLang too short to be a tag", { htmlLang: "h" }],
     ["a visualId that is not a uuid", { visualId: "step-0" }],
     ["a non-finite font floor", { fontFloorPx: Number.POSITIVE_INFINITY }],
     ["a font floor of zero, which would disable the floor", { fontFloorPx: 0 }],
