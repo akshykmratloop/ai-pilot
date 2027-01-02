@@ -3,6 +3,7 @@ import { BOARD_FONT_STACK, BOARD_TOKENS } from "@/design/tokens";
 import { RUNTIME_AUDIT_SCRIPT } from "./runtimeAudit";
 import { RUNTIME_SCRIPT } from "./runtimeScript";
 import { sanitizeFragment } from "./sanitizeFragment";
+import { VENDOR_SCRIPT_PATHS } from "./vendorPaths.mjs";
 
 export interface SandboxDocumentOptions {
   /** Untrusted LLM fragment; sanitized here before it is embedded. */
@@ -32,6 +33,13 @@ export class InvalidThreeUrlError extends Error {
   constructor(url: string) {
     super(`threeUrl must be an absolute http(s) URL without CSP-breaking characters: ${url}`);
     this.name = "InvalidThreeUrlError";
+  }
+}
+
+export class InvalidSandboxOriginError extends Error {
+  constructor(origin: string) {
+    super(`origin must be an absolute http(s) origin without CSP-breaking characters: ${origin}`);
+    this.name = "InvalidSandboxOriginError";
   }
 }
 
@@ -74,7 +82,13 @@ function escapeAttribute(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
-/** Builds the CSP: nothing loads except inline script/style and, for "three", the exact vendor URL. */
+/**
+ * Builds the CSP: nothing loads except inline script/style and, for "three", the exact vendor URL.
+ *
+ * This is the HTML path's policy and it stays narrow, because narrowing is free there: a per-visual
+ * frame is rebuilt for every picture anyway, so it can be told exactly what that one picture needs.
+ * The persistent frame cannot — see `buildFixedCsp`.
+ */
 export function buildCsp(kind: VisualKind, threeUrl: string): string {
   const scriptSrc = kind === "three" ? `'unsafe-inline' ${threeUrl}` : "'unsafe-inline'";
   return [
@@ -84,6 +98,43 @@ export function buildCsp(kind: VisualKind, threeUrl: string): string {
     "img-src data: blob:",
     "connect-src 'none'",
     "font-src 'none'",
+    "media-src 'none'",
+    "frame-src 'none'",
+    "worker-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+}
+
+/**
+ * The persistent frame's policy (§3.2): one CSP, identical for every preset, lesson and language.
+ *
+ * **Why it cannot be narrow.** A CSP is fixed at document creation. This frame is created once per
+ * class and must then draw every picture that class produces — any preset, either language, a chart
+ * in step 2 and a 3D scene in step 5 — so the policy has to permit everything the board will ever
+ * load, or the frame has to be rebuilt, which is the single thing slice 3 exists to prevent.
+ *
+ * **The loosening, stated rather than buried.** Four permanent script URLs where `buildCsp` allows
+ * one conditionally, and `font-src data:` where it says `'none'`. Accepted because every URL is a
+ * same-origin IIFE we build ourselves from `vendorPaths.mjs`, and the sandbox tests still prove no
+ * fetch, no parent access and no cookies. `font-src data:` permits nothing today — nothing embeds a
+ * font yet — and is here so that embedding the chalk face later needs no rebuild.
+ *
+ * Takes only an origin, which is what makes "byte-identical across presets, lessons and languages"
+ * structural rather than a property a future caller could break.
+ */
+export function buildFixedCsp(origin: string): string {
+  if (!CSP_SAFE_URL.test(origin)) throw new InvalidSandboxOriginError(origin);
+  const base = origin.replace(/\/+$/, "");
+  const scripts = VENDOR_SCRIPT_PATHS.map((path) => `${base}${path}`).join(" ");
+  return [
+    "default-src 'none'",
+    `script-src 'unsafe-inline' ${scripts}`,
+    "style-src 'unsafe-inline'",
+    "img-src data: blob:",
+    "connect-src 'none'",
+    "font-src data:",
     "media-src 'none'",
     "frame-src 'none'",
     "worker-src 'none'",

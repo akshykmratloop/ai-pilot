@@ -17,7 +17,15 @@ import type { LangCode, Level } from "@aipilot/protocol";
 export const AUDIT_RULES = ["R4", "R9", "R11", "R13"] as const;
 export type AuditRuleId = (typeof AUDIT_RULES)[number];
 
-/** Cap on what the sandbox may report, matching the parent's 16 KB message drop. */
+/**
+ * Cap on what the sandbox may report.
+ *
+ * This used to say it matched "the parent's 16 KB message drop". No such drop existed: slice 3 of
+ * task 1.8a grepped for it and found only this sentence, then implemented the cap
+ * (`MAX_BRIDGE_MESSAGE_BYTES`) it had been claiming. The two are independent limits — this one
+ * bounds how many violations one report may carry, the other bounds the message's size — and
+ * neither derives from the other. A comment is not evidence.
+ */
 export const MAX_AUDIT_VIOLATIONS = 16;
 export const MAX_AUDIT_DETAIL_CHARS = 80;
 
