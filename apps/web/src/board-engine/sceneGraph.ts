@@ -127,7 +127,14 @@ export interface Skip {
  */
 export interface Repair {
   line: number;
-  kind: "truncated" | "clamped" | "header_mismatch" | "invisible_stripped";
+  /**
+   * `unsketched`: a sketch preset's node fell back to R2's flat geometry because rough.js threw on
+   * it. The line executed and the shape IS on the board, so it is a repair and never a skip — and it
+   * is reported rather than swallowed, because a silent catch here would hide the one case the
+   * renderer's guard exists for (rough's path parser rejects the arc flag shorthand that every
+   * browser renders).
+   */
+  kind: "truncated" | "clamped" | "header_mismatch" | "invisible_stripped" | "unsketched";
   detail: string;
 }
 

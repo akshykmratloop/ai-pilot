@@ -31,13 +31,21 @@ const ENTRY = join(import.meta.dirname, "index.ts");
 const TOTAL_BUDGET_BYTES = 120 * 1024;
 
 /**
- * What the four not-yet-vendored libraries cost, from §3.11's own measured figures:
- * rough 8.9 + dagre 17.6 + d3-hierarchy 5.8 + venn 8.0 = 40.3 KB gzip.
+ * What the three STILL not-vendored libraries cost, from §3.11's own measured figures:
+ * dagre 17.6 + d3-hierarchy 5.8 + venn 8.0 = 31.4 KB gzip.
  *
- * Subtracted so this test fails when the ENGINE grows into space the libraries are owed, rather than
- * only when the total is already blown — at which point the fix is a rewrite, not a trim.
+ * Re-apportioned in slice 2c, not merely re-measured: rough.js is now IN this bundle, so its 8.9 KB
+ * moved out of the reserve and into what is measured here. Subtracted so this test fails when the
+ * engine grows into space the remaining libraries are owed, rather than only when the total is
+ * already blown — at which point the fix is a rewrite, not a trim.
+ *
+ * **Measured at the moment rough landed, stated rather than rounded in our favour:** engine alone
+ * 12.6 KB gz · engine + rough 21.7 · engine + rough + the licence banner **22.5 of 88.6**. So rough
+ * costs **9.1 KB**, 0.2 KB more than §3.11's 8.9 KB whole-library figure, and the banner costs 0.8 KB
+ * for 5.3 KB of licence text. The overrun comes out of the engine's own 66 KB of headroom rather than
+ * out of the three libraries still owed room, which is why the reserve above is not re-cut.
  */
-const RESERVED_FOR_VENDORS_BYTES = Math.ceil(40.3 * 1024);
+const RESERVED_FOR_VENDORS_BYTES = Math.ceil(31.4 * 1024);
 const ENGINE_BUDGET_BYTES = TOTAL_BUDGET_BYTES - RESERVED_FOR_VENDORS_BYTES;
 
 // Top level, not inside `describe`: Vitest collects tests synchronously, so an async describe
@@ -52,9 +60,23 @@ describe("the board bundle fits its budget", () => {
   });
 
   it(`stays inside the engine's share of the 120 KB gzip budget`, () => {
-    // Reported either way: slice 2b needs to know the headroom before it vendors rough.js.
-    const report = `engine ${(gzipped / 1024).toFixed(1)} KB gz of ${(ENGINE_BUDGET_BYTES / 1024).toFixed(1)} KB`;
+    // Reported either way, because the next slice needs the headroom before it vendors a layout lib.
+    const report = `engine + rough ${(gzipped / 1024).toFixed(1)} KB gz of ${(ENGINE_BUDGET_BYTES / 1024).toFixed(1)} KB`;
     expect(gzipped, report).toBeLessThanOrEqual(ENGINE_BUDGET_BYTES);
+  });
+
+  /**
+   * rough is IN this bundle and its facades are NOT, which is D1 asserted on the artifact.
+   *
+   * `rough.svg()` and `rough.canvas()` create their own elements and bake literal colours onto them,
+   * so importing either would put DOM writes outside `dom.ts` and hex outside the palette. A grep for
+   * "rough.svg" cannot see that in minified output; the metafile's input list can.
+   */
+  it("bundles rough's generator and neither of its DOM facades", () => {
+    const inputs = Object.keys(built.metafile.inputs);
+    expect(inputs.some((path) => path.includes("roughjs/bin/generator"))).toBe(true);
+    expect(inputs.filter((path) => /roughjs\/bin\/(svg|canvas|rough)\.js$/.test(path))).toEqual([]);
+    expect(code).not.toContain("getContext(");
   });
 
   it("is nowhere near the total budget on its own", () => {

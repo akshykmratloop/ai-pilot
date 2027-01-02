@@ -45,6 +45,30 @@ export const BOARD_VARS = [
 ] as const;
 export type BoardVar = (typeof BOARD_VARS)[number];
 
+/**
+ * What rough.js is told, for the presets that draw by hand. Three fields, each consumed.
+ *
+ * `maxOffsetUnits` exists because the library's `maxRandomnessOffset` defaults to **2 user units**
+ * and every published example is a canvas a few hundred pixels wide. This one is 160 units across
+ * (§3.1), so the default displaces every vertex by 1.25 % of the board — on shapes whose radius is
+ * often 6 units. It is not independent of `bowing` either: rough's own formula is
+ * `bowing * maxRandomnessOffset * (y2 - y1) / 200`, so the two are tuned together per preset and
+ * judged in a browser, which is the only honest way to pick them.
+ *
+ * Deliberately absent: `fillStyle`. R2 strokes and never fills, because §3.1 makes declaration order
+ * decide what is in front and that only means something if what is in front is see-through — and the
+ * grammar has no fill token at all. No fill also means rough returns exactly one op set per shape,
+ * which is what keeps one node one `<path>`.
+ */
+export interface RoughStyle {
+  /** rough's `roughness`: how far the strokes wander. */
+  roughness: number;
+  /** rough's `bowing`: how much a straight line bends in the middle. */
+  bowing: number;
+  /** rough's `maxRandomnessOffset`, in SCENE UNITS rather than the library's pixel-era default. */
+  maxOffsetUnits: number;
+}
+
 export interface BoardPreset {
   /** The `StyleId` this draws, so the renderer and the catalog agree on one key. */
   id: string;
@@ -79,4 +103,13 @@ export interface BoardPreset {
    * which looks exactly like a board that simply does not animate.
    */
   enterVerb: string;
+  /**
+   * `null` draws R2's exact geometry; a value hands the shape to rough.js (`renderers/rough.ts`).
+   *
+   * The field the catalog's `renderer` is reconciled against: `coverage.test.ts` asserts
+   * `renderer === "sketch"` **if and only if** this is non-null, in both directions. A sketch style
+   * claimed with `null` would draw flat geometry and report success, and a flat style claimed with a
+   * `RoughStyle` would quietly redraw the reference look by hand.
+   */
+  sketch: RoughStyle | null;
 }

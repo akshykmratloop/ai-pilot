@@ -14,6 +14,7 @@
 
 import { createSvg, setAttr } from "../dom";
 import { centreOf, geometryOf, headPoints, round, type Point } from "../geometry";
+import { sketchMarks, sketchSegment } from "./rough";
 import type { SceneNode } from "../sceneGraph";
 import {
   arrowLabel,
@@ -125,35 +126,54 @@ export interface DrawnNode {
   label: SVGElement | null;
 }
 
-function wrap(element: SVGElement | null): DrawnNode | null {
-  return element === null ? null : { marks: [element], label: null };
+function wrap(marks: readonly SVGElement[] | SVGElement | null): DrawnNode | null {
+  if (marks === null) return null;
+  const list = Array.isArray(marks) ? marks : [marks as SVGElement];
+  return list.length === 0 ? null : { marks: list, label: null };
 }
 
 function withLabel(
   ctx: RenderContext,
   node: SceneNode,
-  shape: SVGElement | null,
+  marks: readonly SVGElement[] | SVGElement | null,
 ): DrawnNode | null {
-  if (shape === null) return null;
+  const drawn = wrap(marks);
+  if (drawn === null) return null;
   const geometry = geometryOf(node.command, node.numbers);
   const label = geometry === null ? null : shapeLabel(ctx, node, centreOf(geometry));
-  return { marks: [shape], label };
+  return { marks: drawn.marks, label };
+}
+
+/**
+ * A sketch preset's version of this shape, already stroked, or null to draw it flat.
+ *
+ * Tried FIRST and falling through on null, which is how every exclusion stays honest: a stencil
+ * `ico` is path data in a unit box placed with `scale(40)`, so sketching it would multiply the
+ * wobble forty-fold; text is text; and an arrowhead sketched is a smudge. Each of those simply has
+ * no sketch branch, so it draws flat in a sketch preset — asserted, not assumed.
+ */
+function sketched(ctx: RenderContext, node: SceneNode, colour: string): SVGElement[] | null {
+  const marks = sketchMarks(ctx, node);
+  if (marks === null) return null;
+  for (const mark of marks) stroke(mark, colour);
+  return marks;
 }
 
 /** Every command R2 draws except `arr`, which needs the whole document's geometry first. */
 export function drawShape(ctx: RenderContext, node: SceneNode): DrawnNode | null {
   const colour = colourOf(ctx, node);
+  const hand = sketched(ctx, node, colour);
   switch (node.command) {
     case "box":
-      return withLabel(ctx, node, rect(ctx, node, colour));
+      return withLabel(ctx, node, hand ?? rect(ctx, node, colour));
     case "ell":
     case "circ":
-      return withLabel(ctx, node, ellipse(ctx, node, colour));
+      return withLabel(ctx, node, hand ?? ellipse(ctx, node, colour));
     case "line":
     case "poly":
-      return wrap(polyline(ctx, node, colour));
+      return wrap(hand ?? polyline(ctx, node, colour));
     case "path":
-      return wrap(freePath(ctx, node, colour));
+      return wrap(hand ?? freePath(ctx, node, colour));
     case "txt":
       return wrap(freeText(ctx, node));
     case "ico":
@@ -161,6 +181,16 @@ export function drawShape(ctx: RenderContext, node: SceneNode): DrawnNode | null
     default:
       return null;
   }
+}
+
+/** The flat shaft: one `<line>`, which a sketch preset replaces with rough's wobbling path. */
+function straightShaft(ctx: RenderContext, from: Point, to: Point): SVGElement {
+  const shaft = createSvg(ctx.doc, "line");
+  setAttr(shaft, "x1", round(from.x));
+  setAttr(shaft, "y1", round(from.y));
+  setAttr(shaft, "x2", round(to.x));
+  setAttr(shaft, "y2", round(to.y));
+  return shaft;
 }
 
 /**
@@ -172,12 +202,8 @@ export function drawShape(ctx: RenderContext, node: SceneNode): DrawnNode | null
 export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Point]): DrawnNode {
   const colour = colourOf(ctx, node);
   const [from, to] = ends;
-  const shaft = createSvg(ctx.doc, "line");
-  setAttr(shaft, "x1", round(from.x));
-  setAttr(shaft, "y1", round(from.y));
-  setAttr(shaft, "x2", round(to.x));
-  setAttr(shaft, "y2", round(to.y));
-  stroke(shaft, colour);
+  const shaft = sketchSegment(ctx, node, from, to) ?? [straightShaft(ctx, from, to)];
+  for (const mark of shaft) stroke(mark, colour);
 
   // Filled, unlike every other shape: an outlined arrowhead at 2 units reads as a smudge.
   const tip = createSvg(ctx.doc, "polygon");
@@ -186,8 +212,8 @@ export function drawArrow(ctx: RenderContext, node: SceneNode, ends: [Point, Poi
   setAttr(tip, "stroke", colour);
   setAttr(tip, "stroke-width", "var(--stroke-w)");
 
-  // Both are marks: an arrow is its shaft and its head, and a verb must move them together.
-  return { marks: [shaft, tip], label: arrowLabel(ctx, node, from, to) };
+  // All of them are marks: an arrow is its shaft and its head, and a verb must move them together.
+  return { marks: [...shaft, tip], label: arrowLabel(ctx, node, from, to) };
 }
 
 /** Which commands this renderer draws at all — `render.ts` reports the rest. */

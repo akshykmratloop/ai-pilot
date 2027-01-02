@@ -31,6 +31,9 @@ const FLAT_VECTOR: BoardPreset = {
   // `fade` for anything it cannot measure a stroke length on, so half a board would arrive one way
   // and half the other. One arrival for every shape is the calmer picture and the honest one.
   enterVerb: "fade",
+  // The reference FLAT look: no sketching at all, which is what `coverage.test.ts` reconciles
+  // against the catalog's `renderer: "svg"`.
+  sketch: null,
 };
 
 /**
@@ -46,6 +49,7 @@ const ANIM_2D: BoardPreset = {
   // origin, so a node with no declared geometry (a `path`) simply gets no enter here — silently,
   // because an engine-chosen default has no scene line to report against.
   enterVerb: "pop",
+  sketch: null,
 };
 
 export const ILLUSTRATION_PRESETS: readonly BoardPreset[] = [FLAT_VECTOR, ANIM_2D];
