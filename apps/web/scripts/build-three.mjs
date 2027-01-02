@@ -6,12 +6,12 @@
 // That constant is shared with the frame's fixed CSP and with `prepareVisual.ts`, so a rename moves
 // all three at once instead of leaving a policy that names a file nobody writes.
 /* global console, process */
-import { build } from "esbuild";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { THREE_VENDOR_PATH } from "../src/visual-runtime/vendorPaths.mjs";
+import { buildVendorBundle } from "./bundleOptions.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, "..");
@@ -19,22 +19,18 @@ const OUT_FILE = resolve(WEB_ROOT, "public", ...THREE_VENDOR_PATH.split("/").fil
 
 async function bundleThree() {
   await mkdir(dirname(OUT_FILE), { recursive: true });
-  await build({
+  // Through the shared options, which prepend three's MIT notice. This artifact has been served
+  // without it since the day it was first built.
+  await buildVendorBundle({
     stdin: {
       contents: 'export * from "three";',
       resolveDir: WEB_ROOT,
       sourcefile: "three-entry.js",
       loader: "js",
     },
-    bundle: true,
-    minify: true,
-    format: "iife",
     globalName: "THREE",
-    platform: "browser",
-    target: ["es2020"],
-    legalComments: "none",
-    logLevel: "warning",
     outfile: OUT_FILE,
+    label: "three",
   });
 }
 
@@ -44,6 +40,7 @@ async function verifyBundle() {
   if (info.size === 0) throw new Error(`three bundle is empty: ${OUT_FILE}`);
 
   const code = await readFile(OUT_FILE, "utf8");
+  if (!code.startsWith("/*!")) throw new Error("three bundle carries no licence banner");
   const sandbox = { console, self: undefined, window: undefined, document: undefined };
   sandbox.self = sandbox;
   vm.createContext(sandbox);

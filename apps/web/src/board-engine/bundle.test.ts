@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { build } from "esbuild";
 import { join } from "node:path";
 import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { buildVendorBundle } from "../../scripts/bundleOptions.mjs";
 
 /**
  * The byte budget §3.1 promises and §3.11 sizes, asserted by building the bundle here.
@@ -12,6 +12,10 @@ import { describe, expect, it } from "vitest";
  * a clean checkout and silently measures a stale file on a dirty one. esbuild is already a
  * devDependency (`scripts/build-three.mjs` uses it), so this costs a second of CI and needs no build
  * ordering.
+ *
+ * Built through **`scripts/bundleOptions.mjs`, the same options `build-board.mjs` serves from**. Its
+ * own copy of the options would measure a file nobody serves: no licence banner, so a budget number
+ * wrong by however many bytes the notices cost, and no way to assert the notice is in the artifact.
  *
  * What the budget is for: `board.iife.js` is EAGER inside the sandbox, so every byte here is a byte
  * the student waits for before the first stroke appears (B1, B3). §3.11 caps the engine plus
@@ -36,27 +40,10 @@ const TOTAL_BUDGET_BYTES = 120 * 1024;
 const RESERVED_FOR_VENDORS_BYTES = Math.ceil(40.3 * 1024);
 const ENGINE_BUDGET_BYTES = TOTAL_BUDGET_BYTES - RESERVED_FOR_VENDORS_BYTES;
 
-async function bundle(): Promise<string> {
-  const result = await build({
-    entryPoints: [ENTRY],
-    bundle: true,
-    minify: true,
-    format: "iife",
-    globalName: "AriaBoard",
-    platform: "browser",
-    target: ["es2020"],
-    legalComments: "none",
-    logLevel: "silent",
-    write: false,
-  });
-  const output = result.outputFiles[0];
-  expect(output, "esbuild produced no output").toBeDefined();
-  return output?.text ?? "";
-}
-
 // Top level, not inside `describe`: Vitest collects tests synchronously, so an async describe
 // callback registers none of them and the file reports "no tests" — which is how this was caught.
-const code = await bundle();
+const built = await buildVendorBundle({ entryPoints: [ENTRY], globalName: "AriaBoard" });
+const code = built.code ?? "";
 const gzipped = gzipSync(Buffer.from(code, "utf8")).length;
 
 describe("the board bundle fits its budget", () => {
@@ -90,6 +77,27 @@ describe("the board bundle fits its budget", () => {
   it("pulls in no React and no Next runtime", () => {
     expect(code).not.toContain("react-dom");
     expect(code).not.toContain("__NEXT_DATA__");
+  });
+});
+
+describe("the bundle carries the licences of what it bundles", () => {
+  /**
+   * Asserted on the ARTIFACT, because a test that only checks `vendor-licences/` proves a directory
+   * exists, not that anything we serve carries a notice. `vendorLicences.test.ts` owns completeness
+   * of the committed set; this owns "it reached the file".
+   */
+  it("opens with a legal comment whenever it bundles a third-party package", () => {
+    if (built.packages.length === 0) {
+      expect(code.startsWith("/*!"), "no vendors bundled yet, so no banner is expected").toBe(
+        false,
+      );
+      return;
+    }
+    expect(code.startsWith("/*!")).toBe(true);
+    for (const pkg of built.packages) {
+      expect(code, pkg.name).toContain(`${pkg.name} ${pkg.version} (${pkg.license})`);
+      expect(code).toContain("MIT");
+    }
   });
 });
 
