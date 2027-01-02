@@ -36,6 +36,18 @@ export interface SceneDocumentOptions {
   lang?: LangCode;
 }
 
+/**
+ * A string safe to embed in a `<script>` body.
+ *
+ * JSON-encoded because a script body is JavaScript, not markup — `escapeAttribute` would turn a
+ * quote into literal `&quot;` text there — and then every `<` is re-encoded as a unicode escape,
+ * which the JS parser reads back as `<` while the HTML parser can no longer find a closing script
+ * tag in it. `CSP_SAFE_URL` already refuses an origin containing `<`, so this is the second gate.
+ */
+function scriptLiteral(value: string): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
 function escapeAttribute(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -74,8 +86,12 @@ export function buildSceneDocument(options: SceneDocumentOptions): string {
     `<script>${RUNTIME_AUDIT_SCRIPT}</script>` +
     /* Called rather than auto-run: the engine bundle must LOAD with no DOM at all — both
        `bundle.test.ts` and `build-board.mjs` evaluate it in a VM with no `window` — so a
-       top-level `addEventListener` inside the engine would fail the build, not this line. */
-    "<script>window.AriaBoard&&window.AriaBoard.connect(window);</script>" +
+       top-level `addEventListener` inside the engine would fail the build, not this line.
+
+       The origin is passed so the frame can check who handed it its port — the same value the CSP
+       above is built from, so the document tells the frame who embedded it rather than leaving it
+       to guess. See `scriptLiteral` for why it is encoded that way and not attribute-escaped. */
+    `<script>window.AriaBoard&&window.AriaBoard.connect(window,${scriptLiteral(origin)});</script>` +
     "</head><body></body></html>"
   );
 }

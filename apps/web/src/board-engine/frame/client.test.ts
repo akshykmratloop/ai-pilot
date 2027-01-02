@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connect } from "./client";
-import { harness, renderCommand, VISUAL_ID } from "./client.testkit";
+import { harness, renderCommand, EMBEDDER, EMBEDDER_ORIGIN, VISUAL_ID } from "./client.testkit";
 
 /** The handshake and the render path. The audit half is in `client.audit.test.ts`. */
 
@@ -22,6 +22,31 @@ describe("the handshake", () => {
   it("says nothing until the handshake actually arrives", async () => {
     const frame = harness();
     connect(frame.win);
+    expect(frame.received).toEqual([]);
+  });
+
+  it("refuses a port from anyone but the embedder", async () => {
+    /*
+     * Half the inbound trust boundary, asserted; the origin is the other half, below.
+     *
+     * Without this the frame would take a `MessagePort` from any window able to reach it and then
+     * trust everything arriving on it, because the handshake is the only place a sender is ever
+     * examined — after it, every message travels on the port.
+     */
+    const frame = harness();
+    connect(frame.win, EMBEDDER_ORIGIN);
+    const channel = new MessageChannel();
+    frame.postFrom({ name: "not-the-parent" }, { type: "connect" }, channel.port2);
+    expect(frame.received).toEqual([]);
+  });
+
+  it("refuses a port that did not come from the origin it was embedded from", async () => {
+    // The second half of the same boundary: the right window, the wrong server. Identity alone
+    // does not say the embedder is who this document was built to expect.
+    const frame = harness();
+    connect(frame.win, EMBEDDER_ORIGIN);
+    const channel = new MessageChannel();
+    frame.postFrom(EMBEDDER, { type: "connect" }, channel.port2, "https://evil.test");
     expect(frame.received).toEqual([]);
   });
 });

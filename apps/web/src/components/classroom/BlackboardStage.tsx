@@ -2,8 +2,13 @@
 
 import { useLayoutEffect } from "react";
 import { Skeleton } from "boneyard-js/react";
-import { isHtmlVisual } from "@aipilot/protocol";
-import { Blackboard, rejectionFor } from "@/visual-runtime";
+import {
+  isHtmlVisual,
+  isSceneVisual,
+  type HtmlBoardItem,
+  type SceneBoardItem,
+} from "@aipilot/protocol";
+import { Blackboard, PersistentBoard, rejectionFor } from "@/visual-runtime";
 import { LESSON_SCOPE, mark } from "@/lib/perf/marks";
 import { OpeningCard } from "./OpeningCard";
 import type { BlackboardStageProps } from "./types";
@@ -39,6 +44,45 @@ function SkeletonFixture() {
   );
 }
 
+interface StageRouting {
+  isLoading: boolean;
+  isFailed: boolean;
+  /** The scene the persistent frame should be SHOWING, or null. */
+  sceneItem: SceneBoardItem | null;
+  /** The HTML picture a per-visual frame should draw, or null. */
+  htmlItem: HtmlBoardItem | null;
+}
+
+/**
+ * Which renderer owns the box, decided outside the component.
+ *
+ * A pure function of the slot, both because it is then directly readable and because the four
+ * branches inside a component body are what `react-doctor/no-high-complexity-react-function`
+ * reports — the component is a render, and this is a decision.
+ *
+ * **A picture too big to draw is a FAILED picture**, decided here rather than reported back out of
+ * the board after it has mounted: `rejectionFor` needs no DOM and no origin, so the stage can make
+ * the call before rendering and show the failed card instead of an empty frame. The board keeps the
+ * same guard internally for any caller that bypasses this one.
+ *
+ * **Routed on the guard pair, never on a string.** The frame is mounted below whatever this
+ * returns — including when `sceneItem` is null — because unmounting it is what made the board
+ * reboot on every pending slot, every failed slot and every HTML answer visual. §3.9 keeps
+ * `VISUAL_FORMAT=html` the default, so in practice it stays mounted and hidden for now; that is the
+ * state the mixed case has to work in, not an edge of it.
+ */
+function routeStage(slot: BlackboardStageProps["slot"]): StageRouting {
+  const rejected =
+    slot?.state === "ready" && isHtmlVisual(slot.item) && rejectionFor(slot.item) !== null;
+  const isReady = slot?.state === "ready" && !rejected;
+  return {
+    isLoading: slot === null || slot.state === "pending",
+    isFailed: slot?.state === "failed" || rejected,
+    sceneItem: isReady && isSceneVisual(slot.item) ? slot.item : null,
+    htmlItem: isReady && isHtmlVisual(slot.item) ? slot.item : null,
+  };
+}
+
 export function BlackboardStage({
   slot,
   opening = null,
@@ -46,19 +90,12 @@ export function BlackboardStage({
   paused,
   onRuntimeError,
   onVisualReady,
+  level,
+  lang,
+  lessonId,
   className,
 }: BlackboardStageProps) {
-  /*
-   * A picture too big to draw is a FAILED picture, decided here rather than reported back out of
-   * the board after it has mounted. The check is pure (`rejectionFor` needs no DOM and no origin),
-   * so the stage can make it before rendering and show the card below instead of an empty frame.
-   * The board keeps the same guard internally for any caller that bypasses this one.
-   */
-  const rejected =
-    slot?.state === "ready" && isHtmlVisual(slot.item) && rejectionFor(slot.item) !== null;
-  const isLoading = slot === null || slot.state === "pending";
-  const isFailed = slot?.state === "failed" || rejected;
-  const isReady = slot?.state === "ready" && !rejected;
+  const { isLoading, isFailed, sceneItem, htmlItem } = routeStage(slot);
 
   /* Marked where the opening card actually paints, not on an SSE event: `plan_started`
      changes no pixel on this board, because the card is built from the topic the URL
@@ -106,15 +143,41 @@ export function BlackboardStage({
         </div>
       )}
 
-      {isReady && (
+      {htmlItem && (
         <Blackboard
-          visual={slot.item}
+          visual={htmlItem}
           paused={paused}
           onRuntimeError={onRuntimeError}
           onReady={onVisualReady}
           className="flex-1"
         />
       )}
+
+      {/*
+       * The persistent frame: mounted for the life of the class, never conditionally.
+       *
+       * `display: none` rather than an unmount, and that distinction is the slice: a hidden iframe
+       * keeps its document, its engine and its parsed scenes, while an unmounted one reloads
+       * `srcdoc` and starts again. It takes the same layout slot `Blackboard` does — `flex-1` in
+       * this column, no wrapper, no absolute positioning — so the HTML path's boxes are unchanged
+       * and the skeleton and the failed card still occupy the space when it is hidden.
+       */}
+      <div
+        className="relative min-h-0 flex-1"
+        style={sceneItem ? undefined : { display: "none" }}
+        data-testid="scene-layer"
+      >
+        <PersistentBoard
+          item={sceneItem}
+          level={level}
+          lang={lang}
+          lessonId={lessonId}
+          paused={paused}
+          visible={sceneItem !== null}
+          onRendered={onVisualReady ? () => onVisualReady() : undefined}
+          onError={onRuntimeError}
+        />
+      </div>
 
       {caption && (
         <div className="pointer-events-none bg-board/80 px-4 py-2 text-center text-base font-display sm:text-lg">

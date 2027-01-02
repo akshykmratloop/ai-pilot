@@ -1,7 +1,7 @@
 "use client";
 
 import type { LangCode, Level } from "@aipilot/protocol";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { AuditReport } from "./messages";
 import { useBoardAudit, type BoardAudit } from "./useBoardAudit";
 
@@ -54,9 +54,21 @@ export function useSceneAudit(options: SceneAuditOptions): BoardAudit {
    * `onReadyRef`/`onErrorRef`.
    */
   const evaluate = useRef(audit.onAudit);
-  evaluate.current = audit.onAudit;
   const current = useRef(options.visualId);
-  current.current = options.visualId;
+
+  /*
+   * Synced in an effect, not during render.
+   *
+   * `useRef` seeds both with the right value on the first render, so the only window an effect
+   * leaves is between a later commit and its effects — and nothing reads these then: `onAudit` is
+   * called from a MessagePort message, which is always a separate task. Writing them during render
+   * instead is what `react-doctor/no-ref-current-in-render` reports as an error, and it is right to:
+   * a render that React discards or replays would still have mutated them.
+   */
+  useEffect(() => {
+    evaluate.current = audit.onAudit;
+    current.current = options.visualId;
+  }, [audit.onAudit, options.visualId]);
 
   const onAudit = useCallback((report: AuditReport) => {
     // A report for a picture no longer on the board is dropped rather than evaluated against the

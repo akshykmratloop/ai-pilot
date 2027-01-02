@@ -31,6 +31,8 @@ function renderMessage(visualId = VISUAL_ID, scene = "S flat_vector en"): Parent
     htmlLang: "en",
     dir: "ltr",
     fontFloorPx: 16,
+    presets: ["flat_vector"],
+    langs: ["en"],
   };
 }
 

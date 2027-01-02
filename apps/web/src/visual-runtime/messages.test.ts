@@ -27,6 +27,8 @@ function render(overrides: Record<string, unknown> = {}): unknown {
     htmlLang: "en",
     dir: "ltr",
     fontFloorPx: 16,
+    presets: ["flat_vector"],
+    langs: ["en"],
     ...overrides,
   };
 }

@@ -45,6 +45,15 @@ export interface FrameWindow {
     options?: boolean | AddEventListenerOptions,
   ): void;
   /**
+   * The embedder, and the only sender whose port this frame will take.
+   *
+   * There is no origin to check — the parent's origin is not knowable inside a frame with an opaque
+   * origin, and `allow-same-origin` is exactly what slice 3 refuses to grant — so identity is the
+   * check that is available: `event.source` must be the window that embedded us. Typed `unknown`
+   * because nothing here needs a `Window`, only the identity, and a test must be able to supply one.
+   */
+  parent: unknown;
+  /**
    * Set once per DOCUMENT, so the parent can prove the frame was never reloaded.
    *
    * `performance.timeOrigin` rather than a random id: it is this document's own timeline origin, so
@@ -155,14 +164,32 @@ function handle(win: FrameWindow, data: unknown, send: (message: unknown) => voi
  *
  * The port arrives in the parent's `connect` handshake (`bridge.ts` posts `{type:"connect"}` with
  * `port2` transferred); everything after that travels on the port, never on `window.postMessage`.
+ *
+ * `expectedOrigin` is the embedder's absolute origin, written into the document by
+ * `sceneDocument.ts` — the same value its CSP and its bundle URL are built from, so the frame is
+ * told who embedded it rather than having to guess. Omitting it checks identity alone, which is
+ * what a caller that does not know the origin (a VM evaluating the bundle) can offer.
  */
-export function connect(win: FrameWindow): void {
+export function connect(win: FrameWindow, expectedOrigin?: string): void {
   if (win.__bbBoot !== undefined) return;
   win.__bbBoot = win.performance.timeOrigin;
 
   win.addEventListener("message", (event: MessageEvent<unknown>) => {
     const port = event.ports[0];
     const data = event.data;
+    /*
+     * The whole inbound trust boundary, in two comparisons.
+     *
+     * Identity: only the window that embedded us may hand over a port. Origin: and it must be
+     * serving from where this document was built to expect. Either alone is weaker than both —
+     * identity does not say the embedder is who we think, and an origin match does not say the
+     * sender is the embedder rather than something it also embeds. The frame's OWN origin is
+     * opaque, so `event.origin` is the sender's, which is exactly the value being checked.
+     *
+     * Everything after this travels on the port, so this is the only place identity is examined.
+     */
+    if ((event.source as unknown) !== win.parent) return;
+    if (expectedOrigin !== undefined && event.origin !== expectedOrigin) return;
     if (!port || typeof data !== "object" || data === null) return;
     if ((data as { type?: unknown }).type !== "connect") return;
 

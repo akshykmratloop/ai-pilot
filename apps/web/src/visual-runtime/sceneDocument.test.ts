@@ -92,6 +92,22 @@ describe("the persistent frame's document", () => {
     // the first. A policy built from an unescaped value is how a quote ends an attribute early.
     const html = buildSceneDocument({ origin: "https://app.test/a&b" });
     expect(html).toContain("a&amp;b");
-    expect(html).not.toContain("a&b");
+    // Scoped to the head's attributes. The same origin also reaches `connect()` as a JSON string
+    // literal inside a `<script>`, where `&` is ordinary text and escaping it would hand the frame
+    // a different origin than the one it was embedded from — so the exclusion cannot be global.
+    const head = html.slice(0, html.indexOf("<script>window.AriaBoard"));
+    expect(head).not.toContain("a&b");
+  });
+
+  it("tells the frame which origin embedded it, as a script-safe literal", () => {
+    /*
+     * The value the frame checks `event.origin` against. It is JSON-encoded rather than
+     * attribute-escaped because it lands inside a script: an HTML-escaped quote would be literal
+     * text there, while a raw one would close the string. `CSP_SAFE_URL` has already refused `<`,
+     * `>`, quotes and backslashes by this point, so this is the second gate, not the only one.
+     */
+    expect(buildSceneDocument({ origin: "https://app.test" })).toContain(
+      'connect(window,"https://app.test")',
+    );
   });
 });

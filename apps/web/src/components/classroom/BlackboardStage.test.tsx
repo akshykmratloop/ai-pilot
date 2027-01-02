@@ -21,15 +21,24 @@ vi.mock("boneyard-js/react", () => ({
 
 const READY: VisualSlot = { state: "ready", item: boardItem({ html: "<p>Test</p>" }) };
 
+/**
+ * The scene path's inputs, which every case here needs and none of them is about.
+ *
+ * Required rather than defaulted on the component, because the R4 floor is per level AND per
+ * language and a silent default is how a wrong floor ships quietly — so the compiler names each
+ * caller instead, which is the same reason `isHtmlVisual` is a guard and not a cast.
+ */
+const STAGE_DEFAULTS = { level: "primary", lang: "en", lessonId: "lesson-a" } as const;
+
 describe("BlackboardStage", () => {
   it("shows loading state when slot is null", () => {
-    render(<BlackboardStage slot={null} caption={null} paused={false} />);
+    render(<BlackboardStage {...STAGE_DEFAULTS} slot={null} caption={null} paused={false} />);
     expect(screen.getByText("Aria is drawing the board")).toBeInTheDocument();
   });
 
   it("shows loading state when slot.state is pending", () => {
     const slot: VisualSlot = { state: "pending", visualId: null };
-    render(<BlackboardStage slot={slot} caption={null} paused={false} />);
+    render(<BlackboardStage {...STAGE_DEFAULTS} slot={slot} caption={null} paused={false} />);
     expect(screen.getByText("Aria is drawing the board")).toBeInTheDocument();
   });
 
@@ -38,6 +47,7 @@ describe("BlackboardStage", () => {
   it("writes the opening card instead of a skeleton while there is no picture", () => {
     render(
       <BlackboardStage
+        {...STAGE_DEFAULTS}
         slot={null}
         opening={{ title: "How Plants Make Food", note: "Aria is getting the class ready." }}
         caption={null}
@@ -52,6 +62,7 @@ describe("BlackboardStage", () => {
   it("drops the card the moment a real picture is ready", () => {
     render(
       <BlackboardStage
+        {...STAGE_DEFAULTS}
         slot={READY}
         opening={{ title: "Sunlight", note: "Aria is drawing this one." }}
         caption={null}
@@ -64,7 +75,7 @@ describe("BlackboardStage", () => {
 
   it("shows failed message when slot.state is failed", () => {
     const slot: VisualSlot = { state: "failed", visualId: VISUAL_IDS[0] };
-    render(<BlackboardStage slot={slot} caption={null} paused={false} />);
+    render(<BlackboardStage {...STAGE_DEFAULTS} slot={slot} caption={null} paused={false} />);
     expect(screen.getByText(/aria couldn't draw this one/i)).toBeInTheDocument();
   });
 
@@ -78,6 +89,7 @@ describe("BlackboardStage", () => {
     const slot: VisualSlot = { state: "failed", visualId: null };
     render(
       <BlackboardStage
+        {...STAGE_DEFAULTS}
         slot={slot}
         opening={{ title: "Sunlight", note: "Aria is drawing this one." }}
         caption={null}
@@ -90,37 +102,73 @@ describe("BlackboardStage", () => {
   });
 
   it("renders Blackboard component when slot.state is ready", () => {
-    render(<BlackboardStage slot={READY} caption={null} paused={false} />);
+    render(<BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={false} />);
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
   });
 
-  it("renders iframe with correct sandbox attribute", () => {
-    render(<BlackboardStage slot={READY} caption={null} paused={false} />);
-    const iframe = screen.getByTitle("Blackboard") as HTMLIFrameElement;
-    expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+  it("sandboxes every frame on the stage with scripts only", () => {
+    // Was `getByTitle`, which became ambiguous when the persistent frame arrived: both boards are
+    // the same board to the student and carry the same name. Asserting over ALL of them is the
+    // stronger statement anyway — a second frame that forgot the flags would have passed the old
+    // single-element query by being the one it did not find.
+    const { container } = render(
+      <BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={false} />,
+    );
+    const frames = [...container.querySelectorAll("iframe")];
+    expect(frames.length).toBeGreaterThan(0);
+    for (const frame of frames) {
+      expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+    }
+  });
+
+  it("keeps exactly one board perceivable, the other hidden rather than unmounted", () => {
+    // The mixed case: an HTML answer visual on stage. The persistent frame must still be in the
+    // DOM — unmounting reloads its `srcdoc` and throws away the engine — and must be out of the
+    // accessibility tree, which `display: none` does and `visibility`/`opacity` would not.
+    const { getByTestId } = render(
+      <BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={false} />,
+    );
+    const layer = getByTestId("scene-layer");
+    expect(layer).toBeInTheDocument();
+    expect(layer.style.display).toBe("none");
+    expect(layer.querySelector("iframe")).toBeTruthy();
   });
 
   it("shows caption when provided", () => {
-    render(<BlackboardStage slot={READY} caption="Learn this!" paused={false} />);
+    render(
+      <BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption="Learn this!" paused={false} />,
+    );
     expect(screen.getByText("Learn this!")).toBeInTheDocument();
   });
 
   it("hides caption when not provided", () => {
-    const { container } = render(<BlackboardStage slot={READY} caption={null} paused={false} />);
+    const { container } = render(
+      <BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={false} />,
+    );
     const captionDiv = container.querySelector(".pointer-events-none");
     expect(captionDiv).not.toBeInTheDocument();
   });
 
   it("forwards onRuntimeError to Blackboard", () => {
     const onError = vi.fn();
-    render(<BlackboardStage slot={READY} caption={null} paused={false} onRuntimeError={onError} />);
+    render(
+      <BlackboardStage
+        {...STAGE_DEFAULTS}
+        slot={READY}
+        caption={null}
+        paused={false}
+        onRuntimeError={onError}
+      />,
+    );
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
   });
 
   it("forwards paused state to Blackboard", () => {
-    const { rerender } = render(<BlackboardStage slot={READY} caption={null} paused={false} />);
+    const { rerender } = render(
+      <BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={false} />,
+    );
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
-    rerender(<BlackboardStage slot={READY} caption={null} paused={true} />);
+    rerender(<BlackboardStage {...STAGE_DEFAULTS} slot={READY} caption={null} paused={true} />);
     expect(screen.getByTestId("blackboard")).toBeInTheDocument();
   });
 
@@ -138,7 +186,15 @@ describe("BlackboardStage", () => {
       state: "ready",
       item: boardItem({ html: "x".repeat(MAX_VISUAL_HTML_CHARS + 1) }),
     };
-    render(<BlackboardStage slot={huge} caption={null} paused={false} onRuntimeError={onError} />);
+    render(
+      <BlackboardStage
+        {...STAGE_DEFAULTS}
+        slot={huge}
+        caption={null}
+        paused={false}
+        onRuntimeError={onError}
+      />,
+    );
 
     expect(screen.getByText(/couldn't draw this one/i)).toBeInTheDocument();
     expect(screen.queryByTestId("blackboard")).not.toBeInTheDocument();

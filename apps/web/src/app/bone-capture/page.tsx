@@ -19,7 +19,16 @@ export default function BoneCapturePage() {
     <main className="min-h-0 flex-1 p-3 sm:p-4">
       <div className="grid h-full grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
         <div className="aspect-video lg:aspect-auto lg:min-h-0">
-          <BlackboardStage slot={null} caption={null} paused={false} />
+          {/* No lesson here at all: this route exists to capture the skeleton, so the scene
+              path's inputs are the neutral ones and no frame is ever asked to draw. */}
+          <BlackboardStage
+            slot={null}
+            caption={null}
+            paused={false}
+            level="primary"
+            lang="en"
+            lessonId={null}
+          />
         </div>
         <CaptureRail />
       </div>

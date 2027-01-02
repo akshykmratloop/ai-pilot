@@ -7,12 +7,10 @@ import { useSetLang, useStrings } from "@/lib/i18n";
 import { useClassStart } from "@/lib/classroom/useClassStart";
 import { useClassroom } from "@/lib/classroom/useClassroom";
 import { hasGesture, primeSpeech } from "@/lib/voice/audioUnlock";
-import { ClassroomAside } from "./ClassroomAside";
-import { ErrorState, StartSlate } from "./ClassroomStates";
+import { StageArea } from "./StageArea";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { SpeedControl } from "./SpeedControl";
 import { StyleSwitch } from "./StyleSwitch";
-import { StageFrame } from "./StageFrame";
 import { useLessonControls } from "./useLessonControls";
 import { usePlayer } from "./usePlayer";
 
@@ -38,7 +36,7 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
     restyling,
     restyleFailed,
   } = classroom;
-  const { phase, lesson, error } = state;
+  const { lesson } = state;
   const controls = useLessonControls(state, topic);
   const setUiLang = useSetLang();
 
@@ -131,37 +129,28 @@ export function ClassroomScreen({ topic, level, lang }: ClassroomScreenProps) {
           </p>
         ) : null}
 
-        {awaitingStart ? (
-          <StartSlate onStart={onStart} />
-        ) : phase === "error" ? (
-          <ErrorState error={error} onRetry={() => void startLesson({ topic, level, lang })} />
-        ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-none lg:overflow-hidden">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
-              <StageFrame
-                phase={phase}
-                controls={controls}
-                player={player}
-                onPrevious={previous}
-                onNext={next}
-                onReplay={() => goToStep(0)}
-                onRepair={repairVisual}
-              />
-              <ClassroomAside
-                state={state}
-                stepTitle={controls.step?.title ?? null}
-                disabled={controls.disabled}
-                mood={player.mood}
-                caption={player.caption}
-                interim={player.interim}
-                micError={player.micError}
-                voiceMissing={player.voiceMissing}
-                onSelectStep={goToStep}
-                onSend={player.sendQuestion}
-              />
-            </div>
-          </div>
-        )}
+        {/*
+         * One render, not a three-way swap of the stage subtree.
+         *
+         * `StageArea` keeps the stage mounted through all three phases and overlays the slates,
+         * because React remounts an `<iframe>` when its parent element is re-created — which is
+         * how the persistent board died on every error→retry.
+         */}
+        <StageArea
+          state={state}
+          controls={controls}
+          player={player}
+          level={level}
+          lang={lang}
+          awaitingStart={awaitingStart}
+          onStart={onStart}
+          onRetry={() => void startLesson({ topic, level, lang })}
+          onPrevious={previous}
+          onNext={next}
+          onReplay={() => goToStep(0)}
+          onRepair={repairVisual}
+          onSelectStep={goToStep}
+        />
       </main>
     </>
   );

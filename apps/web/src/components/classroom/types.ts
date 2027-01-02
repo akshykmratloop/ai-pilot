@@ -1,4 +1,4 @@
-import type { LessonStep } from "@aipilot/protocol";
+import type { LangCode, LessonStep, Level } from "@aipilot/protocol";
 import type { Caption } from "./useCaptionTrack";
 import type {
   ChatMessage,
@@ -28,6 +28,12 @@ export interface BlackboardStageProps {
   onRuntimeError?: (message: string) => void;
   /** Fired when the sandbox reports it has drawn — the real board-readiness signal. */
   onVisualReady?: () => void;
+  /** R4 floor input: the floor is per level AND per language, and the frame knows neither. */
+  level: Level;
+  /** Changing it clears the persistent frame's scene store; it never rebuilds the frame. */
+  lessonId: string | null;
+  /** The lesson's language, for the frame's opening attributes; each scene carries its own. */
+  lang: LangCode;
   className?: string;
 }
 

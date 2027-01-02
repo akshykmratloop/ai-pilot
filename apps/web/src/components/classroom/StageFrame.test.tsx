@@ -26,6 +26,9 @@ function renderFrame(props: Partial<StageFrameProps> = {}) {
   return render(
     <StageFrame
       phase={"teaching" satisfies ClassroomPhase}
+      level="primary"
+      lang="en"
+      lessonId="lesson-a"
       controls={CONTROLS}
       player={makePlayer()}
       onPrevious={vi.fn()}
@@ -46,6 +49,9 @@ describe("StageFrame", () => {
     rerender(
       <StageFrame
         phase="finished"
+        level="primary"
+        lang="en"
+        lessonId="lesson-a"
         controls={CONTROLS}
         player={makePlayer()}
         onPrevious={vi.fn()}

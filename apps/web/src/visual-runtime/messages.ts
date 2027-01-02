@@ -149,6 +149,26 @@ export const ParentMessageSchema = z.discriminatedUnion("type", [
     htmlLang: z.string().min(2).max(35),
     dir: z.enum(["ltr", "rtl"]),
     fontFloorPx: z.number().finite().min(1).max(200),
+    /**
+     * The valid preset and language ids, for the same reason and at a measured cost.
+     *
+     * The parser needs them to judge a scene's own `S <preset> <lang>` header and any later
+     * `S <preset>` restyle line — which are written by a model, not by us — and the engine cannot
+     * import the catalog to find them out (`importHygiene.test.ts`). So they travel here.
+     *
+     * **Per message rather than once per document, deliberately.** 35 ids and 2 codes is ≈ 700
+     * bytes against `MAX_BRIDGE_MESSAGE_BYTES` of 32 KB, so a scene carrying its own catalog is
+     * cheap; a `catalog` message sent once at handshake would be cheaper still, but it adds an
+     * ordering dependency (it must land before the first `render`, which the bridge does not
+     * currently guarantee) and §3.8's bridge table defines no such message. Revisit when the
+     * catalog grows, not before.
+     *
+     * Bounded at 64 to match `validate.ts`'s `MAX_CATALOG_ENTRIES`, so neither side can accept a
+     * list the other drops — which is exactly the disagreement `renderCommand.contract.test.ts`
+     * now exists to catch.
+     */
+    presets: z.array(z.string().min(1).max(64)).min(1).max(64),
+    langs: z.array(z.string().min(1).max(64)).min(1).max(64),
   }),
   z.object({ type: z.literal("reduced_motion"), on: z.boolean() }),
 ]);

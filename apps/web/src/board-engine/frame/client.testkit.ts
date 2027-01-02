@@ -20,11 +20,19 @@ export const SCENE = `S flat_vector hi
 ico sun 22 18 sun 14
 box sugar 128 40 26 12 "शर्करा" g`;
 
+/** Stands in for the embedder, so `connect` can compare `event.source` against it by identity. */
+export const EMBEDDER = { name: "parent" };
+
+/** The origin `sceneDocument.ts` would write into the document, which `connect` then checks. */
+export const EMBEDDER_ORIGIN = "https://app.test";
+
 export interface Harness {
   win: FrameWindow & { __bbBoot?: number };
   doc: Document;
   received: Record<string, unknown>[];
   open: () => Promise<void>;
+  /** Delivers a handshake claiming to come from `source`, for the identity check. */
+  postFrom: (source: unknown, data: unknown, port: MessagePort, origin?: string) => void;
   send: (message: unknown) => Promise<void>;
 }
 
@@ -79,6 +87,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     performance: { now: () => 1, timeOrigin: 1_700_000_000_000 },
     innerWidth: options.width ?? 1280,
     innerHeight: options.height ?? 800,
+    parent: EMBEDDER,
     addEventListener: (_type, handler) => {
       onMessage = handler;
     },
@@ -95,10 +104,18 @@ export function harness(options: HarnessOptions = {}): Harness {
     doc,
     received,
     open: async () => {
-      connect(win);
-      const handshake = { data: { type: "connect" }, ports: [channel.port2] };
+      connect(win, EMBEDDER_ORIGIN);
+      const handshake = {
+        data: { type: "connect" },
+        ports: [channel.port2],
+        source: EMBEDDER,
+        origin: EMBEDDER_ORIGIN,
+      };
       onMessage?.(handshake as unknown as MessageEvent<unknown>);
       await settle();
+    },
+    postFrom: (source, data, port, origin = EMBEDDER_ORIGIN) => {
+      onMessage?.({ data, ports: [port], source, origin } as unknown as MessageEvent<unknown>);
     },
     send: async (message: unknown) => {
       channel.port1.postMessage(message);

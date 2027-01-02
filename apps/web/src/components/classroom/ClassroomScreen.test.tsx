@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NetworkError } from "@/lib/api/errors";
 import { streamLessonEvents, type LessonEvent } from "@/lib/sse/stream";
@@ -135,7 +135,12 @@ describe("ClassroomScreen", () => {
     render(<ClassroomScreen topic="Volcanoes" level="middle" lang="en" />);
 
     const retry = await screen.findByRole("button", { name: "Try again" });
-    expect(screen.getByRole("alert")).toHaveTextContent(/internet/i);
+    // Scoped to the overlay: the stage grid stays MOUNTED behind the error slate now (that is what
+    // keeps the board's iframe alive across a retry), and it carries its own empty `role="alert"`
+    // field. In a browser that one is inert and out of the accessibility tree; Testing Library does
+    // not honour `inert`, so the query says which alert it means rather than assuming there is one.
+    const overlay = within(screen.getByTestId("stage-overlay"));
+    expect(overlay.getByRole("alert")).toHaveTextContent(/internet/i);
 
     streamOf({ type: "plan", plan: LESSON });
     fireEvent.click(retry);

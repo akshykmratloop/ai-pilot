@@ -1,5 +1,6 @@
 "use client";
 
+import type { LangCode, Level } from "@aipilot/protocol";
 import type { ClassroomActions, ClassroomPhase } from "@/lib/classroom/types";
 import { mark, stepScope } from "@/lib/perf/marks";
 import { BlackboardStage } from "./BlackboardStage";
@@ -10,6 +11,10 @@ import type { PlayerApi } from "./usePlayer";
 
 export interface StageFrameProps {
   phase: ClassroomPhase;
+  /** Forwarded to the stage for the persistent frame; see `BlackboardStageProps`. */
+  level: Level;
+  lang: LangCode;
+  lessonId: string | null;
   controls: LessonControls;
   player: PlayerApi;
   onPrevious: () => void;
@@ -31,6 +36,9 @@ export interface StageFrameProps {
  */
 export function StageFrame({
   phase,
+  level,
+  lang,
+  lessonId,
   controls,
   player,
   onPrevious,
@@ -53,6 +61,9 @@ export function StageFrame({
     <section className="flex flex-col gap-3 lg:min-h-0">
       <div className="aspect-video lg:aspect-auto lg:min-h-0 lg:flex-1">
         <BlackboardStage
+          level={level}
+          lang={lang}
+          lessonId={lessonId}
           slot={stageSlot}
           opening={opening}
           caption={stageCaption}
